@@ -7,11 +7,6 @@ import { addGuestPlayer } from "./room";
 import { respondWith } from "./test-utils";
 import type { JsonValue } from "./types";
 
-vi.mock("./client", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./client")>()),
-  apiClient: { get: vi.fn(), post: vi.fn() },
-}));
-
 const summary = (placement: JsonValue) => ({
   gameId: 1,
   winnerRoundsPlayed: 4,
@@ -41,6 +36,12 @@ const ack = (fields: { placement?: JsonValue }) => ({
       },
     ],
   },
+});
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  vi.spyOn(apiClient, "get");
+  vi.spyOn(apiClient, "post");
 });
 
 describe("placement response contract", () => {

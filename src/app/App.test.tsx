@@ -1,395 +1,255 @@
 // @vitest-environment jsdom
-const getTabletGameMock = vi.hoisted(() => vi.fn());
+import { act, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MockInstance } from "vitest";
+import App from "./App";
+import * as api from "@/shared/api";
+import * as warmup from "@/app/routeWarmup";
+import * as roomStore from "@/shared/store/game-session";
+import * as gameStore from "@/shared/store/game-state";
+import { queryClient } from "@/shared/query/queryClient";
+import { clientLogger } from "@/shared/services/browser/clientLogger";
+import {
+  buildAuthenticatedPlayer,
+  buildPlayerPublicProfile,
+} from "@/shared/types/player.test-support";
+import {
+  buildGameThrowsResponse,
+  buildGameSettingsResponse,
+} from "@/shared/types/game.test-support";
+import { createFetchStub } from "@/test/fetchStub";
+import { FakeEventSource } from "@/test/FakeEventSource";
 
-vi.mock("@/shared/api/game", () => ({
-  getTabletGame: (...args: unknown[]) => getTabletGameMock(...args),
-}));
-
-vi.mock("@/app/ScrollToTop", () => ({
-  default: () => null,
-}));
-
-vi.mock("@/app/routes/NotFoundPage", () => ({
-  default: () => <h1>Page not found</h1>,
-}));
-
-vi.mock("@/app/ProtectedRoutes", () => ({
-  default: () => <Outlet />,
-}));
-
-vi.mock("@/app/routes/AdminLayoutRoute", () => ({
-  default: () => (
-    <div data-testid="admin-layout-route">
-      <Outlet />
-    </div>
-  ),
-}));
-
-vi.mock("@/shared/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/shared/api")>()),
-  clearUnauthorizedHandler: vi.fn(),
-  setUnauthorizedHandler: vi.fn(),
-}));
-
-vi.mock("@/shared/services/browser/clientLogger", () => ({
-  clientLogger: {
-    error: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-  },
-}));
-
-vi.mock("@/shared/store/game-session", () => ({
-  resetRoomStore: vi.fn(),
-  setServerCurrentGameId: vi.fn(),
-}));
-
-vi.mock("@/shared/store/game-state", () => ({
-  resetGameStore: vi.fn(),
-}));
-
-vi.mock("@/app/routeWarmup", () => ({
-  scheduleSelectiveRouteWarmUp: vi.fn(() => vi.fn()),
-  scheduleStatisticsPrefetch: vi.fn(() => vi.fn()),
-}));
-
-vi.mock("@/shared/ui/skeletons", () => ({
-  UniversalSkeleton: () => <div data-testid="universal-skeleton">Loading page</div>,
-}));
-
-vi.mock("@/pages/LoginPage", () => ({
-  default: () => <h1>You have successfully left the game</h1>,
-}));
-
-vi.mock("@/pages/RegisterPage", () => ({
-  default: () => <h1>Create an account</h1>,
-}));
-
-vi.mock("@/pages/StartPage/StartPage", () => ({
-  default: () => <div>Start Page</div>,
-}));
-
-vi.mock("@/pages/GamePage", () => ({
-  default: () => <div>Game Page</div>,
-}));
-
-vi.mock("@/pages/GameSummaryPage", () => ({
-  default: () => <div>Game Summary</div>,
-}));
-
-vi.mock("@/pages/GameDetailPage/GameDetailPage", () => ({
-  default: () => <div>Game Details</div>,
-}));
-
-vi.mock("@/pages/GamesOverviewPage/GamesOverviewPage", () => ({
-  default: () => <div>Games Overview</div>,
-}));
-
-vi.mock("@/pages/SettingsPage", () => ({
-  default: () => <div>Settings Page</div>,
-}));
-
-vi.mock("@/pages/StatisticsPage/StatisticsPage", () => ({
-  default: () => <div>Statistics Page</div>,
-}));
-
-vi.mock("@/pages/JoinedGamePage", () => ({
-  default: () => <div>Joined Game Page</div>,
-}));
-
-vi.mock("@/pages/PlayerProfilePage", () => ({
-  default: () => <div>Player Profile</div>,
-}));
-
-vi.mock("@/pages/PublicProfilePage", () => ({
-  default: () => <div>Public Profile</div>,
-}));
-
-vi.mock("@/pages/PublicProfilePage/publicProfileLoader", () => ({
-  publicProfileLoader: vi.fn(() => null),
-}));
-
-import { act, render, screen, waitForElementToBeRemoved } from "@testing-library/react";
-import { Outlet } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { clearUnauthorizedHandler, setUnauthorizedHandler } from "@/shared/api";
-import { scheduleSelectiveRouteWarmUp, scheduleStatisticsPrefetch } from "@/app/routeWarmup";
-import { resetRoomStore } from "@/shared/store/game-session";
-import { resetGameStore } from "@/shared/store/game-state";
+class MockAudio {
+  volume = 1;
+  play = vi.fn().mockResolvedValue(undefined);
+}
 
 describe("App routing", () => {
-  let App: typeof import("./App").default;
+  let fetchStub: ReturnType<typeof createFetchStub>;
+  let setHandler: MockInstance<typeof api.setUnauthorizedHandler>;
+  let clearHandler: ReturnType<typeof vi.spyOn>;
+  let warmRoutes: ReturnType<typeof vi.spyOn>;
+  let prefetch: ReturnType<typeof vi.spyOn>;
+  let resetRoom: ReturnType<typeof vi.spyOn>;
+  let resetGame: ReturnType<typeof vi.spyOn>;
 
-  const renderApp = async (): Promise<ReturnType<typeof render>> => {
-    let rendered: ReturnType<typeof render> | undefined;
-
+  const renderApp = async (statisticsElement?: React.ReactNode) => {
+    const result = render(<App statisticsElement={statisticsElement} />);
     await act(async () => {
-      rendered = render(<App />);
       await vi.dynamicImportSettled();
     });
 
-    if (!rendered) {
-      throw new Error("Expected App to render");
-    }
-
-    const skeleton = screen.queryByTestId("universal-skeleton");
-
-    if (skeleton) {
-      await waitForElementToBeRemoved(skeleton, { timeout: 5000 });
-    }
-
-    return rendered;
+    return result;
   };
 
-  const triggerUnauthorizedHandler = async (): Promise<void> => {
-    const handler = vi.mocked(setUnauthorizedHandler).mock.calls[0]?.[0];
-
+  const triggerUnauthorizedHandler = async () => {
+    const handler = setHandler.mock.calls[0]?.[0];
     expect(handler).toBeTypeOf("function");
-
     await act(async () => {
       handler?.();
     });
   };
 
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    vi.useRealTimers();
-    vi.resetModules();
-    getTabletGameMock.mockResolvedValue({ game: null, lastFinishedGameId: null });
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    queryClient.clear();
+    roomStore.resetRoomStore();
+    gameStore.resetGameStore();
     window.history.pushState({}, "", "/");
-    ({ default: App } = await import("./App"));
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
+    vi.stubGlobal("EventSource", FakeEventSource);
+    vi.stubGlobal("Audio", MockAudio);
+    vi.stubGlobal(
+      "DOMMatrixReadOnly",
+      class {
+        m41 = 0;
+        m42 = 0;
+      },
+    );
+    vi.spyOn(clientLogger, "error").mockImplementation(() => {});
+    vi.spyOn(clientLogger, "warn").mockImplementation(() => {});
+    setHandler = vi.spyOn(api, "setUnauthorizedHandler");
+    clearHandler = vi.spyOn(api, "clearUnauthorizedHandler");
+    warmRoutes = vi.spyOn(warmup, "scheduleSelectiveRouteWarmUp");
+    prefetch = vi.spyOn(warmup, "scheduleStatisticsPrefetch");
+    resetRoom = vi.spyOn(roomStore, "resetRoomStore");
+    resetGame = vi.spyOn(gameStore, "resetGameStore");
+    fetchStub.respond("GET", "/api/login/success", {
+      body: buildAuthenticatedPlayer({ roles: ["ROLE_ADMIN", "ROLE_PLAYER"] }),
+    });
+    fetchStub.respond("GET", "/api/tablet/game", {
+      body: { game: null, lastFinishedGameId: null },
+    });
+    fetchStub.respond("GET", "/api/player/7/profile", { body: buildPlayerPublicProfile() });
+    fetchStub.respond("GET", "/api/players/stats?limit=10&offset=0&sort=name%3Aasc", {
+      body: { items: [], total: 0 },
+    });
+    fetchStub.respond("GET", "/api/game/42", {
+      body: buildGameThrowsResponse({ id: 42, status: "lobby" }),
+    });
+    fetchStub.respond("GET", "/api/game/42/settings", {
+      body: buildGameSettingsResponse({ gameId: 42 }),
+    });
+    fetchStub.respond("POST", "/api/invite/create/42", {
+      body: { gameId: 42, invitationLink: "/join/42" },
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("should render the login page when the current route is /", async () => {
+    fetchStub.respond("GET", "/api/login/success", { status: 401 });
     await renderApp();
-
-    expect(
-      await screen.findByRole("heading", { name: "You have successfully left the game" }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
   });
-
   it("should render the register page when the current route is /register", async () => {
     window.history.pushState({}, "", "/register");
-
+    fetchStub.respond("GET", "/api/login/success", { status: 401 });
     await renderApp();
-
     expect(await screen.findByRole("heading", { name: "Create an account" })).toBeTruthy();
   });
-
   it("should render the start page when the current route is /start", async () => {
     window.history.pushState({}, "", "/start");
-
     await renderApp();
-
-    expect(await screen.findByText("Start Page")).toBeTruthy();
+    expect(await screen.findAllByRole("button", { name: "Create Game" })).not.toHaveLength(0);
   });
-
   it("should send /start/:id to the start page of the tablet game", async () => {
+    fetchStub.respond("GET", "/api/tablet/game", {
+      body: { game: { id: 42, status: "lobby" }, lastFinishedGameId: null },
+    });
     window.history.pushState({}, "", "/start/42");
-
     await renderApp();
-
-    expect(await screen.findByText("Start Page")).toBeTruthy();
+    expect(await screen.findAllByRole("button", { name: "Start" })).not.toHaveLength(0);
   });
-
   it("should answer /start/<invalid id> with the not found page", async () => {
     window.history.pushState({}, "", "/start/game-42");
-
     await renderApp();
-
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
   });
-
   it("should render the Public profile page when the current route is /playerprofile/:id", async () => {
     window.history.pushState({}, "", "/playerprofile/7");
-
     await renderApp();
-
-    expect(await screen.findByText("Public Profile")).toBeTruthy();
-    expect(screen.queryByTestId("admin-layout-route")).toBeNull();
-  });
-
+    expect(
+      await screen.findByRole("region", { name: "Player stats" }, { timeout: 12000 }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Statistics" })).toBeNull();
+  }, 15000);
   it("should render the admin layout route when the current route is an admin shell page", async () => {
     window.history.pushState({}, "", "/statistics");
-
     await renderApp();
-
-    expect(await screen.findByTestId("admin-layout-route")).toBeTruthy();
-    expect(await screen.findByText("Statistics Page")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Statistics" })).toBeTruthy();
+    expect(await screen.findByText("Playerstats")).toBeTruthy();
   });
-
   it("should render the settings page when the current route is /settings", async () => {
     window.history.pushState({}, "", "/settings");
-
     await renderApp();
-
-    expect(await screen.findByTestId("admin-layout-route")).toBeTruthy();
-    expect(await screen.findByText("Settings Page")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Statistics" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Settings" })).toBeTruthy();
   });
-
   it("should render the settings page when the current route is /settings/:id", async () => {
-    getTabletGameMock.mockResolvedValue({
-      game: { id: 42, status: "lobby" },
-      lastFinishedGameId: null,
+    fetchStub.respond("GET", "/api/tablet/game", {
+      body: { game: { id: 42, status: "lobby" }, lastFinishedGameId: null },
     });
     window.history.pushState({}, "", "/settings/42");
-
     await renderApp();
-
-    expect(await screen.findByTestId("admin-layout-route")).toBeTruthy();
-    expect(await screen.findByText("Settings Page")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Statistics" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Settings" })).toBeTruthy();
   });
-
   it("should keep the admin layout visible when a nested lazy route suspends", async () => {
-    const pendingStatisticsPage = new Promise<void>(() => {});
+    const pending = new Promise<void>(() => {});
+
+    function Suspends(): never {
+      throw pending;
+    }
 
     window.history.pushState({}, "", "/statistics");
-    vi.clearAllMocks();
-    vi.resetModules();
-    vi.doMock("@/pages/StatisticsPage/StatisticsPage", () => ({
-      default: function StatisticsPage(): never {
-        throw pendingStatisticsPage;
-      },
-    }));
-
-    const { default: SuspenseApp } = await import("./App");
-
-    await act(async () => {
-      render(<SuspenseApp />);
-      await vi.dynamicImportSettled();
-    });
-
-    expect(screen.getByTestId("admin-layout-route")).toBeTruthy();
-    expect(screen.getByTestId("universal-skeleton")).toBeTruthy();
+    await renderApp(<Suspends />);
+    expect(await screen.findByRole("link", { name: "Statistics" })).toBeTruthy();
+    expect(screen.getByRole("status", { name: "Loading page" })).toBeTruthy();
   });
-
   it("should render the route error boundary when a nested admin route throws", async () => {
+    function Throws(): never {
+      throw new Error("Crash");
+    }
+
     window.history.pushState({}, "", "/statistics");
-    vi.clearAllMocks();
-    vi.resetModules();
-    vi.doMock("@/pages/StatisticsPage/StatisticsPage", () => ({
-      default: function StatisticsPage(): never {
-        throw new Error("Crash");
-      },
-    }));
-
-    const { default: ErrorApp } = await import("./App");
-
-    await act(async () => {
-      render(<ErrorApp />);
-      await vi.dynamicImportSettled();
-    });
-
-    expect(screen.getByTestId("admin-layout-route")).toBeTruthy();
+    await renderApp(<Throws />);
+    expect(await screen.findByRole("link", { name: "Statistics" })).toBeTruthy();
     expect(screen.getByRole("alert")).toBeTruthy();
     expect(screen.getByText("Something went wrong")).toBeTruthy();
     expect(screen.getByText("Please try refreshing the page.")).toBeTruthy();
   });
-
   it("should not render the admin layout route when the current route is an active game page", async () => {
-    getTabletGameMock.mockResolvedValue({
-      game: { id: 42, status: "started" },
-      lastFinishedGameId: null,
+    fetchStub.respond("GET", "/api/tablet/game", {
+      body: { game: { id: 42, status: "started" }, lastFinishedGameId: null },
     });
+    fetchStub.respond("GET", "/api/game/42", { body: buildGameThrowsResponse({ id: 42 }) });
     window.history.pushState({}, "", "/game/42");
-
     await renderApp();
-
-    expect(await screen.findByText("Game Page")).toBeTruthy();
-    expect(screen.queryByTestId("admin-layout-route")).toBeNull();
+    expect(await screen.findByRole("button", { name: /settings/i })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Statistics" })).toBeNull();
   });
-
   it("should show the tablet game error with Retry on a summary when the tablet game read fails", async () => {
-    getTabletGameMock.mockRejectedValue(new Error("network down"));
+    fetchStub.respond("GET", "/api/tablet/game", () => Promise.reject(new Error("network down")));
     window.history.pushState({}, "", "/summary/42");
-
     await renderApp();
-
     expect(await screen.findByRole("button", { name: "Retry" })).toBeTruthy();
     expect(screen.queryByText("Game Summary")).toBeNull();
     expect(window.location.pathname).toBe("/summary/42");
   });
-
   it("should register unauthorized navigation and clear it when the app unmounts", async () => {
     window.history.pushState({}, "", "/register");
-
+    fetchStub.respond("GET", "/api/login/success", { status: 401 });
     const { unmount } = await renderApp();
-
     expect(await screen.findByRole("heading", { name: "Create an account" })).toBeTruthy();
-    expect(setUnauthorizedHandler).toHaveBeenCalledTimes(1);
-
+    expect(setHandler).toHaveBeenCalledTimes(1);
+    fetchStub.respond("GET", "/api/login/success", { status: 401 });
     await triggerUnauthorizedHandler();
-
-    expect(
-      await screen.findByRole("heading", { name: "You have successfully left the game" }),
-    ).toBeTruthy();
-
-    const cleanupCallCountBeforeUnmount = vi.mocked(clearUnauthorizedHandler).mock.calls.length;
-
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+    const count = clearHandler.mock.calls.length;
     await act(async () => {
       unmount();
     });
-
-    expect(vi.mocked(clearUnauthorizedHandler).mock.calls.length).toBeGreaterThan(
-      cleanupCallCountBeforeUnmount,
-    );
+    expect(clearHandler.mock.calls.length).toBeGreaterThan(count);
   });
-
   it("should schedule selective route warm-up and run cleanup when the app unmounts", async () => {
-    const stopWarmup = vi.fn();
-    vi.mocked(scheduleSelectiveRouteWarmUp).mockReturnValueOnce(stopWarmup);
-
+    const clearTimeoutSpy = vi.spyOn(window, "clearTimeout");
+    fetchStub.respond("GET", "/api/login/success", { status: 401 });
     const { unmount } = await renderApp();
-
-    expect(scheduleSelectiveRouteWarmUp).toHaveBeenCalledTimes(1);
-    expect(scheduleStatisticsPrefetch).not.toHaveBeenCalled();
-
+    expect(warmRoutes).toHaveBeenCalledTimes(1);
+    expect(prefetch).not.toHaveBeenCalled();
     await act(async () => {
       unmount();
     });
-
-    expect(stopWarmup).toHaveBeenCalledTimes(1);
+    expect(clearTimeoutSpy).toHaveBeenCalled();
   });
-
   it("should clear the query cache, room, and game stores when unauthorized handler fires", async () => {
     window.history.pushState({}, "", "/start");
-
     await renderApp();
-    // App was re-imported after vi.resetModules(), so take the client from the same module graph.
-    const { queryClient } = await import("@/shared/query/queryClient");
-    queryClient.setQueryData(["auth", "me"], { id: 1, roles: ["ROLE_PLAYER"] });
-
-    expect(await screen.findByText("Start Page")).toBeTruthy();
-    expect(setUnauthorizedHandler).toHaveBeenCalledTimes(1);
-
+    expect(await screen.findAllByRole("button", { name: "Create Game" })).not.toHaveLength(0);
+    expect(setHandler).toHaveBeenCalledTimes(1);
+    fetchStub.respond("GET", "/api/login/success", () => new Promise(() => {}));
     await triggerUnauthorizedHandler();
-
     expect(queryClient.getQueryData(["auth", "me"])).toBeUndefined();
-    expect(vi.mocked(resetRoomStore)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(resetGameStore)).toHaveBeenCalledTimes(1);
+    expect(resetRoom).toHaveBeenCalledTimes(1);
+    expect(resetGame).toHaveBeenCalledTimes(1);
   });
-
   it("should navigate to login with state.from set to the current pathname when unauthorized", async () => {
     window.history.pushState({}, "", "/start");
-
     await renderApp();
-
-    expect(await screen.findByText("Start Page")).toBeTruthy();
-    expect(setUnauthorizedHandler).toHaveBeenCalledTimes(1);
-
+    expect(await screen.findAllByRole("button", { name: "Create Game" })).not.toHaveLength(0);
+    expect(setHandler).toHaveBeenCalledTimes(1);
+    fetchStub.respond("GET", "/api/login/success", { status: 401 });
     await triggerUnauthorizedHandler();
-
-    expect(
-      await screen.findByRole("heading", { name: "You have successfully left the game" }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
     expect(window.location.pathname).toBe("/");
   });
-
   it("should render the 404 page when the current route is unknown", async () => {
     window.history.pushState({}, "", "/unknown-route");
-
     await renderApp();
-
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
   });
 });

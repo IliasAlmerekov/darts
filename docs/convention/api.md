@@ -65,13 +65,13 @@ The API layer has two levels:
 
 `throws.ts` and `rematch.ts` are internal files behind `@/shared/api/game`, not public domain
 modules: `game.ts` re-exports them, and consumers import their symbols from
-`@/shared/api/game`, so `vi.mock("@/shared/api/game", ...)` intercepts every game call.
+`@/shared/api/game`. Tests above the API layer use the real domain functions and stub `fetch`.
 
 `apiClient` stays inside `shared/api/`: only the domain files and their internal files call it, and the barrel does not
 export it. Internals (`client.ts`, `errors.ts`, `types.ts`, `endpoints.ts`, `schemas.ts`,
 `throws.ts`, `rematch.ts`) are
-never deep-imported from production code outside `shared/api/`. Workflow integration tests may
-mock `apiClient` with `respondWith` to exercise the full flow.
+never deep-imported from production code outside `shared/api/`. Workflow tests install the
+shared strict fetch stub, so the real client and response schemas run.
 
 ## `apiClient`: single gateway
 
@@ -258,8 +258,10 @@ User-facing messages come from `toUserErrorMessage(error, fallback?)` in
 
 - Build mock `Response` objects with `createMockResponse({ body, headers, status, url })`
   from `src/shared/api/test-utils.ts`.
-- API domain tests mock `apiClient.{get,post,...}`, not `fetch`. The single fetch in
-  `client.ts` is exercised by `client.test.ts`.
+- Pages, hooks, components, and workflows use `createFetchStub` from `src/test/fetchStub.ts`.
+  Define responses by method and path, then assert the recorded requests. The helper fails a
+  test when a request has no response.
+- API domain tests may spy on `apiClient.{get,post,...}`.
 - Mock an `apiClient` method with `respondWith(payload)` from `test-utils.ts`. It parses
   `payload` with the schema the caller passed, as the real client does, so a malformed
   payload rejects with `ApiValidationError`.

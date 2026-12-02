@@ -1,60 +1,56 @@
 // @vitest-environment jsdom
 
-const useSortableMock = vi.fn();
-const setNodeRefMock = vi.fn();
-const setActivatorNodeRefMock = vi.fn();
-
-vi.mock("@dnd-kit/sortable", () => ({
-  useSortable: () => useSortableMock(),
-}));
-
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { DndContext, useSensor, useSensors, type SensorProps } from "@dnd-kit/core";
+import { SortableContext } from "@dnd-kit/sortable";
 import { buildUserProps } from "@/shared/types/player.test-support";
-import SelectedPlayerItem from "./SelectedPlayerItem";
+import SelectedPlayerItem, { handleMoveContextMenu } from "./SelectedPlayerItem";
+
+const onPointerDown = vi.fn();
+
+class TestSensor {
+  autoScrollEnabled = false;
+
+  constructor(_props: SensorProps<object>) {}
+
+  static activators = [{ eventName: "onPointerDown" as const, handler: onPointerDown }];
+}
 
 function renderItem(): void {
-  render(
-    <SelectedPlayerItem
-      name="Alice"
-      user={buildUserProps({ id: 1, name: "Alice" })}
-      handleClick={() => {}}
-      dragEnd={false}
-    />,
-  );
+  function Context(): React.JSX.Element {
+    const sensors = useSensors(useSensor(TestSensor));
+
+    return (
+      <DndContext sensors={sensors}>
+        <SortableContext items={[1]}>
+          <SelectedPlayerItem
+            name="Alice"
+            user={buildUserProps({ id: 1, name: "Alice" })}
+            handleClick={() => {}}
+            dragEnd={false}
+          />
+        </SortableContext>
+      </DndContext>
+    );
+  }
+
+  onPointerDown.mockReset();
+  render(<Context />);
 }
 
 describe("SelectedPlayerItem", () => {
-  beforeEach(() => {
-    setNodeRefMock.mockReset();
-    setActivatorNodeRefMock.mockReset();
-    useSortableMock.mockReturnValue({
-      attributes: { "data-sortable-handle": "true" },
-      listeners: { onPointerDown: vi.fn() },
-      isDragging: false,
-      setNodeRef: setNodeRefMock,
-      setActivatorNodeRef: setActivatorNodeRefMock,
-      transform: null,
-      transition: undefined,
-    });
-  });
-
   it("wires the move button as the sortable activator", () => {
-    render(
-      <SelectedPlayerItem
-        name="Alice"
-        user={buildUserProps({ id: 1, name: "Alice" })}
-        handleClick={() => {}}
-        dragEnd={false}
-      />,
-    );
+    renderItem();
 
     const moveButton = screen.getByRole("button", { name: "Move player" });
 
     expect(moveButton.getAttribute("type")).toBe("button");
-    expect(moveButton.getAttribute("data-sortable-handle")).toBe("true");
-    expect(setActivatorNodeRefMock).toHaveBeenCalledWith(moveButton);
-    expect(setNodeRefMock).toHaveBeenCalledTimes(1);
+    expect(moveButton.getAttribute("aria-roledescription")).toBe("sortable");
+    fireEvent.pointerDown(moveButton);
+    const active = onPointerDown.mock.calls[0]?.[2].active;
+    expect(active.activatorNode.current).toBe(moveButton);
+    expect(active.node.current).toBe(moveButton.parentElement?.parentElement);
   });
 
   it("stops the move icon from being dragged as a native image", () => {
@@ -83,17 +79,20 @@ describe("SelectedPlayerItem", () => {
   });
 
   it("keeps the sortable listeners when it cancels the context menu", () => {
-    const onPointerDown = vi.fn();
     const onContextMenu = vi.fn();
-    useSortableMock.mockReturnValue({
-      ...useSortableMock(),
-      listeners: { onPointerDown, onContextMenu },
-    });
     renderItem();
 
     const moveButton = screen.getByRole("button", { name: "Move player" });
     fireEvent.pointerDown(moveButton);
     const notCancelled = fireEvent.contextMenu(moveButton);
+
+    const { getByRole } = render(
+      <button type="button" onContextMenu={(event) => handleMoveContextMenu(event, onContextMenu)}>
+        Context handler
+      </button>,
+    );
+
+    expect(fireEvent.contextMenu(getByRole("button", { name: "Context handler" }))).toBe(false);
 
     expect(onPointerDown).toHaveBeenCalledTimes(1);
     expect(onContextMenu).toHaveBeenCalledTimes(1);

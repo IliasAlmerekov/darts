@@ -6,53 +6,47 @@ import { makeLoaderArgs } from "@/test/loaderArgs";
 import { gameQueries } from "@/shared/query/game.queries";
 import { queryClient } from "@/shared/query/queryClient";
 import * as v from "valibot";
-import type { Invitation } from "@/shared/store/game-session";
 import { startPageLoader } from "./startPageLoader";
 
-// ── store mocks ───────────────────────────────────────────────────────────────
+import * as store from "@/shared/store";
+import * as gameApi from "@/shared/api/game";
+import * as roomApi from "@/shared/api/room";
+import { createFetchStub } from "@/test/fetchStub";
+import { createMockResponse } from "@/shared/api/test-utils";
+import { buildBackendPlayer, buildGameThrowsResponse } from "@/shared/types/game.test-support";
 
-const acceptGameMock = vi.fn();
-const setInvitationMock = vi.fn();
+type GameFixture = {
+  id: number;
+  status: "lobby" | "started" | "finished";
+  players: { id: number; name: string; position: number }[];
+  settings: { startScore: number; doubleOut: boolean; tripleOut: boolean };
+};
 
-const $invitationGet = vi.fn((): Invitation | null => null);
-
-vi.mock("@/shared/store", () => ({
-  $gameData: { get: () => null },
-  $invitation: { get: () => $invitationGet() },
-  acceptGame: (...args: unknown[]) => acceptGameMock(...args),
-  setInvitation: (...args: unknown[]) => setInvitationMock(...args),
-  setServerCurrentGameId: vi.fn(),
-}));
-
-// ── API mocks ─────────────────────────────────────────────────────────────────
-
-const getGameThrowsMock = vi.fn();
-const getInvitationMock = vi.fn();
-const getTabletGameMock = vi.fn();
-
-vi.mock("@/shared/api/game", () => ({
-  getGameThrows: (...args: unknown[]) => getGameThrowsMock(...args),
-  getTabletGame: (...args: unknown[]) => getTabletGameMock(...args),
-}));
-
-vi.mock("@/shared/api/room", () => ({
-  getInvitation: (...args: unknown[]) => getInvitationMock(...args),
-}));
-
-// ── logger mock ───────────────────────────────────────────────────────────────
-
-vi.mock("@/shared/services/browser/clientLogger", () => ({
-  clientLogger: { warn: vi.fn(), error: vi.fn() },
-}));
+const getGameThrowsResponse = vi.fn<() => Promise<GameFixture>>();
+const getInvitationResponse = vi.fn<() => Promise<{ gameId: number; invitationLink: string }>>();
+const getTabletGameResponse = vi.fn<() => Promise<gameApi.TabletGameResponse>>();
+let getGameThrowsMock: ReturnType<typeof vi.spyOn>;
+let getInvitationMock: ReturnType<typeof vi.spyOn>;
+let getTabletGameMock: ReturnType<typeof vi.spyOn>;
+let acceptGameMock: ReturnType<typeof vi.spyOn>;
+let setInvitationMock: ReturnType<typeof vi.spyOn>;
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
-function makeArgs(id?: string): LoaderFunctionArgs {
-  return makeLoaderArgs(new Request(`http://localhost/start${id ? `/${id}` : ""}`), { id });
+function makeArgs(id?: string, signal?: AbortSignal): LoaderFunctionArgs {
+  return makeLoaderArgs(
+    new Request(`http://localhost/start${id ? `/${id}` : ""}`, { signal: signal ?? null }),
+    { id },
+  );
 }
 
 function lobbyGame(gameId: number) {
-  return { status: "lobby" as const, id: gameId, players: [], settings: null };
+  return {
+    status: "lobby" as const,
+    id: gameId,
+    players: [],
+    settings: { startScore: 501, doubleOut: false, tripleOut: false },
+  };
 }
 
 function tabletGame(game: { id: number; status: "lobby" | "started" } | null) {
@@ -70,17 +64,51 @@ function redirectLocation(result: Response | null): string | null {
 // ── global reset — runs before every test ────────────────────────────────────
 
 beforeEach(() => {
+  vi.restoreAllMocks();
   vi.resetAllMocks();
   queryClient.clear();
-  $invitationGet.mockReturnValue(null);
-  getTabletGameMock.mockResolvedValue(tabletGame({ id: 42, status: "lobby" }));
+  store.resetGameStore();
+  store.resetRoomStore();
+  getGameThrowsMock = vi.spyOn(gameApi, "getGameThrows");
+  getInvitationMock = vi.spyOn(roomApi, "getInvitation");
+  getTabletGameMock = vi.spyOn(gameApi, "getTabletGame");
+  acceptGameMock = vi.spyOn(store, "acceptGame");
+  setInvitationMock = vi.spyOn(store, "setInvitation");
+  getTabletGameResponse.mockResolvedValue(tabletGame({ id: 42, status: "lobby" }));
+  const fetchStub = createFetchStub();
+  vi.stubGlobal("fetch", fetchStub.fetch);
+  fetchStub.respond("GET", "/api/tablet/game", async () =>
+    createMockResponse({
+      headers: { "Content-Type": "application/json" },
+      body: await getTabletGameResponse(),
+    }),
+  );
+  fetchStub.respond("GET", "/api/game/42", async () => {
+    const game = await getGameThrowsResponse();
+
+    return createMockResponse({
+      headers: { "Content-Type": "application/json" },
+      body: buildGameThrowsResponse({
+        ...game,
+        players: game.players.map((player: { id: number; name: string; position: number }) =>
+          buildBackendPlayer(player),
+        ),
+      }),
+    });
+  });
+  fetchStub.respond("POST", "/api/invite/create/42", async () =>
+    createMockResponse({
+      headers: { "Content-Type": "application/json" },
+      body: { success: true, ...(await getInvitationResponse()) },
+    }),
+  );
 });
 
 // ── tests ─────────────────────────────────────────────────────────────────────
 
 describe("startPageLoader — follows the tablet game", () => {
   it("returns null without fetching when there is no id and no tablet game", async () => {
-    getTabletGameMock.mockResolvedValue(tabletGame(null));
+    getTabletGameResponse.mockResolvedValue(tabletGame(null));
 
     const result = await startPageLoader(makeArgs());
 
@@ -113,7 +141,7 @@ describe("startPageLoader — follows the tablet game", () => {
   );
 
   it("redirects to the game page when the tablet game has started", async () => {
-    getTabletGameMock.mockResolvedValue(tabletGame({ id: 42, status: "started" }));
+    getTabletGameResponse.mockResolvedValue(tabletGame({ id: 42, status: "started" }));
 
     const result = await startPageLoader(makeArgs("42"));
 
@@ -122,7 +150,7 @@ describe("startPageLoader — follows the tablet game", () => {
   });
 
   it("returns null without fetching when the tablet game read fails", async () => {
-    getTabletGameMock.mockRejectedValue(new Error("Network error"));
+    getTabletGameResponse.mockRejectedValue(new Error("Network error"));
 
     const result = await startPageLoader(makeArgs("42"));
 
@@ -134,7 +162,7 @@ describe("startPageLoader — follows the tablet game", () => {
 
 describe("startPageLoader — invitation already loaded", () => {
   it("returns null without fetching when invitation.gameId matches URL gameId", async () => {
-    $invitationGet.mockReturnValue({ gameId: 42, invitationLink: "/invite/42" });
+    store.setInvitation({ gameId: 42, invitationLink: "/invite/42" });
 
     const result = await startPageLoader(makeArgs("42"));
 
@@ -143,8 +171,8 @@ describe("startPageLoader — invitation already loaded", () => {
   });
 
   it("redirects to the game page when the tablet game has started, though the invitation holds the same game", async () => {
-    $invitationGet.mockReturnValue({ gameId: 42, invitationLink: "/invite/42" });
-    getTabletGameMock.mockResolvedValue(tabletGame({ id: 42, status: "started" }));
+    store.setInvitation({ gameId: 42, invitationLink: "/invite/42" });
+    getTabletGameResponse.mockResolvedValue(tabletGame({ id: 42, status: "started" }));
 
     const result = await startPageLoader(makeArgs("42"));
 
@@ -152,7 +180,7 @@ describe("startPageLoader — invitation already loaded", () => {
   });
 
   it("drops lobby players cached on an earlier visit, so the page reads them again", async () => {
-    $invitationGet.mockReturnValue({ gameId: 42, invitationLink: "/invite/42" });
+    store.setInvitation({ gameId: 42, invitationLink: "/invite/42" });
     queryClient.setQueryData(gameQueries.roster(42).queryKey, [
       { id: 1, name: "Alice", position: 0 },
     ]);
@@ -163,7 +191,7 @@ describe("startPageLoader — invitation already loaded", () => {
   });
 
   it("keeps the lobby players while a page observes them", async () => {
-    $invitationGet.mockReturnValue({ gameId: 42, invitationLink: "/invite/42" });
+    store.setInvitation({ gameId: 42, invitationLink: "/invite/42" });
     const { queryKey } = gameQueries.roster(42);
     const players = [{ id: 1, name: "Alice", position: 0 }];
     queryClient.setQueryData(queryKey, players);
@@ -185,8 +213,8 @@ describe("startPageLoader — invitation already loaded", () => {
 
 describe("startPageLoader — fetch and store update", () => {
   beforeEach(() => {
-    getGameThrowsMock.mockResolvedValue(lobbyGame(42));
-    getInvitationMock.mockResolvedValue({ gameId: 42, invitationLink: "/invite/42" });
+    getGameThrowsResponse.mockResolvedValue(lobbyGame(42));
+    getInvitationResponse.mockResolvedValue({ gameId: 42, invitationLink: "/invite/42" });
   });
 
   it("calls getGameThrows with gameId and an AbortSignal", async () => {
@@ -208,7 +236,7 @@ describe("startPageLoader — fetch and store update", () => {
   it("calls acceptGame with fetched game data", async () => {
     await startPageLoader(makeArgs("42"));
 
-    expect(acceptGameMock).toHaveBeenCalledWith(lobbyGame(42));
+    expect(acceptGameMock).toHaveBeenCalledWith(expect.objectContaining(lobbyGame(42)));
   });
 
   it("calls setInvitation after successful fetch", async () => {
@@ -218,7 +246,7 @@ describe("startPageLoader — fetch and store update", () => {
   });
 
   it("passes the fetched players to the store", async () => {
-    getGameThrowsMock.mockResolvedValue({
+    getGameThrowsResponse.mockResolvedValue({
       ...lobbyGame(42),
       players: [
         { id: 2, name: "Bob", position: 1 },
@@ -231,8 +259,8 @@ describe("startPageLoader — fetch and store update", () => {
     expect(acceptGameMock).toHaveBeenCalledWith(
       expect.objectContaining({
         players: [
-          { id: 2, name: "Bob", position: 1 },
-          { id: 1, name: "Alice", position: 0 },
+          expect.objectContaining({ id: 2, name: "Bob", position: 1 }),
+          expect.objectContaining({ id: 1, name: "Alice", position: 0 }),
         ],
       }),
     );
@@ -246,7 +274,12 @@ describe("startPageLoader — fetch and store update", () => {
 
 describe("startPageLoader — game left the lobby between the reads", () => {
   it("redirects to the game page without storing the game when it has started", async () => {
-    getGameThrowsMock.mockResolvedValue({ status: "started", id: 42, players: [], settings: null });
+    getGameThrowsResponse.mockResolvedValue({
+      status: "started",
+      id: 42,
+      players: [],
+      settings: { startScore: 501, doubleOut: false, tripleOut: false },
+    });
 
     const result = await startPageLoader(makeArgs("42"));
 
@@ -255,11 +288,11 @@ describe("startPageLoader — game left the lobby between the reads", () => {
   });
 
   it("returns null without storing the game when it has finished", async () => {
-    getGameThrowsMock.mockResolvedValue({
+    getGameThrowsResponse.mockResolvedValue({
       status: "finished",
       id: 42,
       players: [],
-      settings: null,
+      settings: { startScore: 501, doubleOut: false, tripleOut: false },
     });
 
     const result = await startPageLoader(makeArgs("42"));
@@ -271,7 +304,7 @@ describe("startPageLoader — game left the lobby between the reads", () => {
 
 describe("startPageLoader — getGameThrows error handling", () => {
   it("returns null without storing the game on network error", async () => {
-    getGameThrowsMock.mockRejectedValue(new Error("Network error"));
+    getGameThrowsResponse.mockRejectedValue(new Error("Network error"));
 
     const result = await startPageLoader(makeArgs("42"));
 
@@ -282,10 +315,15 @@ describe("startPageLoader — getGameThrows error handling", () => {
   it("re-throws AbortError so React Router can handle navigation cancellation", async () => {
     // The navigation is cancelled after the tablet game read, while this request runs.
     const controller = new AbortController();
-    controller.abort();
-    getGameThrowsMock.mockRejectedValue(controller.signal.reason);
+    getGameThrowsResponse.mockImplementation(() => {
+      const error = new Error("Aborted");
+      error.name = "AbortError";
+      controller.abort(error);
 
-    await expect(startPageLoader(makeArgs("42"))).rejects.toMatchObject({
+      return Promise.reject(error);
+    });
+
+    await expect(startPageLoader(makeArgs("42", controller.signal))).rejects.toMatchObject({
       name: "AbortError",
     });
   });
@@ -293,11 +331,11 @@ describe("startPageLoader — getGameThrows error handling", () => {
 
 describe("startPageLoader — getInvitation error handling", () => {
   beforeEach(() => {
-    getGameThrowsMock.mockResolvedValue(lobbyGame(42));
+    getGameThrowsResponse.mockResolvedValue(lobbyGame(42));
   });
 
   it("keeps the game data and stores no invitation when getInvitation fails", async () => {
-    getInvitationMock.mockRejectedValue(new Error("Network error"));
+    getInvitationResponse.mockRejectedValue(new Error("Network error"));
 
     const result = await startPageLoader(makeArgs("42"));
 
@@ -309,10 +347,15 @@ describe("startPageLoader — getInvitation error handling", () => {
   it("re-throws AbortError from getInvitation", async () => {
     // The navigation is cancelled after the tablet game read, while this request runs.
     const controller = new AbortController();
-    controller.abort();
-    getInvitationMock.mockRejectedValue(controller.signal.reason);
+    getInvitationResponse.mockImplementation(() => {
+      const error = new Error("Aborted");
+      error.name = "AbortError";
+      controller.abort(error);
 
-    await expect(startPageLoader(makeArgs("42"))).rejects.toMatchObject({
+      return Promise.reject(error);
+    });
+
+    await expect(startPageLoader(makeArgs("42", controller.signal))).rejects.toMatchObject({
       name: "AbortError",
     });
   });

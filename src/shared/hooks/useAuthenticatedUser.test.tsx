@@ -1,33 +1,24 @@
 // @vitest-environment jsdom
-vi.mock("@/shared/api/auth", () => ({
-  getAuthenticatedUser: (...args: unknown[]) => getAuthenticatedUserMock(...args),
-}));
-
-vi.mock("@/shared/store", () => ({
-  setCurrentGameId: (...args: unknown[]) => setCurrentGameIdMock(...args),
-}));
-
-vi.mock("@/shared/services/browser/clientLogger", () => ({
-  clientLogger: {
-    error: vi.fn(),
-  },
-}));
-
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, TimeoutError } from "@/shared/api";
+import * as authApi from "@/shared/api/auth";
+import * as store from "@/shared/store";
+import { createFetchStub } from "@/test/fetchStub";
+import { createMockResponse } from "@/shared/api/test-utils";
+import { clientLogger } from "@/shared/services/browser/clientLogger";
 import { useAuthenticatedUser } from "./useAuthenticatedUser";
 import type { AuthenticatedUser } from "@/shared/api/auth";
 import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { queryClient } from "@/shared/query/queryClient";
 
-const getAuthenticatedUserMock = vi.fn();
-const setCurrentGameIdMock = vi.fn();
+let getAuthenticatedUserMock: ReturnType<typeof vi.spyOn>;
+let setCurrentGameIdMock: ReturnType<typeof vi.spyOn>;
+let fetchStub: ReturnType<typeof createFetchStub>;
 
 type DeferredAuth = {
-  promise: Promise<AuthenticatedUser | null>;
-  resolve: (value: AuthenticatedUser | null) => void;
+  promise: Promise<Response>;
+  resolve: (value: Response) => void;
 };
 
 function buildAuthenticatedUser(overrides: Partial<AuthenticatedUser> = {}): AuthenticatedUser {
@@ -42,9 +33,9 @@ function buildAuthenticatedUser(overrides: Partial<AuthenticatedUser> = {}): Aut
 }
 
 function createDeferredAuth(): DeferredAuth {
-  let resolvePromise: (value: AuthenticatedUser | null) => void = () => {};
+  let resolvePromise: (value: Response) => void = () => {};
 
-  const promise = new Promise<AuthenticatedUser | null>((resolve) => {
+  const promise = new Promise<Response>((resolve) => {
     resolvePromise = resolve;
   });
 
@@ -60,21 +51,42 @@ function wrapper({ children }: { children: ReactNode }): React.JSX.Element {
 
 describe("useAuthenticatedUser", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
     queryClient.clear();
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
+    getAuthenticatedUserMock = vi.spyOn(authApi, "getAuthenticatedUser");
+    setCurrentGameIdMock = vi.spyOn(store, "setCurrentGameId");
+    vi.spyOn(clientLogger, "error").mockImplementation(() => {});
   });
 
   afterEach(() => {
     onlineManager.setOnline(true);
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   it("should run the auth check while the browser counts as offline", async () => {
     onlineManager.setOnline(false);
-    getAuthenticatedUserMock.mockRejectedValue(
-      new TimeoutError("Request timed out after 5000ms", "/api/login/success"),
+    vi.useFakeTimers();
+    fetchStub.respond(
+      "GET",
+      "/api/login/success",
+      () =>
+        new Promise((_resolve, reject) => {
+          const signal = fetchStub.requests.at(-1)?.init?.signal;
+          signal?.addEventListener("abort", () =>
+            reject(new DOMException("Aborted", "AbortError")),
+          );
+        }),
     );
 
     const { result } = renderHook(() => useAuthenticatedUser(), { wrapper });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    vi.useRealTimers();
 
     await waitFor(() => {
       expect(result.current.loading).toBe(false);
@@ -85,7 +97,7 @@ describe("useAuthenticatedUser", () => {
   });
 
   it("should pass a live signal and timeoutMs 5000 when starting auth check", async () => {
-    getAuthenticatedUserMock.mockResolvedValue(null);
+    fetchStub.respond("GET", "/api/login/success", { status: 401 });
     const { result } = renderHook(() => useAuthenticatedUser(), { wrapper });
 
     expect(getAuthenticatedUserMock).toHaveBeenCalledWith(
@@ -106,15 +118,7 @@ describe("useAuthenticatedUser", () => {
 
   it("should abort the request and skip late store updates when the hook unmounts", async () => {
     const deferred = createDeferredAuth();
-    let capturedSignal: AbortSignal | undefined;
-
-    getAuthenticatedUserMock.mockImplementation(
-      (options?: { signal?: AbortSignal; timeoutMs?: number }) => {
-        capturedSignal = options?.signal;
-
-        return deferred.promise;
-      },
-    );
+    fetchStub.respond("GET", "/api/login/success", () => deferred.promise);
 
     const { unmount } = renderHook(() => useAuthenticatedUser(), { wrapper });
     expect(getAuthenticatedUserMock).toHaveBeenCalledTimes(1);
@@ -125,10 +129,16 @@ describe("useAuthenticatedUser", () => {
       }),
     );
 
+    const capturedSignal = fetchStub.requests[0]?.init?.signal;
     unmount();
     expect(capturedSignal?.aborted).toBe(true);
 
-    deferred.resolve(buildAuthenticatedUser({ gameId: 25 }));
+    deferred.resolve(
+      createMockResponse({
+        body: { ...buildAuthenticatedUser({ gameId: 25 }) },
+        headers: { "content-type": "application/json" },
+      }),
+    );
 
     await Promise.resolve();
     await Promise.resolve();
@@ -137,11 +147,25 @@ describe("useAuthenticatedUser", () => {
   });
 
   it("should treat as unauthenticated when the auth bootstrap times out", async () => {
-    getAuthenticatedUserMock.mockRejectedValue(
-      new TimeoutError("Request timed out after 5000ms", "/api/login/success"),
+    vi.useFakeTimers();
+    fetchStub.respond(
+      "GET",
+      "/api/login/success",
+      () =>
+        new Promise((_resolve, reject) => {
+          const signal = fetchStub.requests.at(-1)?.init?.signal;
+          signal?.addEventListener("abort", () =>
+            reject(new DOMException("Aborted", "AbortError")),
+          );
+        }),
     );
 
     const { result } = renderHook(() => useAuthenticatedUser(), { wrapper });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    vi.useRealTimers();
 
     await waitFor(() => {
       expect(getAuthenticatedUserMock).toHaveBeenCalledTimes(1);
@@ -156,9 +180,11 @@ describe("useAuthenticatedUser", () => {
   });
 
   it("should store the joined game of a remembered player as the current game", async () => {
-    getAuthenticatedUserMock.mockResolvedValue(
-      buildAuthenticatedUser({ roles: ["ROLE_PLAYER"], redirect: "/joined", gameId: 42 }),
-    );
+    fetchStub.respond("GET", "/api/login/success", {
+      body: {
+        ...buildAuthenticatedUser({ roles: ["ROLE_PLAYER"], redirect: "/joined", gameId: 42 }),
+      },
+    });
 
     const { result } = renderHook(() => useAuthenticatedUser(), { wrapper });
 
@@ -170,9 +196,9 @@ describe("useAuthenticatedUser", () => {
   });
 
   it("should keep the current game when a remembered player's session answer has no game", async () => {
-    getAuthenticatedUserMock.mockResolvedValue(
-      buildAuthenticatedUser({ roles: ["ROLE_PLAYER"], redirect: "/playerprofile" }),
-    );
+    fetchStub.respond("GET", "/api/login/success", {
+      body: { ...buildAuthenticatedUser({ roles: ["ROLE_PLAYER"], redirect: "/playerprofile" }) },
+    });
 
     const { result } = renderHook(() => useAuthenticatedUser(), { wrapper });
 
@@ -186,9 +212,9 @@ describe("useAuthenticatedUser", () => {
   });
 
   it("should leave the current game alone for a remembered admin", async () => {
-    getAuthenticatedUserMock.mockResolvedValue(
-      buildAuthenticatedUser({ roles: ["ROLE_ADMIN", "ROLE_PLAYER"], gameId: 42 }),
-    );
+    fetchStub.respond("GET", "/api/login/success", {
+      body: { ...buildAuthenticatedUser({ roles: ["ROLE_ADMIN", "ROLE_PLAYER"], gameId: 42 }) },
+    });
 
     const { result } = renderHook(() => useAuthenticatedUser(), { wrapper });
 
@@ -200,7 +226,7 @@ describe("useAuthenticatedUser", () => {
   });
 
   it("should leave the current game alone when the session check finds no login", async () => {
-    getAuthenticatedUserMock.mockResolvedValue(null);
+    fetchStub.respond("GET", "/api/login/success", { status: 401 });
 
     const { result } = renderHook(() => useAuthenticatedUser(), { wrapper });
 
@@ -212,7 +238,7 @@ describe("useAuthenticatedUser", () => {
   });
 
   it("should mark auth as unauthenticated when the auth API resolves null", async () => {
-    getAuthenticatedUserMock.mockResolvedValue(null);
+    fetchStub.respond("GET", "/api/login/success", { status: 401 });
 
     const { result } = renderHook(() => useAuthenticatedUser(), { wrapper });
 
@@ -225,12 +251,7 @@ describe("useAuthenticatedUser", () => {
   });
 
   it("should expose the generic login failure when the auth check answers an unexpected shape", async () => {
-    getAuthenticatedUserMock.mockRejectedValue(
-      new ApiError("Unexpected response shape for authenticated user", {
-        status: 200,
-        data: { success: false },
-      }),
-    );
+    fetchStub.respond("GET", "/api/login/success", { body: { success: false } });
 
     const { result } = renderHook(() => useAuthenticatedUser(), { wrapper });
 
@@ -243,8 +264,9 @@ describe("useAuthenticatedUser", () => {
   });
 
   it("should expose a mapped auth failure state when the request fails unexpectedly", async () => {
-    const error = new Error("network failed");
-    getAuthenticatedUserMock.mockRejectedValue(error);
+    fetchStub.respond("GET", "/api/login/success", () =>
+      Promise.reject(new Error("network failed")),
+    );
 
     const { result } = renderHook(() => useAuthenticatedUser(), { wrapper });
 
@@ -253,16 +275,23 @@ describe("useAuthenticatedUser", () => {
     });
 
     expect(result.current.user).toBeNull();
-    expect(result.current.error).toBe("Login failed. Please try again.");
+    expect(result.current.error).toBe("Network error. Please check your connection and try again.");
+    queryClient.clear();
+    fetchStub.respond("GET", "/api/login/success", { status: 422 });
+    const second = renderHook(() => useAuthenticatedUser(), { wrapper });
+    await waitFor(() => expect(second.result.current.loading).toBe(false));
+    expect(second.result.current.error).toBe("Login failed. Please try again.");
   });
 
   it("should reuse the cached auth result when the first auth check already succeeded", async () => {
-    getAuthenticatedUserMock.mockResolvedValue(
-      buildAuthenticatedUser({
-        roles: ["ROLE_ADMIN"],
-        id: 3,
-      }),
-    );
+    fetchStub.respond("GET", "/api/login/success", {
+      body: {
+        ...buildAuthenticatedUser({
+          roles: ["ROLE_ADMIN"],
+          id: 3,
+        }),
+      },
+    });
 
     const firstHook = renderHook(() => useAuthenticatedUser(), { wrapper });
 

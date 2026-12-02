@@ -1,15 +1,4 @@
 // @vitest-environment node
-vi.mock("@/shared/api/client", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./client")>()),
-  apiClient: {
-    get: vi.fn(),
-    post: vi.fn(),
-    put: vi.fn(),
-    patch: vi.fn(),
-    delete: vi.fn(),
-    request: vi.fn(),
-  },
-}));
 
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { addGuestPlayer, createRoom, getInvitation, leaveRoom, updatePlayerOrder } from "./room";
@@ -27,6 +16,12 @@ const invitationExample = {
 
 // Contract example: POST /api/room/create
 const createRoomExample = { success: true, gameId: 123 };
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  vi.spyOn(apiClient, "post");
+  vi.spyOn(apiClient, "delete");
+});
 
 describe("getInvitation", () => {
   beforeEach(() => {

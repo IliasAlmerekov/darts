@@ -1,39 +1,28 @@
 // @vitest-environment jsdom
 
-// ── API mock (only external boundary) ────────────────────────────────────────
-vi.mock("@/shared/api/game", () => ({
-  createRematchGame: vi.fn(),
-  getFinishedGame: vi.fn(),
-  getGameSettings: vi.fn(),
-  getTabletGame: vi.fn(),
-  startGame: vi.fn(),
-  undoLastThrow: vi.fn(),
-}));
-
 import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  createRematchGame,
-  getFinishedGame,
-  getGameSettings,
-  getTabletGame,
-  startGame,
-  undoLastThrow,
-} from "@/shared/api/game";
+import { createFetchStub } from "@/test/fetchStub";
 import { queryClient } from "@/shared/query/queryClient";
 import { resetGameStore } from "@/shared/store";
 import { buildFinishedPlayerResponses } from "@/shared/types/game.test-support";
 import GameSummaryPage from ".";
 import { gameSummaryLoader } from "./gameSummaryLoader";
 
-const getFinishedGameMock = vi.mocked(getFinishedGame);
-const getGameSettingsMock = vi.mocked(getGameSettings);
-const getTabletGameMock = vi.mocked(getTabletGame);
-const createRematchGameMock = vi.mocked(createRematchGame);
-const startGameMock = vi.mocked(startGame);
-const undoLastThrowMock = vi.mocked(undoLastThrow);
+let fetchStub: ReturnType<typeof createFetchStub>;
+
+function respondFinished(players = buildFinishedPlayerResponses()): void {
+  fetchStub.respond("GET", "/api/game/42/finished", {
+    body: {
+      gameId: 42,
+      winnerRoundsPlayed: 4,
+      winnerRoundAverage: 60,
+      finishedPlayers: players.map((player) => ({ ...player })),
+    },
+  });
+}
 
 function renderSummaryRoute(path = "/summary/42"): ReturnType<typeof render> {
   const router = createMemoryRouter(
@@ -58,25 +47,26 @@ function renderSummaryRoute(path = "/summary/42"): ReturnType<typeof render> {
 
 describe("GameSummaryPage route", () => {
   beforeEach(() => {
-    vi.resetAllMocks();
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
     queryClient.clear();
     resetGameStore();
-    getTabletGameMock.mockResolvedValue({ game: null, lastFinishedGameId: 42 });
+    fetchStub.respond("GET", "/api/tablet/game", { body: { game: null, lastFinishedGameId: 42 } });
   });
 
   it("should move an older game's summary to its details, without Undo and Rematch", async () => {
-    getTabletGameMock.mockResolvedValue({ game: null, lastFinishedGameId: 56 });
+    fetchStub.respond("GET", "/api/tablet/game", { body: { game: null, lastFinishedGameId: 56 } });
 
     renderSummaryRoute("/summary/55");
 
     expect(await screen.findByRole("heading", { name: "Game details" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Play Again" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Return to game" })).toBeNull();
-    expect(getFinishedGameMock).not.toHaveBeenCalled();
+    expect(fetchStub.requests.some(({ path }) => path.endsWith("/finished"))).toBe(false);
   });
 
   it("should show Undo and Rematch on the last finished game's summary", async () => {
-    getFinishedGameMock.mockResolvedValue(buildFinishedPlayerResponses());
+    respondFinished();
 
     renderSummaryRoute("/summary/42");
 
@@ -85,7 +75,7 @@ describe("GameSummaryPage route", () => {
   });
 
   it("should render the summary after a reload, when the game store is empty", async () => {
-    getFinishedGameMock.mockResolvedValue(buildFinishedPlayerResponses());
+    respondFinished();
 
     renderSummaryRoute();
 
@@ -94,19 +84,18 @@ describe("GameSummaryPage route", () => {
   });
 
   it("should render the standings and request no settings, even when the settings request would fail", async () => {
-    getFinishedGameMock.mockResolvedValue(buildFinishedPlayerResponses());
-    getGameSettingsMock.mockRejectedValue(new Error("network down"));
+    respondFinished();
 
     renderSummaryRoute();
 
     expect(await screen.findByRole("button", { name: "Play Again" })).toBeTruthy();
     expect(screen.getAllByText("Alice").length).toBeGreaterThan(0);
     expect(screen.queryByText("Game settings are unavailable")).toBeNull();
-    expect(getGameSettingsMock).not.toHaveBeenCalled();
+    expect(fetchStub.requests.some(({ path }) => path.endsWith("/settings"))).toBe(false);
   });
 
   it("shows the second lobby seat as the winner on the podium in placement order", async () => {
-    getFinishedGameMock.mockResolvedValue([
+    respondFinished([
       {
         playerId: 1,
         username: "Alice",
@@ -141,17 +130,17 @@ describe("GameSummaryPage route", () => {
       renderSummaryRoute(`/summary/${id}`);
 
       expect(await screen.findByRole("heading", { name: "Route error" })).toBeTruthy();
-      expect(getTabletGameMock).not.toHaveBeenCalled();
-      expect(getFinishedGameMock).not.toHaveBeenCalled();
-      expect(getGameSettingsMock).not.toHaveBeenCalled();
+      expect(fetchStub.requests.some(({ path }) => path === "/api/tablet/game")).toBe(false);
+      expect(fetchStub.requests.some(({ path }) => path.endsWith("/finished"))).toBe(false);
+      expect(fetchStub.requests.some(({ path }) => path.endsWith("/settings"))).toBe(false);
     },
   );
 
   // #100
   describe("while Undo is pending", () => {
     beforeEach(() => {
-      getFinishedGameMock.mockResolvedValue(buildFinishedPlayerResponses());
-      undoLastThrowMock.mockReturnValue(new Promise(() => {}));
+      respondFinished();
+      fetchStub.respond("DELETE", "/api/game/42/throw/delta", () => new Promise(() => {}));
     });
 
     async function clickUndo(): Promise<void> {
@@ -164,7 +153,11 @@ describe("GameSummaryPage route", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "Return to game" }));
 
-      expect(undoLastThrowMock).toHaveBeenCalledTimes(1);
+      expect(
+        fetchStub.requests.filter(
+          ({ method, path }) => method === "DELETE" && path === "/api/game/42/throw/delta",
+        ),
+      ).toHaveLength(1);
     });
 
     it("should not start a rematch from Play Again", async () => {
@@ -172,7 +165,7 @@ describe("GameSummaryPage route", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "Play Again" }));
 
-      expect(startGameMock).not.toHaveBeenCalled();
+      expect(fetchStub.requests.some(({ path }) => path.endsWith("/start"))).toBe(false);
     });
 
     it("should not create a rematch room from Back To Start", async () => {
@@ -180,7 +173,7 @@ describe("GameSummaryPage route", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "Back To Start" }));
 
-      expect(createRematchGameMock).not.toHaveBeenCalled();
+      expect(fetchStub.requests.some(({ path }) => path.endsWith("/rematch"))).toBe(false);
     });
   });
 });

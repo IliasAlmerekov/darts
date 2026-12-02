@@ -1,22 +1,11 @@
 // @vitest-environment jsdom
-vi.mock("@/shared/api/auth", () => ({
-  logout: vi.fn(),
-}));
-
-vi.mock("@/lib/auth/clearClientSession", () => ({
-  clearClientSession: vi.fn(),
-}));
-
-vi.mock("@/shared/services/browser/clientLogger", () => ({
-  clientLogger: { error: vi.fn() },
-}));
-
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { logout } from "@/shared/api/auth";
-import { clearClientSession } from "@/lib/auth/clearClientSession";
-import { NetworkError } from "@/shared/api";
+import { createFetchStub } from "@/test/fetchStub";
+import { createMockResponse } from "@/shared/api/test-utils";
+import { $currentGameId, setCurrentGameId } from "@/shared/store";
+import { clientLogger } from "@/shared/services/browser/clientLogger";
 import { ROUTES } from "@/lib/router/routes";
 import { LogoutButton } from "./index";
 
@@ -35,16 +24,16 @@ function renderOnJoinedPage(): ReturnType<typeof createMemoryRouter> {
 }
 
 interface Deferred {
-  promise: Promise<void>;
-  resolve: () => void;
+  promise: Promise<Response>;
+  resolve: (value: Response) => void;
   reject: (cause: unknown) => void;
 }
 
 function deferred(): Deferred {
-  let resolve: () => void = () => undefined;
+  let resolve: (value: Response) => void = () => undefined;
   let reject: (cause: unknown) => void = () => undefined;
 
-  const promise = new Promise<void>((res, rej) => {
+  const promise = new Promise<Response>((res, rej) => {
     resolve = res;
     reject = rej;
   });
@@ -53,9 +42,14 @@ function deferred(): Deferred {
 }
 
 describe("LogoutButton", () => {
+  let fetchStub: ReturnType<typeof createFetchStub>;
   beforeEach(() => {
-    vi.mocked(logout).mockReset();
-    vi.mocked(clearClientSession).mockReset();
+    vi.restoreAllMocks();
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
+    fetchStub.respond("POST", "/api/logout", { status: 204 });
+    vi.spyOn(clientLogger, "error").mockImplementation(() => {});
+    setCurrentGameId(42);
   });
 
   it("shows a Log out button", () => {
@@ -66,7 +60,7 @@ describe("LogoutButton", () => {
 
   it("disables the button while logout runs, so a second press sends nothing", async () => {
     const request = deferred();
-    vi.mocked(logout).mockReturnValueOnce(request.promise);
+    fetchStub.respond("POST", "/api/logout", () => request.promise);
     renderOnJoinedPage();
 
     const button = screen.getByRole("button", { name: "Log out" });
@@ -74,14 +68,13 @@ describe("LogoutButton", () => {
     fireEvent.click(button);
 
     expect(button).toHaveProperty("disabled", true);
-    expect(logout).toHaveBeenCalledTimes(1);
+    expect(fetchStub.requests).toHaveLength(1);
 
-    request.resolve();
+    request.resolve(createMockResponse({ status: 204 }));
     expect(await screen.findByText("Login form")).toBeTruthy();
   });
 
   it("opens the login page in place of the current entry when logout succeeds", async () => {
-    vi.mocked(logout).mockResolvedValueOnce(undefined);
     const router = renderOnJoinedPage();
 
     fireEvent.click(screen.getByRole("button", { name: "Log out" }));
@@ -92,32 +85,35 @@ describe("LogoutButton", () => {
   });
 
   it("clears the client session before it opens the login page when logout succeeds", async () => {
-    vi.mocked(logout).mockResolvedValueOnce(undefined);
     const router = renderOnJoinedPage();
     const pathnamesAtClear: string[] = [];
-    vi.mocked(clearClientSession).mockImplementationOnce(() => {
-      pathnamesAtClear.push(router.state.location.pathname);
+
+    const unsubscribe = $currentGameId.subscribe((gameId) => {
+      if (gameId === null) {
+        pathnamesAtClear.push(router.state.location.pathname);
+      }
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Log out" }));
 
     expect(await screen.findByText("Login form")).toBeTruthy();
     expect(pathnamesAtClear).toEqual([ROUTES.joined]);
+    unsubscribe();
   });
 
   it("keeps the client session and the page when logout fails", async () => {
-    vi.mocked(logout).mockRejectedValueOnce(new NetworkError("Failed to fetch"));
+    fetchStub.respond("POST", "/api/logout", () => Promise.reject(new Error("Failed to fetch")));
     const router = renderOnJoinedPage();
 
     fireEvent.click(screen.getByRole("button", { name: "Log out" }));
 
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(clearClientSession).not.toHaveBeenCalled();
+    expect($currentGameId.get()).toBe(42);
     expect(router.state.location.pathname).toBe(ROUTES.joined);
   });
 
   it("stays on the page and shows an error with Retry when logout fails", async () => {
-    vi.mocked(logout).mockRejectedValueOnce(new NetworkError("Failed to fetch"));
+    fetchStub.respond("POST", "/api/logout", () => Promise.reject(new Error("Failed to fetch")));
     const router = renderOnJoinedPage();
 
     fireEvent.click(screen.getByRole("button", { name: "Log out" }));
@@ -128,16 +124,16 @@ describe("LogoutButton", () => {
   });
 
   it("sends logout again on Retry and opens the login page when it succeeds", async () => {
-    vi.mocked(logout)
-      .mockRejectedValueOnce(new NetworkError("Failed to fetch"))
-      .mockResolvedValueOnce(undefined);
+    fetchStub.respond("POST", "/api/logout", () => Promise.reject(new Error("Failed to fetch")));
     const router = renderOnJoinedPage();
 
     fireEvent.click(screen.getByRole("button", { name: "Log out" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    fetchStub.respond("POST", "/api/logout", { status: 204 });
+    fireEvent.click(retry);
 
     expect(await screen.findByText("Login form")).toBeTruthy();
-    expect(logout).toHaveBeenCalledTimes(2);
+    expect(fetchStub.requests).toHaveLength(2);
     expect(router.state.historyAction).toBe("REPLACE");
   });
 });

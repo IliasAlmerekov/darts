@@ -1,59 +1,55 @@
 // @vitest-environment jsdom
 
-vi.mock("./useGameDetailPage", () => ({
-  useGameDetailPage: () => useGameDetailPageMock(),
-}));
-
-vi.mock("@/shared/ui/navigation-bar", () => ({
-  NavigationBar: () => <div data-testid="navigation-bar" />,
-}));
-
-vi.mock("@/shared/ui/podium", () => ({
-  Podium: () => <div data-testid="podium" />,
-}));
-
-vi.mock("@/shared/ui/overview-player-item", () => ({
-  OverviewPlayerItemList: () => <div data-testid="leaderboard" />,
-}));
-
 import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ROUTES } from "@/lib/router/routes";
+import { QueryClientWrapper } from "@/test/QueryClientWrapper";
+import { createFetchStub } from "@/test/fetchStub";
 import GameDetailPage from "./GameDetailPage";
 import styles from "./GameDetailPage.module.css";
-import type { StandingsEntry } from "@/lib/game/finishedGameStandings";
-
-const useGameDetailPageMock = vi.fn();
-
-function buildEntry(overrides: Partial<StandingsEntry> = {}): StandingsEntry {
-  return { id: 1, name: "Alice", rounds: 1, threeDartAverage: "60.00", ...overrides };
-}
 
 describe("GameDetailPage", () => {
   beforeEach(() => {
-    useGameDetailPageMock.mockReset();
+    const fetchStub = createFetchStub();
+    fetchStub.respond("GET", "/api/game/42/finished", {
+      body: {
+        gameId: 42,
+        winnerRoundsPlayed: 1,
+        winnerRoundAverage: 60,
+        finishedPlayers: [
+          {
+            playerId: 1,
+            username: "Alice",
+            position: 1,
+            placement: 1,
+            roundsPlayed: 1,
+            roundAverage: 60,
+          },
+        ],
+      },
+    });
+    vi.stubGlobal("fetch", fetchStub.fetch);
   });
 
-  it("should render game details when hook returns data", () => {
-    useGameDetailPageMock.mockReturnValue({
-      podiumData: [buildEntry()],
-      leaderBoardList: [],
-    });
-
-    render(
-      <MemoryRouter>
-        <GameDetailPage />
-      </MemoryRouter>,
+  it("should render game details when hook returns data", async () => {
+    const { container } = render(
+      <QueryClientWrapper>
+        <MemoryRouter initialEntries={["/details/42"]}>
+          <Routes>
+            <Route path="/details/:id" element={<GameDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientWrapper>,
     );
 
     const backLink = screen.getByRole("link", { name: "Back" });
-    const leaderboard = screen.getByTestId("leaderboard");
-
     expect(screen.getByRole("heading", { name: "Game details" })).toBeTruthy();
     expect(backLink.getAttribute("href")).toBe(ROUTES.gamesOverview);
-    expect(screen.queryByTestId("podium")).not.toBeNull();
+    expect(await screen.findByText("Alice")).toBeTruthy();
+    expect(screen.getByText("WINNER")).toBeTruthy();
+    const leaderboard = container.querySelector(`.${styles.playerboardList}`);
     expect(leaderboard).not.toBeNull();
-    expect(leaderboard.parentElement?.className).toContain(styles.playerboardList);
+    expect(leaderboard?.children).toHaveLength(0);
   });
 });

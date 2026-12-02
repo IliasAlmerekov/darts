@@ -1,21 +1,14 @@
 // @vitest-environment jsdom
 
-// ── API mocks (the only external boundary) ───────────────────────────────────
-vi.mock("@/shared/api/game", () => ({
-  getTabletGame: vi.fn(),
-  getGameThrows: vi.fn(),
-}));
-
-vi.mock("@/shared/api/room", () => ({
-  getInvitation: vi.fn(),
-}));
-
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider, useLocation } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getGameThrows, getTabletGame, type TabletGameResponse } from "@/shared/api/game";
-import { getInvitation } from "@/shared/api/room";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import * as gameApi from "@/shared/api/game";
+import type * as roomApi from "@/shared/api/room";
+import type { TabletGameResponse } from "@/shared/api/game";
+import { createFetchStub } from "@/test/fetchStub";
+import { createMockResponse } from "@/shared/api/test-utils";
 import { startPageLoader } from "@/pages/StartPage/startPageLoader";
 import { queryClient } from "@/shared/query/queryClient";
 import { tabletGameLoader } from "@/shared/query/tabletGameLoader";
@@ -34,9 +27,11 @@ import ErrorBoundary from "@/app/ErrorBoundary";
 import AdminLayoutRoute from "./AdminLayoutRoute";
 import TabletGameGate from "./TabletGameGate";
 
-const getTabletGameMock = vi.mocked(getTabletGame);
-const getGameThrowsMock = vi.mocked(getGameThrows);
-const getInvitationMock = vi.mocked(getInvitation);
+const tabletResponse = vi.fn<typeof gameApi.getTabletGame>();
+const gameResponse = vi.fn<typeof gameApi.getGameThrows>();
+const invitationResponse = vi.fn<typeof roomApi.getInvitation>();
+let getTabletGameMock: MockInstance<typeof gameApi.getTabletGame>;
+let getGameThrowsMock: MockInstance<typeof gameApi.getGameThrows>;
 
 const NO_TABLET_GAME: TabletGameResponse = { game: null, lastFinishedGameId: 5 };
 const LOBBY_7: TabletGameResponse = { game: { id: 7, status: "lobby" }, lastFinishedGameId: 5 };
@@ -117,14 +112,49 @@ async function expectPage(name: string): Promise<void> {
 
 beforeEach(() => {
   currentRouter = null;
-  vi.resetAllMocks();
+  vi.restoreAllMocks();
+  tabletResponse.mockReset();
+  gameResponse.mockReset();
+  invitationResponse.mockReset();
+  getTabletGameMock = vi.spyOn(gameApi, "getTabletGame");
+  getGameThrowsMock = vi.spyOn(gameApi, "getGameThrows");
+  const fetchStub = createFetchStub();
+  vi.stubGlobal("fetch", fetchStub.fetch);
+  fetchStub.respond("GET", "/api/tablet/game", async () => {
+    const body = await tabletResponse();
+
+    return createMockResponse({
+      body: { ...body, game: body.game && { ...body.game } },
+      headers: { "content-type": "application/json" },
+    });
+  });
+
+  for (const id of [3, 5, 7, 9]) {
+    fetchStub.respond("GET", `/api/game/${id}`, async () => {
+      const body = await gameResponse(id);
+
+      return createMockResponse({
+        body: { ...body },
+        headers: { "content-type": "application/json" },
+      });
+    });
+    fetchStub.respond("POST", `/api/invite/create/${id}`, async () => {
+      const body = await invitationResponse(id);
+
+      return createMockResponse({
+        body: { ...body, success: true },
+        headers: { "content-type": "application/json" },
+      });
+    });
+  }
+
   queryClient.clear();
   resetGameStore();
   resetRoomStore();
-  getGameThrowsMock.mockImplementation((gameId) =>
+  gameResponse.mockImplementation((gameId) =>
     Promise.resolve(buildGameThrowsResponse({ id: gameId, status: "lobby" })),
   );
-  getInvitationMock.mockImplementation((gameId) =>
+  invitationResponse.mockImplementation((gameId) =>
     Promise.resolve({ success: true, gameId, invitationLink: `/invite/${gameId}` }),
   );
 });
@@ -132,7 +162,7 @@ beforeEach(() => {
 describe("admin routes follow the tablet game", () => {
   describe("tablet game in the lobby", () => {
     beforeEach(() => {
-      getTabletGameMock.mockResolvedValue(LOBBY_7);
+      tabletResponse.mockResolvedValue(LOBBY_7);
     });
 
     it.each([
@@ -159,7 +189,7 @@ describe("admin routes follow the tablet game", () => {
 
   describe("tablet game started", () => {
     beforeEach(() => {
-      getTabletGameMock.mockResolvedValue(STARTED_7);
+      tabletResponse.mockResolvedValue(STARTED_7);
     });
 
     it.each([
@@ -188,7 +218,7 @@ describe("admin routes follow the tablet game", () => {
 
   describe("no tablet game", () => {
     beforeEach(() => {
-      getTabletGameMock.mockResolvedValue(NO_TABLET_GAME);
+      tabletResponse.mockResolvedValue(NO_TABLET_GAME);
     });
 
     it.each([
@@ -210,7 +240,7 @@ describe("admin routes follow the tablet game", () => {
         ["-5", "0", "abc", "1e3"].map((id) => `${base}/${id}`),
       ),
     )("should answer %s with the not found page", async (path) => {
-      getTabletGameMock.mockResolvedValue(LOBBY_7);
+      tabletResponse.mockResolvedValue(LOBBY_7);
       renderAdminRoutes([path]);
 
       expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
@@ -218,7 +248,7 @@ describe("admin routes follow the tablet game", () => {
   });
 
   it("should replace the history entry of the redirected URL", async () => {
-    getTabletGameMock.mockResolvedValue(LOBBY_7);
+    tabletResponse.mockResolvedValue(LOBBY_7);
     const router = renderAdminRoutes(["/statistics", "/settings/3"]);
     await expectPage("Settings /settings/7");
 
@@ -230,7 +260,7 @@ describe("admin routes follow the tablet game", () => {
   });
 
   it("should show a loading state while the tablet game request is pending", async () => {
-    getTabletGameMock.mockReturnValue(new Promise(() => {}));
+    tabletResponse.mockReturnValue(new Promise(() => {}));
     renderAdminRoutes(["/settings/3"]);
 
     expect(await screen.findByRole("status", { name: "Loading page" })).toBeTruthy();
@@ -238,7 +268,7 @@ describe("admin routes follow the tablet game", () => {
   });
 
   it("should show an error with Retry and redirect nowhere when the request fails", async () => {
-    getTabletGameMock.mockRejectedValue(new Error("network down"));
+    tabletResponse.mockRejectedValue(new Error("network down"));
     const router = renderAdminRoutes(["/game/3"]);
 
     expect(await screen.findByRole("button", { name: "Retry" })).toBeTruthy();
@@ -247,9 +277,9 @@ describe("admin routes follow the tablet game", () => {
   });
 
   it("should not let the admin layout retry a failed read on its own", async () => {
-    getTabletGameMock.mockRejectedValueOnce(new Error("network down"));
-    getTabletGameMock.mockRejectedValueOnce(new Error("network down"));
-    getTabletGameMock.mockResolvedValue(LOBBY_7);
+    tabletResponse.mockRejectedValueOnce(new Error("network down"));
+    tabletResponse.mockRejectedValueOnce(new Error("network down"));
+    tabletResponse.mockResolvedValue(LOBBY_7);
     const router = renderAdminRoutes(["/game/3"]);
     expect(await screen.findByRole("button", { name: "Retry" })).toBeTruthy();
 
@@ -263,8 +293,8 @@ describe("admin routes follow the tablet game", () => {
   });
 
   it("should follow the tablet game once Retry succeeds", async () => {
-    getTabletGameMock.mockRejectedValueOnce(new Error("network down"));
-    getTabletGameMock.mockResolvedValue(STARTED_7);
+    tabletResponse.mockRejectedValueOnce(new Error("network down"));
+    tabletResponse.mockResolvedValue(STARTED_7);
     renderAdminRoutes(["/game/3"]);
 
     fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
@@ -275,17 +305,17 @@ describe("admin routes follow the tablet game", () => {
 
 describe("a navigation that replaces a pending one", () => {
   it("should read the tablet game again instead of reusing the replaced read", async () => {
-    getTabletGameMock.mockResolvedValueOnce(NO_TABLET_GAME);
+    tabletResponse.mockResolvedValueOnce(NO_TABLET_GAME);
     const router = renderAdminRoutes(["/statistics"]);
     await expectPage("Statistics /statistics");
 
     let answerReplacedRead!: (body: TabletGameResponse) => void;
-    getTabletGameMock.mockReturnValueOnce(
+    tabletResponse.mockReturnValueOnce(
       new Promise((resolve) => {
         answerReplacedRead = resolve;
       }),
     );
-    getTabletGameMock.mockResolvedValue(STARTED_7);
+    tabletResponse.mockResolvedValue(STARTED_7);
 
     await act(async () => {
       void router.navigate("/game/3");
@@ -308,7 +338,7 @@ describe("a navigation that replaces a pending one", () => {
 describe("navigation after a hand-typed settings URL", () => {
   it("should keep the current game and lead the Game tab to the tablet game", async () => {
     setCurrentGameId(7);
-    getTabletGameMock.mockResolvedValue(LOBBY_7);
+    tabletResponse.mockResolvedValue(LOBBY_7);
     renderAdminRoutes(["/settings/5"]);
     await expectPage("Settings /settings/7");
 
@@ -319,7 +349,7 @@ describe("navigation after a hand-typed settings URL", () => {
   });
 
   it("should point the Game tab at the started tablet game", async () => {
-    getTabletGameMock.mockResolvedValue(STARTED_7);
+    tabletResponse.mockResolvedValue(STARTED_7);
     renderAdminRoutes(["/settings/5"]);
     await expectPage("Settings /settings/7");
 
@@ -335,7 +365,7 @@ describe("nav links after the tablet game changed outside the admin layout", () 
 
   it("should read the tablet game again when the layout comes back", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    getTabletGameMock.mockResolvedValue(STARTED_7);
+    tabletResponse.mockResolvedValue(STARTED_7);
     const router = renderAdminRoutes(["/statistics"]);
     await expectPage("Statistics /statistics");
     await vi.waitFor(() => {
@@ -346,7 +376,7 @@ describe("nav links after the tablet game changed outside the admin layout", () 
       await router.navigate("/summary/7");
     });
     await expectPage("Summary /summary/7");
-    getTabletGameMock.mockResolvedValue(NO_TABLET_GAME);
+    tabletResponse.mockResolvedValue(NO_TABLET_GAME);
     vi.setSystemTime(Date.now() + 60_000);
     await act(async () => {
       await router.navigate("/statistics");
@@ -360,7 +390,7 @@ describe("nav links after the tablet game changed outside the admin layout", () 
   });
 
   it("should not read the tablet game twice when a route loader has just read it", async () => {
-    getTabletGameMock.mockResolvedValue(LOBBY_7);
+    tabletResponse.mockResolvedValue(LOBBY_7);
     const router = renderAdminRoutes(["/game/3"]);
     await expectPage("Start /start/7");
     getTabletGameMock.mockClear();
@@ -380,7 +410,7 @@ describe("nav links after the tablet game changed outside the admin layout", () 
 describe("room state on the start page", () => {
   it("should drop an invitation for a game the tablet no longer has", async () => {
     setInvitation({ gameId: 5, invitationLink: "/invite/5" });
-    getTabletGameMock.mockResolvedValue(NO_TABLET_GAME);
+    tabletResponse.mockResolvedValue(NO_TABLET_GAME);
     renderAdminRoutes(["/start"]);
 
     await expectPage("Start /start");
@@ -390,7 +420,7 @@ describe("room state on the start page", () => {
 
   it("should keep the invitation of the tablet game", async () => {
     setInvitation({ gameId: 7, invitationLink: "/invite/7" });
-    getTabletGameMock.mockResolvedValue(LOBBY_7);
+    tabletResponse.mockResolvedValue(LOBBY_7);
     renderAdminRoutes(["/start/7"]);
 
     await expectPage("Start /start/7");
@@ -400,7 +430,7 @@ describe("room state on the start page", () => {
 
 describe("redirects to the tablet game", () => {
   it("should read the tablet game once for a redirect and its target route", async () => {
-    getTabletGameMock.mockResolvedValue(LOBBY_7);
+    tabletResponse.mockResolvedValue(LOBBY_7);
     renderAdminRoutes(["/settings/5"]);
 
     await expectPage("Settings /settings/7");
@@ -408,7 +438,7 @@ describe("redirects to the tablet game", () => {
   });
 
   it("should read the tablet game once when /start redirects to the started game", async () => {
-    getTabletGameMock.mockResolvedValue(STARTED_7);
+    tabletResponse.mockResolvedValue(STARTED_7);
     renderAdminRoutes(["/start/3"]);
 
     await expectPage("Game /game/7");

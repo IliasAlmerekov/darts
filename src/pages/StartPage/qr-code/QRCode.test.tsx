@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-vi.mock("qrcode.react", () => ({
-  QRCodeSVG: ({ value }: { value: string }) => <svg data-testid="qr-svg" data-value={value} />,
-}));
-
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import QRCode from "./QRCode";
@@ -43,19 +39,23 @@ describe("QRCode", () => {
   }
 
   it("should render QR code and join heading when lobby is open", () => {
-    render(<QRCode invitationLink={INVITATION_LINK} gameId={42} isLobbyFull={false} />);
+    const { container } = render(
+      <QRCode invitationLink={INVITATION_LINK} gameId={42} isLobbyFull={false} />,
+    );
 
     expect(screen.queryByText("Scan the QR code to join the game")).not.toBeNull();
     expect(screen.queryByText("/10 players joined")).toBeNull();
-    expect(screen.queryByTestId("qr-svg")).not.toBeNull();
+    expect(container.querySelector("svg")).not.toBeNull();
   });
 
   it("should show full state message when lobby is full", () => {
-    render(<QRCode invitationLink={INVITATION_LINK} gameId={42} isLobbyFull />);
+    const { container } = render(
+      <QRCode invitationLink={INVITATION_LINK} gameId={42} isLobbyFull />,
+    );
 
     expect(screen.queryByText("Room is full")).not.toBeNull();
     expect(screen.queryByText("New players cannot join right now.")).not.toBeNull();
-    expect(screen.queryByTestId("qr-svg")).not.toBeNull();
+    expect(container.querySelector("svg")).not.toBeNull();
     expect(screen.queryByText("10/10 players joined")).toBeNull();
   });
 

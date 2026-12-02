@@ -13,8 +13,8 @@ import {
   type AuthenticatedUser,
   type InvitationError,
 } from "@/shared/api/auth";
-import { apiClient } from "@/shared/api/client";
-import { respondWith } from "@/shared/api/test-utils";
+import { createFetchStub } from "@/test/fetchStub";
+import { createMockResponse } from "@/shared/api/test-utils";
 import { ROUTES } from "@/lib/router/routes";
 import { clientLogger } from "@/shared/services/browser/clientLogger";
 import { $currentGameId, setCurrentGameId } from "@/shared/store";
@@ -232,7 +232,10 @@ const PATHS = [
 ];
 
 describe("post-auth", () => {
+  let fetchStub: ReturnType<typeof createFetchStub>;
   beforeEach(() => {
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
     vi.restoreAllMocks();
     vi.spyOn(clientLogger, "warn").mockImplementation(() => undefined);
     vi.spyOn(clientLogger, "error").mockImplementation(() => undefined);
@@ -248,7 +251,8 @@ describe("post-auth", () => {
     it.each(CASES)("$name", async (testCase) => {
       const answer = buildAnswer(testCase);
       setCurrentGameId(testCase.storedGameId);
-      vi.spyOn(apiClient, "post").mockImplementationOnce(respondWith(answer));
+      fetchStub.respond("POST", "/api/login", { body: { ...answer } });
+      fetchStub.respond("POST", "/api/register", { body: { ...answer } });
 
       const user = await authenticate();
       await acceptAuthenticatedUser(user);
@@ -271,17 +275,20 @@ describe("post-auth", () => {
 
   describe("acceptAuthenticatedUser", () => {
     it("keeps the accepted user when a pending session check answers late with no user", async () => {
-      let answerSessionCheck: (user: null) => void = () => undefined;
-      vi.spyOn(apiClient, "get").mockReturnValueOnce(
-        new Promise((resolve) => {
-          answerSessionCheck = resolve;
-        }),
+      let answerSessionCheck: (response: Response) => void = () => undefined;
+      fetchStub.respond(
+        "GET",
+        "/api/login/success",
+        () =>
+          new Promise((resolve) => {
+            answerSessionCheck = resolve;
+          }),
       );
       const sessionCheck = queryClient.prefetchQuery(authQueries.me());
       const user = buildAnswer(JOINED_PLAYER);
 
       await acceptAuthenticatedUser(user);
-      answerSessionCheck(null);
+      answerSessionCheck(createMockResponse({ status: 401 }));
       await sessionCheck;
 
       expect(queryClient.getQueryData(AUTH_KEY)).toEqual(user);

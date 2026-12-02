@@ -1,40 +1,77 @@
 // @vitest-environment jsdom
 
-const updateGameSettingsMock = vi.hoisted(() => vi.fn());
-const clientLoggerErrorMock = vi.hoisted(() => vi.fn());
-
-vi.mock("react-router-dom", () => ({
-  useNavigate: () => vi.fn(),
-}));
-
-vi.mock("@/shared/api/game", () => ({
-  abortGame: vi.fn(),
-  createRematchGame: vi.fn(),
-  getGameThrows: vi.fn(),
-  updateGameSettings: (...args: unknown[]) => updateGameSettingsMock(...args),
-}));
-
-vi.mock("@/shared/services/browser/clientLogger", () => ({
-  clientLogger: { error: clientLoggerErrorMock, warn: vi.fn() },
-}));
-
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  type GameSettingsResponse,
-  type GameSettings,
-  type GameThrowsResponse,
-  abortGame,
-  createRematchGame,
-  getGameThrows,
-} from "@/shared/api/game";
+import type { GameSettingsResponse, GameSettings, GameThrowsResponse } from "@/shared/api/game";
+import { createFetchStub } from "@/test/fetchStub";
+import { createMockResponse } from "@/shared/api/test-utils";
+import { clientLogger } from "@/shared/services/browser/clientLogger";
+import * as gameApi from "@/shared/api/game";
 import { ApiError } from "@/shared/api";
 import * as store from "@/shared/store";
-import { $gameData, acceptGame, resetRoomStore, setInvitation } from "@/shared/store";
+import { $gameData, acceptGame } from "@/shared/store";
 import { gameQueries } from "@/shared/query/game.queries";
 import { queryClient } from "@/shared/query/queryClient";
 import { useGameExitFlow, useGameSettingsFlow } from "./useGameActions";
+
+const abortResponse = vi.fn<typeof gameApi.abortGame>();
+const rematchResponse = vi.fn<typeof gameApi.createRematchGame>();
+const gameResponse = vi.fn<typeof gameApi.getGameThrows>();
+const settingsResponse = vi.fn<typeof gameApi.updateGameSettings>();
+let abortGame: ReturnType<typeof vi.spyOn>;
+let createRematchGame: ReturnType<typeof vi.spyOn>;
+let getGameThrows: ReturnType<typeof vi.spyOn>;
+let updateGameSettingsMock: ReturnType<typeof vi.spyOn>;
+let setInvitation: ReturnType<typeof vi.spyOn>;
+let resetRoomStore: ReturnType<typeof vi.spyOn>;
+let clientLoggerErrorMock: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  abortResponse.mockReset();
+  rematchResponse.mockReset();
+  gameResponse.mockReset();
+  settingsResponse.mockReset();
+  abortGame = vi.spyOn(gameApi, "abortGame");
+  createRematchGame = vi.spyOn(gameApi, "createRematchGame");
+  getGameThrows = vi.spyOn(gameApi, "getGameThrows");
+  updateGameSettingsMock = vi.spyOn(gameApi, "updateGameSettings");
+  setInvitation = vi.spyOn(store, "setInvitation");
+  resetRoomStore = vi.spyOn(store, "resetRoomStore");
+  clientLoggerErrorMock = vi.spyOn(clientLogger, "error").mockImplementation(() => {});
+  vi.spyOn(clientLogger, "warn").mockImplementation(() => {});
+  const fetchStub = createFetchStub();
+  vi.stubGlobal("fetch", fetchStub.fetch);
+
+  async function response<T>(action: () => Promise<T>): Promise<Response> {
+    try {
+      return createMockResponse({
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(await action()),
+      });
+    } catch (error) {
+      if (error instanceof ApiError) {
+        return createMockResponse({
+          status: error.status,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(error.data),
+        });
+      }
+
+      throw error;
+    }
+  }
+
+  for (const id of [42, 43]) {
+    fetchStub.respond("PATCH", `/api/game/${id}/abort`, () => response(() => abortResponse(id)));
+    fetchStub.respond("POST", `/api/room/${id}/rematch`, () => response(() => rematchResponse(id)));
+    fetchStub.respond("GET", `/api/game/${id}`, () => response(() => gameResponse(id)));
+    fetchStub.respond("PATCH", `/api/game/${id}/settings`, () =>
+      response(() => settingsResponse(id, {})),
+    );
+  }
+});
 
 function createGameData(): GameThrowsResponse {
   return {
@@ -90,7 +127,7 @@ describe("useGameSettingsFlow", () => {
       tripleOut: false,
     };
 
-    updateGameSettingsMock.mockResolvedValueOnce(updatedSettings);
+    settingsResponse.mockResolvedValueOnce(updatedSettings);
 
     const { result } = renderHook(
       () =>
@@ -132,9 +169,6 @@ describe("useGameSettingsFlow", () => {
 });
 
 describe("useGameExitFlow", () => {
-  vi.spyOn(store, "resetRoomStore").mockImplementation(() => {});
-  vi.spyOn(store, "setInvitation").mockImplementation(() => {});
-
   const abortNotAllowed = () =>
     new ApiError("Conflict", { status: 409, data: { error: "GAME_ABORT_NOT_ALLOWED" } });
 
@@ -174,12 +208,12 @@ describe("useGameExitFlow", () => {
   }
 
   beforeEach(() => {
-    vi.resetAllMocks();
+    vi.clearAllMocks();
   });
 
   it("should abort, create a rematch and open the new lobby when a started game is left", async () => {
-    vi.mocked(abortGame).mockResolvedValueOnce({ success: true, message: "ok" });
-    vi.mocked(createRematchGame).mockResolvedValueOnce({
+    abortResponse.mockResolvedValueOnce({ success: true, message: "ok" });
+    rematchResponse.mockResolvedValueOnce({
       success: true,
       gameId: 43,
       invitationLink: "https://example.test/join/abc",
@@ -201,8 +235,8 @@ describe("useGameExitFlow", () => {
   });
 
   it("should open the summary without error or rematch when abort is refused for a finished game", async () => {
-    vi.mocked(abortGame).mockRejectedValueOnce(abortNotAllowed());
-    vi.mocked(getGameThrows).mockResolvedValueOnce({
+    abortResponse.mockRejectedValueOnce(abortNotAllowed());
+    gameResponse.mockResolvedValueOnce({
       ...createGameData(),
       status: "finished",
       winnerId: 7,
@@ -229,8 +263,8 @@ describe("useGameExitFlow", () => {
     ],
     ["the fresh read fails", () => Promise.reject<GameThrowsResponse>(new Error("offline"))],
   ])("should keep the page error when abort is refused and %s", async (_name, readGame) => {
-    vi.mocked(abortGame).mockRejectedValueOnce(abortNotAllowed());
-    vi.mocked(getGameThrows).mockImplementationOnce(readGame);
+    abortResponse.mockRejectedValueOnce(abortNotAllowed());
+    gameResponse.mockImplementationOnce(readGame);
     const { navigate, result, setPageError } = renderExitFlow();
 
     await act(async () => {
@@ -252,8 +286,8 @@ describe("useGameExitFlow", () => {
     it("should send one abort, one rematch and one navigation for a double call", async () => {
       const abort = deferred<{ success: boolean; message: string }>();
       const rematch = deferred<{ success: boolean; gameId: number; invitationLink: string }>();
-      vi.mocked(abortGame).mockReturnValue(abort.promise);
-      vi.mocked(createRematchGame).mockReturnValue(rematch.promise);
+      abortResponse.mockReturnValue(abort.promise);
+      rematchResponse.mockReturnValue(rematch.promise);
       const { navigate, result } = renderExitFlow();
 
       let calls: Promise<void>[] = [];
@@ -283,7 +317,7 @@ describe("useGameExitFlow", () => {
     });
 
     it("should release the lock and allow a retry when abort fails", async () => {
-      vi.mocked(abortGame).mockRejectedValueOnce(new Error("offline"));
+      abortResponse.mockRejectedValueOnce(new Error("offline"));
       const { result, setPageError } = renderExitFlow();
 
       await act(async () => {
@@ -293,7 +327,7 @@ describe("useGameExitFlow", () => {
       expect(result.current.isExitPending).toBe(false);
       expect(setPageError).toHaveBeenCalledWith(expect.any(String));
 
-      vi.mocked(abortGame).mockRejectedValueOnce(new Error("offline"));
+      abortResponse.mockRejectedValueOnce(new Error("offline"));
       await act(async () => {
         await result.current.handleExitGame();
       });
@@ -302,9 +336,9 @@ describe("useGameExitFlow", () => {
     });
 
     it("should navigate to the summary once and ignore a repeated call for a finished game", async () => {
-      vi.mocked(abortGame).mockRejectedValue(abortNotAllowed());
+      abortResponse.mockRejectedValue(abortNotAllowed());
       const read = deferred<GameThrowsResponse>();
-      vi.mocked(getGameThrows).mockReturnValue(read.promise);
+      gameResponse.mockReturnValue(read.promise);
       const { navigate, result } = renderExitFlow();
 
       let first: Promise<void> = Promise.resolve();
@@ -330,7 +364,7 @@ describe("useGameExitFlow", () => {
     });
 
     it("should allow a new exit when the game id changes", async () => {
-      vi.mocked(abortGame).mockReturnValue(new Promise(() => {}));
+      abortResponse.mockReturnValue(new Promise(() => {}));
       const { rerender, result } = renderExitFlow();
 
       await act(async () => {
@@ -350,7 +384,7 @@ describe("useGameExitFlow", () => {
 
     it("should allow an exit for a game the page returns to after leaving it mid-exit", async () => {
       const abort = deferred<{ success: boolean; message: string }>();
-      vi.mocked(abortGame).mockReturnValueOnce(abort.promise);
+      abortResponse.mockReturnValueOnce(abort.promise);
       const { rerender, result } = renderExitFlow();
 
       let stale: Promise<void> = Promise.resolve();
@@ -366,7 +400,7 @@ describe("useGameExitFlow", () => {
       });
 
       expect(result.current.isExitPending).toBe(false);
-      vi.mocked(abortGame).mockReturnValueOnce(new Promise(() => {}));
+      abortResponse.mockReturnValueOnce(new Promise(() => {}));
       await act(async () => {
         void result.current.handleExitGame();
         await Promise.resolve();
@@ -376,7 +410,7 @@ describe("useGameExitFlow", () => {
     });
 
     it("should keep a game locked when the page returns to it while another game exits", async () => {
-      vi.mocked(abortGame).mockReturnValue(new Promise(() => {}));
+      abortResponse.mockReturnValue(new Promise(() => {}));
       const { rerender, result } = renderExitFlow(42);
 
       await act(async () => {
@@ -399,9 +433,7 @@ describe("useGameExitFlow", () => {
 
     it("should not release another game's lock when a stale exit fails", async () => {
       const abort42 = deferred<{ success: boolean; message: string }>();
-      vi.mocked(abortGame)
-        .mockReturnValueOnce(abort42.promise)
-        .mockReturnValueOnce(new Promise(() => {}));
+      abortResponse.mockReturnValueOnce(abort42.promise).mockReturnValueOnce(new Promise(() => {}));
       const { rerender, result } = renderExitFlow(42);
 
       let stale: Promise<void> = Promise.resolve();
@@ -439,7 +471,7 @@ describe("useGameExitFlow", () => {
 
     it("should send no rematch, store reset or navigation when abort resolves after the game id changed", async () => {
       const abort = deferred<typeof abortOk>();
-      vi.mocked(abortGame).mockReturnValueOnce(abort.promise);
+      abortResponse.mockReturnValueOnce(abort.promise);
       const { navigate, rerender, result, setPageError } = renderExitFlow();
 
       const { pending: stale } = await startExit(result.current.handleExitGame);
@@ -458,7 +490,7 @@ describe("useGameExitFlow", () => {
 
     it("should send no rematch, store reset or navigation when abort resolves after unmount", async () => {
       const abort = deferred<typeof abortOk>();
-      vi.mocked(abortGame).mockReturnValueOnce(abort.promise);
+      abortResponse.mockReturnValueOnce(abort.promise);
       const { navigate, result, setPageError, unmount } = renderExitFlow();
 
       const { pending: stale } = await startExit(result.current.handleExitGame);
@@ -477,8 +509,8 @@ describe("useGameExitFlow", () => {
 
     it("should set no invitation and not navigate when the page leaves while the rematch is created", async () => {
       const rematch = deferred<typeof rematchOk>();
-      vi.mocked(abortGame).mockResolvedValueOnce(abortOk);
-      vi.mocked(createRematchGame).mockReturnValueOnce(rematch.promise);
+      abortResponse.mockResolvedValueOnce(abortOk);
+      rematchResponse.mockReturnValueOnce(rematch.promise);
       const { navigate, rerender, result, setPageError } = renderExitFlow();
 
       const { pending: stale } = await startExit(result.current.handleExitGame);
@@ -496,8 +528,8 @@ describe("useGameExitFlow", () => {
 
     it("should allow a new exit for a game the page returns to after its rematch resolved late", async () => {
       const rematch = deferred<typeof rematchOk>();
-      vi.mocked(abortGame).mockResolvedValueOnce(abortOk);
-      vi.mocked(createRematchGame).mockReturnValueOnce(rematch.promise);
+      abortResponse.mockResolvedValueOnce(abortOk);
+      rematchResponse.mockReturnValueOnce(rematch.promise);
       const { rerender, result } = renderExitFlow();
 
       const { pending: stale } = await startExit(result.current.handleExitGame);
@@ -509,7 +541,7 @@ describe("useGameExitFlow", () => {
       });
 
       expect(result.current.isExitPending).toBe(false);
-      vi.mocked(abortGame).mockReturnValueOnce(new Promise(() => {}));
+      abortResponse.mockReturnValueOnce(new Promise(() => {}));
       await startExit(result.current.handleExitGame);
       expect(abortGame).toHaveBeenCalledTimes(2);
       expect(abortGame).toHaveBeenLastCalledWith(42);
@@ -517,8 +549,8 @@ describe("useGameExitFlow", () => {
 
     it("should allow a new exit for a game the page returns to after its exit succeeded late", async () => {
       const abort = deferred<typeof abortOk>();
-      vi.mocked(abortGame).mockReturnValueOnce(abort.promise);
-      vi.mocked(createRematchGame).mockResolvedValueOnce(rematchOk);
+      abortResponse.mockReturnValueOnce(abort.promise);
+      rematchResponse.mockResolvedValueOnce(rematchOk);
       const { rerender, result } = renderExitFlow();
 
       const { pending: stale } = await startExit(result.current.handleExitGame);
@@ -530,7 +562,7 @@ describe("useGameExitFlow", () => {
       });
 
       expect(result.current.isExitPending).toBe(false);
-      vi.mocked(abortGame).mockReturnValueOnce(new Promise(() => {}));
+      abortResponse.mockReturnValueOnce(new Promise(() => {}));
       await startExit(result.current.handleExitGame);
       expect(abortGame).toHaveBeenCalledTimes(2);
       expect(abortGame).toHaveBeenLastCalledWith(42);
@@ -541,7 +573,7 @@ describe("useGameExitFlow", () => {
     function deferGameRead() {
       let resolveRead: (game: GameThrowsResponse) => void = () => {};
 
-      vi.mocked(getGameThrows).mockImplementationOnce(
+      gameResponse.mockImplementationOnce(
         () =>
           new Promise<GameThrowsResponse>((resolve) => {
             resolveRead = resolve;
@@ -552,7 +584,7 @@ describe("useGameExitFlow", () => {
     }
 
     it("should not navigate or report an error when the page unmounts before the read resolves", async () => {
-      vi.mocked(abortGame).mockRejectedValueOnce(abortNotAllowed());
+      abortResponse.mockRejectedValueOnce(abortNotAllowed());
       const resolveRead = deferGameRead();
       const navigate = vi.fn();
       const setPageError = vi.fn();
@@ -562,7 +594,7 @@ describe("useGameExitFlow", () => {
       );
 
       const { pending } = await startExit(result.current.handleExitGame);
-      const signal = vi.mocked(getGameThrows).mock.calls[0]?.[1];
+      const signal = vi.mocked(gameApi.getGameThrows).mock.calls[0]?.[1];
       unmount();
       await act(async () => {
         resolveRead({ ...createGameData(), status: "finished", winnerId: 7 });
@@ -576,7 +608,7 @@ describe("useGameExitFlow", () => {
     });
 
     it("should not navigate or report an error when the game id changes before the read resolves", async () => {
-      vi.mocked(abortGame).mockRejectedValueOnce(abortNotAllowed());
+      abortResponse.mockRejectedValueOnce(abortNotAllowed());
       const resolveRead = deferGameRead();
       const navigate = vi.fn();
       const setPageError = vi.fn();
@@ -587,7 +619,7 @@ describe("useGameExitFlow", () => {
       );
 
       const { pending } = await startExit(result.current.handleExitGame);
-      const signal = vi.mocked(getGameThrows).mock.calls[0]?.[1];
+      const signal = vi.mocked(gameApi.getGameThrows).mock.calls[0]?.[1];
       rerender({ gameId: 43 });
       await act(async () => {
         resolveRead({ ...createGameData(), status: "finished", winnerId: 7 });

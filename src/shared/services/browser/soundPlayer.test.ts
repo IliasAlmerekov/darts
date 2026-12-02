@@ -1,13 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
-import { clientLogger } from "./clientLogger";
 
-vi.mock("./clientLogger", () => ({
-  clientLogger: {
-    warn: vi.fn(),
-    error: vi.fn(),
-  },
-}));
+import type { clientLogger as ClientLogger } from "./clientLogger";
+
+let clientLogger: typeof ClientLogger;
 
 type AudioInstance = {
   src: string;
@@ -77,6 +73,9 @@ function createAudioMock(options?: {
 
 async function loadSoundPlayerModule() {
   vi.resetModules();
+  ({ clientLogger } = await import("./clientLogger"));
+  vi.spyOn(clientLogger, "warn").mockImplementation(() => {});
+  vi.spyOn(clientLogger, "error").mockImplementation(() => {});
 
   return import("./soundPlayer");
 }
@@ -88,8 +87,7 @@ describe("soundPlayer", () => {
   });
 
   afterEach(() => {
-    vi.mocked(clientLogger.warn).mockReset();
-    vi.mocked(clientLogger.error).mockReset();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 

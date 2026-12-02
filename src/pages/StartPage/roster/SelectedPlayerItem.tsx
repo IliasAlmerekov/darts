@@ -14,6 +14,14 @@ interface Props {
   dragEnd?: boolean | undefined;
 }
 
+export function handleMoveContextMenu(
+  event: React.MouseEvent<HTMLButtonElement>,
+  listener?: (event: React.MouseEvent<HTMLButtonElement>) => void,
+): void {
+  event.preventDefault();
+  listener?.(event);
+}
+
 function SelectedPlayerItem({ ...props }: Props): React.JSX.Element {
   const {
     attributes,
@@ -43,14 +51,6 @@ function SelectedPlayerItem({ ...props }: Props): React.JSX.Element {
     transition,
   };
 
-  // A long press on a touch screen opens the browser's context menu instead of starting the
-  // drag. This handler sits after the listener spread, so it forwards any context menu
-  // listener dnd-kit adds instead of replacing it.
-  const handleMoveContextMenu = (event: React.MouseEvent<HTMLButtonElement>): void => {
-    event.preventDefault();
-    listeners?.["onContextMenu"]?.(event);
-  };
-
   return (
     <div ref={setNodeRef} style={style} className={styles.selectedPlayerItem}>
       <div className={styles.playerMain}>
@@ -59,7 +59,11 @@ function SelectedPlayerItem({ ...props }: Props): React.JSX.Element {
           type="button"
           {...attributes}
           {...listeners}
-          onContextMenu={handleMoveContextMenu}
+          onContextMenu={(event) =>
+            handleMoveContextMenu(event, (contextEvent) => {
+              listeners?.["onContextMenu"]?.(contextEvent);
+            })
+          }
           className={styles.moveButton}
           aria-label="Move player"
         >

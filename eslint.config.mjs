@@ -109,8 +109,7 @@ export default [
         "error",
         { "ts-expect-error": true, "ts-ignore": true, "ts-nocheck": true },
       ],
-      // vi.mock factories type importOriginal with typeof import("..."), as Vitest documents.
-      "@typescript-eslint/consistent-type-imports": ["error", { disallowTypeAnnotations: false }],
+      "@typescript-eslint/consistent-type-imports": "error",
       "@typescript-eslint/no-confusing-non-null-assertion": "error",
       "@typescript-eslint/no-floating-promises": "error",
       "@typescript-eslint/no-implied-eval": "error",
@@ -163,9 +162,6 @@ export default [
       "@typescript-eslint/no-unsafe-member-access": "off",
       "@typescript-eslint/only-throw-error": "off",
       "@typescript-eslint/unbound-method": "off",
-      // Beyond Cloudflare: a vi.fn() mock returns any, so every vi.mock factory that forwards
-      // to one returns any.
-      "@typescript-eslint/no-unsafe-return": "off",
       // typescript.md allows isolated assertions when a test builds a mock.
       "@typescript-eslint/no-unsafe-type-assertion": "off",
     },
@@ -343,14 +339,14 @@ export default [
     },
   },
   {
-    // Vendored anti-slop rules (eslint/anti-slop/README.md). no-module-mocking and
-    // no-chained-type-assertions come in later steps of #535.
+    // no-chained-type-assertions comes in a later step of #535.
     files: ["**/*.ts", "**/*.tsx"],
     plugins: { "anti-slop": antiSlop },
     rules: {
       "anti-slop/no-array-filter-map": "error",
       "anti-slop/no-conditional-empty-object-spread": "error",
       "anti-slop/no-known-value-widening": "error",
+      "anti-slop/no-module-mocking": "error",
       "anti-slop/no-object-parameters": "error",
       "anti-slop/no-reduce-accumulator-copy": "error",
       "anti-slop/no-reflect-apply": "error",

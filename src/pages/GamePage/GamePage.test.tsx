@@ -1,26 +1,6 @@
 // @vitest-environment jsdom
 import { FakeEventSource } from "@/test/FakeEventSource";
 
-const getGameThrowsMock = vi.hoisted(() => vi.fn());
-const abortGameMock = vi.hoisted(() => vi.fn());
-const createRematchGameMock = vi.hoisted(() => vi.fn());
-const updateGameSettingsMock = vi.hoisted(() => vi.fn());
-
-vi.mock("@/shared/api/game", () => ({
-  abortGame: (...args: unknown[]) => abortGameMock(...args),
-  createRematchGame: (...args: unknown[]) => createRematchGameMock(...args),
-  finishGame: vi.fn(),
-  getGameThrows: (...args: unknown[]) => getGameThrowsMock(...args),
-  recordThrow: vi.fn(),
-  undoLastThrow: vi.fn(),
-  updateGameSettings: (...args: unknown[]) => updateGameSettingsMock(...args),
-}));
-
-vi.mock("@/shared/services/browser/soundPlayer", () => ({
-  playSound: vi.fn(),
-  unlockSounds: vi.fn(),
-}));
-
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeAll, beforeEach, afterAll, describe, expect, it, vi } from "vitest";
@@ -29,6 +9,7 @@ import * as gameStore from "@/shared/store/game-state";
 import * as roomStore from "@/shared/store/game-session";
 import { QueryClientWrapper } from "@/test/QueryClientWrapper";
 import GamePage from ".";
+import { createFetchStub } from "@/test/fetchStub";
 
 function buildGameData(overrides: Partial<GameThrowsResponse> = {}): GameThrowsResponse {
   return {
@@ -119,27 +100,19 @@ afterAll(() => {
 });
 
 describe("GamePage", () => {
+  let fetchStub: ReturnType<typeof createFetchStub>;
   beforeEach(() => {
     vi.clearAllMocks();
     FakeEventSource.instances = [];
     window.sessionStorage.clear();
     gameStore.resetGameStore();
     roomStore.resetRoomStore();
-    getGameThrowsMock.mockImplementation(() => new Promise(() => {}));
-    createRematchGameMock.mockResolvedValue({
-      success: true,
-      gameId: 5,
-      invitationLink: "/invite/5",
-    });
-    updateGameSettingsMock.mockResolvedValue({
-      startScore: 301,
-      doubleOut: false,
-      tripleOut: false,
-    });
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
   });
 
   it("should open no EventSource while the game is running", async () => {
-    getGameThrowsMock.mockResolvedValue(buildGameData({ id: 3 }));
+    fetchStub.respond("GET", "/api/game/3", { body: buildGameData({ id: 3 }) });
 
     renderGamePage("/game/3");
 
@@ -153,22 +126,25 @@ describe("GamePage", () => {
     expect(screen.getByRole("alert")).toBeTruthy();
     expect(screen.getByText("Game not available")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Back to start" }).getAttribute("href")).toBe("/start");
-    expect(getGameThrowsMock).not.toHaveBeenCalled();
+    expect(fetchStub.requests).toHaveLength(0);
   });
 
   it("should render the load error and recover when retry succeeds", async () => {
-    getGameThrowsMock
-      .mockRejectedValueOnce(new Error("Network request failed"))
-      .mockResolvedValueOnce(buildGameData({ id: 9 }));
+    fetchStub.respond("GET", "/api/game/9", () =>
+      Promise.reject(new Error("Network request failed")),
+    );
 
     renderGamePage("/game/9");
 
     expect(await screen.findByText("Could not load game")).toBeTruthy();
 
+    fetchStub.respond("GET", "/api/game/9", { body: buildGameData({ id: 9 }) });
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 
     await waitFor(() => {
-      expect(getGameThrowsMock).toHaveBeenCalledTimes(2);
+      expect(fetchStub.requests.filter((request) => request.path === "/api/game/9")).toHaveLength(
+        2,
+      );
     });
     await waitFor(() => {
       expect(screen.queryByText("Could not load game")).toBeNull();
@@ -178,8 +154,10 @@ describe("GamePage", () => {
   });
 
   it("should show a dismissible page error when exiting the game fails", async () => {
-    getGameThrowsMock.mockResolvedValue(buildGameData({ id: 2 }));
-    abortGameMock.mockRejectedValue(new Error("Abort failed"));
+    fetchStub.respond("GET", "/api/game/2", { body: buildGameData({ id: 2 }) });
+    fetchStub.respond("PATCH", "/api/game/2/abort", () =>
+      Promise.reject(new Error("Abort failed")),
+    );
 
     renderGamePage("/game/2");
 
@@ -200,7 +178,7 @@ describe("GamePage", () => {
   });
 
   it("should open the exit overlay when the back button is clicked", async () => {
-    getGameThrowsMock.mockResolvedValue(buildGameData({ id: 2 }));
+    fetchStub.respond("GET", "/api/game/2", { body: buildGameData({ id: 2 }) });
 
     renderGamePage("/game/2");
 
@@ -212,8 +190,8 @@ describe("GamePage", () => {
   });
 
   it("should disable Yes on the exit overlay while the exit runs", async () => {
-    getGameThrowsMock.mockResolvedValue(buildGameData({ id: 2 }));
-    abortGameMock.mockReturnValue(new Promise(() => {}));
+    fetchStub.respond("GET", "/api/game/2", { body: buildGameData({ id: 2 }) });
+    fetchStub.respond("PATCH", "/api/game/2/abort", () => new Promise(() => {}));
 
     renderGamePage("/game/2");
 
@@ -224,6 +202,8 @@ describe("GamePage", () => {
       expect(screen.getByRole("button", { name: "Yes" })).toHaveProperty("disabled", true);
     });
     fireEvent.click(screen.getByRole("button", { name: "Yes" }));
-    expect(abortGameMock).toHaveBeenCalledTimes(1);
+    expect(
+      fetchStub.requests.filter((request) => request.path === "/api/game/2/abort"),
+    ).toHaveLength(1);
   });
 });

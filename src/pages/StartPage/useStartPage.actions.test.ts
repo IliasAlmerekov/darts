@@ -2,36 +2,9 @@
 import type { NavigateFunction } from "react-router-dom";
 import { FakeEventSource } from "@/test/FakeEventSource";
 
-const navigateMock = vi.fn();
-const revalidateMock = vi.fn();
-
-vi.mock("react-router-dom", async (importOriginal) => {
-  const original = await importOriginal<typeof import("react-router-dom")>();
-
-  return {
-    ...original,
-    useNavigate: () => navigateMock,
-    useRevalidator: () => ({ revalidate: revalidateMock, state: "idle" }),
-  };
-});
-
-vi.mock("@/shared/api/game", () => ({
-  getGameThrows: vi.fn(),
-  getGameSettings: vi.fn(),
-  startGame: vi.fn(),
-}));
-
-vi.mock("@/shared/api/room", () => ({
-  createRoom: vi.fn(),
-  getInvitation: vi.fn(),
-  updatePlayerOrder: vi.fn(),
-  leaveRoom: vi.fn(),
-  addGuestPlayer: vi.fn(),
-}));
-
 import { setSoundEnabled } from "@/shared/services/browser/soundPlayer";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { createMemoryRouter, RouterProvider, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createQueryClient } from "@/shared/query/queryClient";
@@ -39,14 +12,10 @@ import { gameQueries } from "@/shared/query/game.queries";
 import React from "react";
 import { ApiError } from "@/shared/api";
 import { clientLogger } from "@/shared/services/browser/clientLogger";
-import { getGameThrows, getGameSettings, startGame } from "@/shared/api/game";
-import {
-  createRoom,
-  getInvitation,
-  updatePlayerOrder,
-  leaveRoom,
-  addGuestPlayer,
-} from "@/shared/api/room";
+import * as gameApi from "@/shared/api/game";
+import * as roomApi from "@/shared/api/room";
+import { createFetchStub } from "@/test/fetchStub";
+import { createMockResponse } from "@/shared/api/test-utils";
 import { useStartPage } from "./useStartPage";
 import { queryClient } from "@/shared/query/queryClient";
 import {
@@ -61,6 +30,22 @@ import {
   buildGameSettingsResponse,
   buildGameThrowsResponse,
 } from "@/shared/types/game.test-support";
+
+const getGameThrowsResponse = vi.fn<typeof gameApi.getGameThrows>();
+const getGameSettingsResponse = vi.fn<typeof gameApi.getGameSettings>();
+const startGameResponse = vi.fn<typeof gameApi.startGame>();
+const createRoomResponse = vi.fn<typeof roomApi.createRoom>();
+const getInvitationResponse = vi.fn<typeof roomApi.getInvitation>();
+const updatePlayerOrderResponse = vi.fn<typeof roomApi.updatePlayerOrder>();
+const leaveRoomResponse = vi.fn<typeof roomApi.leaveRoom>();
+const addGuestPlayerResponse = vi.fn<typeof roomApi.addGuestPlayer>();
+let getGameSettings: ReturnType<typeof vi.spyOn>;
+let startGame: ReturnType<typeof vi.spyOn>;
+let createRoom: ReturnType<typeof vi.spyOn>;
+let leaveRoom: ReturnType<typeof vi.spyOn>;
+let addGuestPlayer: ReturnType<typeof vi.spyOn>;
+let navigateMock: ReturnType<typeof vi.spyOn>;
+let revalidateMock: ReturnType<typeof vi.spyOn>;
 
 // ---------------------------------------------------------------------------
 // FakeEventSource — browser API boundary stub
@@ -116,25 +101,25 @@ function makeWrapper(
   queryClient = createQueryClient(),
 ): ({ children }: { children: React.ReactNode }) => React.ReactElement {
   return function Wrapper({ children }: { children: React.ReactNode }): React.ReactElement {
+    const [router] = React.useState(() => {
+      const testRouter = createMemoryRouter(
+        [
+          { path: "/start/:id?", element: children },
+          { path: "/game/:id", element: children },
+        ],
+        { initialEntries: [path] },
+      );
+
+      navigateMock = vi.spyOn(testRouter, "navigate");
+      revalidateMock = vi.spyOn(testRouter, "revalidate");
+
+      return testRouter;
+    });
+
     return React.createElement(
       QueryClientProvider,
       { client: queryClient },
-      React.createElement(
-        MemoryRouter,
-        { initialEntries: [path] },
-        React.createElement(
-          Routes,
-          null,
-          React.createElement(Route, {
-            path: "/start/:id",
-            element: React.createElement(React.Fragment, null, children),
-          }),
-          React.createElement(Route, {
-            path: "/start",
-            element: React.createElement(React.Fragment, null, children),
-          }),
-        ),
-      ),
+      React.createElement(RouterProvider, { router }),
     );
   };
 }
@@ -149,7 +134,99 @@ interface NavigateHolder {
 
 describe("useStartPage action guards", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
+    getGameThrowsResponse.mockReset();
+    getGameSettingsResponse.mockReset();
+    startGameResponse.mockReset();
+    createRoomResponse.mockReset();
+    getInvitationResponse.mockReset();
+    updatePlayerOrderResponse.mockReset();
+    leaveRoomResponse.mockReset();
+    addGuestPlayerResponse.mockReset();
+    getGameSettings = vi.spyOn(gameApi, "getGameSettings");
+    startGame = vi.spyOn(gameApi, "startGame");
+    createRoom = vi.spyOn(roomApi, "createRoom");
+    leaveRoom = vi.spyOn(roomApi, "leaveRoom");
+    addGuestPlayer = vi.spyOn(roomApi, "addGuestPlayer");
+    const fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
+
+    async function response<T>(action: () => Promise<T>): Promise<Response> {
+      try {
+        return createMockResponse({
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(await action()),
+        });
+      } catch (error) {
+        if (error instanceof ApiError && error.status > 0) {
+          return createMockResponse({
+            status: error.status,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(error.data),
+          });
+        }
+
+        throw error;
+      }
+    }
+
+    let createdInvitation: Awaited<ReturnType<typeof roomApi.createRoom>> | undefined;
+    fetchStub.respond("POST", "/api/room/create", () =>
+      response(async () => {
+        createdInvitation = await createRoomResponse();
+
+        return { success: true, gameId: createdInvitation.gameId };
+      }),
+    );
+
+    for (const id of [10, 11, 55]) {
+      fetchStub.respond("GET", `/api/game/${id}`, () => response(() => getGameThrowsResponse(id)));
+      fetchStub.respond("GET", `/api/game/${id}/settings`, () =>
+        response(() => getGameSettingsResponse(id)),
+      );
+      fetchStub.respond("POST", `/api/game/${id}/start`, () =>
+        response(async () => {
+          await startGameResponse(id, {
+            startScore: 501,
+            doubleOut: false,
+            tripleOut: false,
+            round: 1,
+            status: "started",
+          });
+
+          return buildGameThrowsResponse({ id });
+        }),
+      );
+      fetchStub.respond("POST", `/api/invite/create/${id}`, () =>
+        response(async () => ({
+          success: true,
+          ...(createdInvitation?.gameId === id
+            ? createdInvitation
+            : await getInvitationResponse(id)),
+        })),
+      );
+      fetchStub.respond("POST", `/api/room/${id}/positions`, () =>
+        response(async () => {
+          await updatePlayerOrderResponse(id, []);
+
+          return { success: true };
+        }),
+      );
+      fetchStub.respond("POST", `/api/room/${id}/guest`, () =>
+        response(async () => ({
+          success: true,
+          player: await addGuestPlayerResponse(id, { username: "" }),
+        })),
+      );
+      fetchStub.respond("DELETE", `/api/room/${id}?playerId=2`, () =>
+        response(async () => {
+          await leaveRoomResponse(id, 2);
+
+          return { success: true, message: "ok" };
+        }),
+      );
+    }
+
     FakeEventSource.last = null;
     FakeEventSource.urls = [];
     sessionStorage.clear();
@@ -161,9 +238,9 @@ describe("useStartPage action guards", () => {
     vi.stubGlobal("Audio", MockAudio);
     audioSources.length = 0;
     setSoundEnabled(true);
-    vi.mocked(getGameThrows).mockResolvedValue(buildGameThrowsResponse());
-    vi.mocked(getInvitation).mockResolvedValue({ gameId: 0, invitationLink: "" });
-    vi.mocked(updatePlayerOrder).mockResolvedValue(undefined);
+    getGameThrowsResponse.mockResolvedValue(buildGameThrowsResponse());
+    getInvitationResponse.mockResolvedValue({ gameId: 0, invitationLink: "" });
+    updatePlayerOrderResponse.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -175,12 +252,12 @@ describe("useStartPage action guards", () => {
 
   it("should prevent duplicate startGame calls while first request is pending", async () => {
     setInvitation({ gameId: 10, invitationLink: "/invite/10" });
-    vi.mocked(getGameSettings).mockResolvedValueOnce(
+    getGameSettingsResponse.mockResolvedValueOnce(
       buildGameSettingsResponse({ startScore: 101, doubleOut: true }),
     );
 
     const pending = deferred<void>();
-    vi.mocked(startGame).mockReturnValueOnce(pending.promise);
+    startGameResponse.mockReturnValueOnce(pending.promise);
 
     const { result } = renderHook(() => useStartPage(), {
       wrapper: makeWrapper("/start/10"),
@@ -209,7 +286,7 @@ describe("useStartPage action guards", () => {
       await secondCall;
     });
 
-    expect(navigateMock).toHaveBeenCalledWith("/game/10");
+    expect(navigateMock).toHaveBeenCalledWith("/game/10", expect.anything());
   });
 
   it("should start with canonical room settings and clear stale game state before navigation", async () => {
@@ -218,10 +295,8 @@ describe("useStartPage action guards", () => {
       lastFinishedGameId: null,
     });
     setInvitation({ gameId: 10, invitationLink: "/invite/10" });
-    vi.mocked(getGameSettings).mockResolvedValueOnce(
-      buildGameSettingsResponse({ startScore: 101 }),
-    );
-    vi.mocked(startGame).mockResolvedValueOnce(undefined);
+    getGameSettingsResponse.mockResolvedValueOnce(buildGameSettingsResponse({ startScore: 101 }));
+    startGameResponse.mockResolvedValueOnce(undefined);
 
     const { result } = renderHook(() => useStartPage(), {
       wrapper: makeWrapper("/start/10"),
@@ -238,14 +313,14 @@ describe("useStartPage action guards", () => {
       round: 1,
       status: "started",
     });
-    expect(navigateMock).toHaveBeenCalledWith("/game/10");
+    expect(navigateMock).toHaveBeenCalledWith("/game/10", expect.anything());
     expect(queryClient.getQueryState(gameQueries.tablet().queryKey)?.isInvalidated).toBe(true);
   });
 
   it("should play the start sound only while game sound is on", async () => {
     setInvitation({ gameId: 10, invitationLink: "/invite/10" });
-    vi.mocked(getGameSettings).mockResolvedValue(buildGameSettingsResponse());
-    vi.mocked(startGame).mockResolvedValue(undefined);
+    getGameSettingsResponse.mockResolvedValue(buildGameSettingsResponse());
+    startGameResponse.mockResolvedValue(undefined);
 
     const { result } = renderHook(() => useStartPage(), {
       wrapper: makeWrapper("/start/10"),
@@ -267,7 +342,7 @@ describe("useStartPage action guards", () => {
   it("should prevent duplicate createRoom calls while first request is pending", async () => {
     setPreCreateGameSettings(buildGameSettingsResponse({ doubleOut: true }));
     const pending = deferred<{ gameId: number; invitationLink: string }>();
-    vi.mocked(createRoom).mockReturnValueOnce(pending.promise);
+    createRoomResponse.mockReturnValueOnce(pending.promise);
 
     const { result } = renderHook(() => useStartPage(), {
       wrapper: makeWrapper("/start"),
@@ -297,20 +372,20 @@ describe("useStartPage action guards", () => {
       gameId: 55,
       invitationLink: "/invite/55",
     });
-    vi.mocked(getGameSettings).mockClear();
+    vi.mocked(gameApi.getGameSettings).mockClear();
     await expect(queryClient.fetchQuery(gameQueries.settings(55))).resolves.toMatchObject({
       startScore: 501,
       doubleOut: true,
       tripleOut: false,
     });
     expect(getGameSettings).not.toHaveBeenCalled();
-    expect(navigateMock).toHaveBeenCalledWith("/start/55");
+    expect(navigateMock).toHaveBeenCalledWith("/start/55", expect.anything());
   });
 
   it("should make routes read the tablet game again after a room is created", async () => {
     const client = createQueryClient();
     client.setQueryData(gameQueries.tablet().queryKey, { game: null, lastFinishedGameId: 54 });
-    vi.mocked(createRoom).mockResolvedValueOnce({ gameId: 55, invitationLink: "/invite/55" });
+    createRoomResponse.mockResolvedValueOnce({ gameId: 55, invitationLink: "/invite/55" });
 
     const { result } = renderHook(() => useStartPage(), {
       wrapper: makeWrapper("/start", client),
@@ -325,7 +400,7 @@ describe("useStartPage action guards", () => {
 
   it("should show username taken suggestions when guest nickname already exists in current game", async () => {
     setInvitation({ gameId: 10, invitationLink: "/invite/10" });
-    vi.mocked(addGuestPlayer).mockRejectedValueOnce(
+    addGuestPlayerResponse.mockRejectedValueOnce(
       new ApiError("Request failed", {
         status: 409,
         data: {
@@ -358,7 +433,7 @@ describe("useStartPage action guards", () => {
 
   it("should fall back to a generic guest error when the 409 payload shape is invalid", async () => {
     setInvitation({ gameId: 10, invitationLink: "/invite/10" });
-    vi.mocked(addGuestPlayer).mockRejectedValueOnce(
+    addGuestPlayerResponse.mockRejectedValueOnce(
       new ApiError("Request failed", {
         status: 409,
         data: {
@@ -389,8 +464,8 @@ describe("useStartPage action guards", () => {
   it("should prevent duplicate addGuest calls while first request is pending", async () => {
     setInvitation({ gameId: 10, invitationLink: "/invite/10" });
 
-    const pending = deferred<Awaited<ReturnType<typeof addGuestPlayer>>>();
-    vi.mocked(addGuestPlayer).mockReturnValueOnce(pending.promise);
+    const pending = deferred<Awaited<ReturnType<typeof roomApi.addGuestPlayer>>>();
+    addGuestPlayerResponse.mockReturnValueOnce(pending.promise);
 
     const { result } = renderHook(() => useStartPage(), {
       wrapper: makeWrapper("/start/10"),
@@ -420,7 +495,7 @@ describe("useStartPage action guards", () => {
 
   it("should close guest overlay after successful guest creation", async () => {
     setInvitation({ gameId: 10, invitationLink: "/invite/10" });
-    vi.mocked(addGuestPlayer).mockResolvedValueOnce({
+    addGuestPlayerResponse.mockResolvedValueOnce({
       id: 1,
       name: "Alex",
       position: null,
@@ -448,7 +523,7 @@ describe("useStartPage action guards", () => {
 
   it("should block guest creation when lobby is full", async () => {
     setInvitation({ gameId: 10, invitationLink: "/invite/10" });
-    vi.mocked(getGameThrows).mockResolvedValueOnce(
+    getGameThrowsResponse.mockResolvedValueOnce(
       buildGameThrowsResponse({
         id: 10,
         players: Array.from({ length: 10 }, (_, i) =>
@@ -539,7 +614,7 @@ describe("useStartPage action guards", () => {
 
     it("should show a readable message and reload when add guest hits GAME_SEATS_NOT_EDITABLE", async () => {
       setInvitation({ gameId: 10, invitationLink: "/invite/10" });
-      vi.mocked(addGuestPlayer).mockRejectedValueOnce(seatsNotEditable());
+      addGuestPlayerResponse.mockRejectedValueOnce(seatsNotEditable());
       const { result } = renderHook(() => useStartPage(), { wrapper: makeWrapper("/start/10") });
 
       await act(async () => {
@@ -560,20 +635,19 @@ describe("useStartPage action guards", () => {
     });
 
     it("should clear the page error and close the guest overlay when the route game id changes after a conflict", async () => {
-      const actual = await vi.importActual<typeof import("react-router-dom")>("react-router-dom");
-      let routerNavigate: ReturnType<typeof actual.useNavigate> | null = null;
+      let routerNavigate: ReturnType<typeof useNavigate> | null = null;
 
       function NavigateProbe(): null {
-        routerNavigate = actual.useNavigate();
+        routerNavigate = useNavigate();
 
         return null;
       }
 
       const Wrapper = makeWrapper("/start/10");
-      vi.mocked(leaveRoom).mockRejectedValueOnce(seatsNotEditable());
-      vi.mocked(addGuestPlayer).mockRejectedValueOnce(seatsNotEditable());
+      leaveRoomResponse.mockRejectedValueOnce(seatsNotEditable());
+      addGuestPlayerResponse.mockRejectedValueOnce(seatsNotEditable());
       setInvitation({ gameId: 10, invitationLink: "/invite/10" });
-      vi.mocked(getGameThrows).mockResolvedValue(
+      getGameThrowsResponse.mockResolvedValue(
         buildGameThrowsResponse({
           id: 10,
           players: [buildBackendPlayer({ id: 2, name: "Sam", isActive: true, position: 1 })],
@@ -612,18 +686,17 @@ describe("useStartPage action guards", () => {
 
     describe("answers that arrive after the route moved to another game", () => {
       async function renderOnGame10() {
-        const actual = await vi.importActual<typeof import("react-router-dom")>("react-router-dom");
         const nav: NavigateHolder = { go: null };
 
         function NavigateProbe(): null {
-          nav.go = actual.useNavigate();
+          nav.go = useNavigate();
 
           return null;
         }
 
         const Wrapper = makeWrapper("/start/10");
         setInvitation({ gameId: 10, invitationLink: "/invite/10" });
-        vi.mocked(getGameThrows).mockImplementation(async (id: number) =>
+        getGameThrowsResponse.mockImplementation(async (id: number) =>
           buildGameThrowsResponse({
             id,
             players:
@@ -659,7 +732,7 @@ describe("useStartPage action guards", () => {
 
       it("should ignore a late GAME_SEATS_NOT_EDITABLE from add guest", async () => {
         const pending = deferred<never>();
-        vi.mocked(addGuestPlayer).mockReturnValueOnce(pending.promise);
+        addGuestPlayerResponse.mockReturnValueOnce(pending.promise);
         const { result, moveTo } = await renderOnGame10();
 
         await act(async () => {
@@ -686,8 +759,8 @@ describe("useStartPage action guards", () => {
       });
 
       it("should keep the overlay of the new game open when a stale add guest succeeds", async () => {
-        const pending = deferred<Awaited<ReturnType<typeof addGuestPlayer>>>();
-        vi.mocked(addGuestPlayer).mockReturnValueOnce(pending.promise);
+        const pending = deferred<Awaited<ReturnType<typeof roomApi.addGuestPlayer>>>();
+        addGuestPlayerResponse.mockReturnValueOnce(pending.promise);
         const { result, moveTo } = await renderOnGame10();
 
         await act(async () => {
@@ -712,7 +785,7 @@ describe("useStartPage action guards", () => {
 
       it("should log a stale add guest failure that is not a seat conflict or a full lobby", async () => {
         const pending = deferred<never>();
-        vi.mocked(addGuestPlayer).mockReturnValueOnce(pending.promise);
+        addGuestPlayerResponse.mockReturnValueOnce(pending.promise);
         const { result, moveTo } = await renderOnGame10();
 
         await act(async () => {
@@ -738,14 +811,14 @@ describe("useStartPage action guards", () => {
         expect(result.current.guest.guestError).toBeNull();
         expect(warnSpy).toHaveBeenCalledWith("room.guest.stale-answer", {
           context: { gameId: 10 },
-          error: failure,
+          error: expect.objectContaining({ status: failure.status, data: failure.data }),
         });
       });
     });
 
     it("should show the lobby full message and not reload when add guest hits GAME_ROOM_FULL", async () => {
       setInvitation({ gameId: 10, invitationLink: "/invite/10" });
-      vi.mocked(addGuestPlayer).mockRejectedValueOnce(
+      addGuestPlayerResponse.mockRejectedValueOnce(
         new ApiError("Conflict", {
           status: 409,
           data: { success: false, error: "GAME_ROOM_FULL", message: "Room is full." },
@@ -773,7 +846,7 @@ describe("useStartPage action guards", () => {
 
     it("should not reload after USERNAME_TAKEN", async () => {
       setInvitation({ gameId: 10, invitationLink: "/invite/10" });
-      vi.mocked(addGuestPlayer).mockRejectedValueOnce(
+      addGuestPlayerResponse.mockRejectedValueOnce(
         new ApiError("Conflict", {
           status: 409,
           data: {

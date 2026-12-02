@@ -9,6 +9,8 @@ and this project does **not** yet follow [Semantic Versioning](https://semver.or
 
 ### Changed
 
+- Tests: use strict fetch stubs, real routers and browser boundaries instead of module mocks. ESLint rejects module mocking (#538)
+
 - Lint: ESLint enforces anti-slop `require-readable-spacing`, a blank line around functions, types, multi-line declarations, blocks and control statements. `eslint --fix` inserts it (#537)
 - Lint: ESLint runs 16 of the 18 generic rules of [anti-slop](https://github.com/dmmulroy/anti-slop), vendored in `eslint/anti-slop/` and loaded through `@oxlint/plugins`. They reject `typeof` narrowing, `unknown` parameters and returns, `Record<string, unknown>`, conditional empty-object spreads and assertions without a `// SAFETY:` comment. Untyped input (session storage, `location.state`, SSE messages, `ApiError` bodies) is parsed with Valibot, and `isRecord` is gone. A players event with malformed JSON now logs `room.players.sse-invalid-payload` instead of `room.players.sse-parse.failed` (#536)
 - Agents: `AGENTS.md` and `docs/agents/publishing.md` request a CodeRabbit or Greptile review only when the user asks, not after every PR and push, and follow up only on the bot the user asked for. Pushing, opening a PR and posting on one move to the `AGENTS.md` Guardrails, so agents ask first whether or not a bot review runs (#533)

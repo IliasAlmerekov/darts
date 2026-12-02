@@ -6,42 +6,12 @@ vi.hoisted(() => {
   process.env.TZ = "UTC";
 });
 
-const useAuthenticatedUserMock = vi.hoisted(() => vi.fn());
-
-vi.mock("@/shared/hooks/useAuthenticatedUser", () => ({
-  useAuthenticatedUser: () => useAuthenticatedUserMock(),
-}));
-
-vi.mock("@/shared/api/auth", () => ({
-  logout: vi.fn(),
-}));
-
-vi.mock("@/shared/api/player", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/shared/api/player")>()),
-  getPlayerProfile: vi.fn(),
-}));
-
-vi.mock("@/shared/services/browser/clientLogger", () => ({
-  clientLogger: { error: vi.fn() },
-}));
-
-// Vite inlines small SVGs as data URLs; file names keep the icon assertions readable.
-vi.mock("@/assets/icons/user-blue.svg", () => ({ default: "user-blue.svg" }));
-
-vi.mock("@/assets/icons/gamepad.svg", () => ({ default: "gamepad.svg" }));
-
-vi.mock("@/assets/icons/trophy.svg", () => ({ default: "trophy.svg" }));
-
-vi.mock("@/assets/icons/bar-chart.svg", () => ({ default: "bar-chart.svg" }));
-
-vi.mock("@/assets/icons/target.svg", () => ({ default: "target.svg" }));
-
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
-import { logout, type AuthenticatedUser } from "@/shared/api/auth";
-import { NetworkError } from "@/shared/api";
-import { getPlayerProfile, type PlayerProfileResponse } from "@/shared/api/player";
+import type { AuthenticatedUser } from "@/shared/api/auth";
+import { ApiError, NetworkError } from "@/shared/api";
+import type { PlayerProfileResponse } from "@/shared/api/player";
 import {
   BOARD_FIELDS,
   buildHitDistribution,
@@ -55,9 +25,29 @@ import PlayerProfilePage from ".";
 import { toHitDots, type HitDot } from "@/shared/ui/profile-statistics/hitDots";
 import { BOARD_ORDER } from "@/shared/ui/profile-statistics/boardFieldSpot";
 
+import * as authApi from "@/shared/api/auth";
+import * as playerApi from "@/shared/api/player";
+import { createFetchStub } from "@/test/fetchStub";
+import { createMockResponse } from "@/shared/api/test-utils";
+import { playerQueries } from "@/shared/query/player.queries";
+import { toPlayerProfile } from "@/lib/player/profile";
+import { authQueries } from "@/shared/query/auth.queries";
+import userIcon from "@/assets/icons/user-blue.svg";
+import gamepadIcon from "@/assets/icons/gamepad.svg";
+import trophyIcon from "@/assets/icons/trophy.svg";
+import chartIcon from "@/assets/icons/bar-chart.svg";
+import targetIcon from "@/assets/icons/target.svg";
+import { clientLogger } from "@/shared/services/browser/clientLogger";
+
+const profileResponse = vi.fn<typeof playerApi.getPlayerProfile>();
+const logoutResponse = vi.fn<() => Promise<void>>();
+let getPlayerProfile: ReturnType<typeof vi.spyOn>;
+let logout: ReturnType<typeof vi.spyOn>;
+let initialUser: AuthenticatedUser;
+
 type Router = ReturnType<typeof createMemoryRouter>;
 
-function renderPage(search = ""): Router {
+function renderPage(search = "", cachedProfile?: PlayerProfileResponse): Router {
   const router = createMemoryRouter(
     [
       { path: ROUTES.login, element: <p>Login form</p> },
@@ -68,8 +58,15 @@ function renderPage(search = ""): Router {
     { initialEntries: [`${ROUTES.playerProfile}${search}`] },
   );
 
+  const client = createQueryClient();
+  client.setQueryData(authQueries.me().queryKey, initialUser);
+
+  if (cachedProfile !== undefined) {
+    client.setQueryData(playerQueries.profile().queryKey, toPlayerProfile(cachedProfile));
+  }
+
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
@@ -173,13 +170,45 @@ function dotsInField(field: HitDot["field"]): Element[] {
 
 describe("PlayerProfilePage", () => {
   beforeEach(() => {
-    vi.mocked(logout).mockReset();
-    vi.mocked(getPlayerProfile).mockReset();
-    vi.mocked(getPlayerProfile).mockResolvedValue(
-      buildProfile({ registeredAt: "2026-02-14T00:00:00+02:00" }),
+    vi.restoreAllMocks();
+    profileResponse
+      .mockReset()
+      .mockResolvedValue(buildProfile({ registeredAt: "2026-02-14T00:00:00+02:00" }));
+    logoutResponse.mockReset().mockResolvedValue(undefined);
+    initialUser = createUser();
+    getPlayerProfile = vi.spyOn(playerApi, "getPlayerProfile");
+    logout = vi.spyOn(authApi, "logout");
+    vi.spyOn(clientLogger, "error").mockImplementation(() => {});
+    const fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
+    fetchStub.respond("GET", "/api/player/profile", async () => {
+      try {
+        return createMockResponse({
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(await profileResponse()),
+        });
+      } catch (error) {
+        if (error instanceof ApiError && error.status > 0) {
+          return createMockResponse({
+            status: error.status,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(error.data),
+          });
+        }
+
+        throw error;
+      }
+    });
+    fetchStub.respond("GET", "/api/login/success", () =>
+      Promise.resolve(
+        createMockResponse({ headers: { "Content-Type": "application/json" }, body: initialUser }),
+      ),
     );
-    useAuthenticatedUserMock.mockReset();
-    useAuthenticatedUserMock.mockReturnValue({ user: createUser(), loading: false, error: null });
+    fetchStub.respond("POST", "/api/logout", async () => {
+      await logoutResponse();
+
+      return createMockResponse({ status: 204 });
+    });
     // jsdom lacks DOMMatrixReadOnly; the sector card's positioner reads a translate from it.
     vi.stubGlobal(
       "DOMMatrixReadOnly",
@@ -204,7 +233,7 @@ describe("PlayerProfilePage", () => {
   });
 
   it("shows the three-dart average of 60.6 as 60.60 labelled Ø AVG", async () => {
-    vi.mocked(getPlayerProfile).mockResolvedValue(
+    profileResponse.mockResolvedValue(
       buildProfile({ stats: buildPlayerProfileStats({ scoreAverage: 60.6 }) }),
     );
 
@@ -216,11 +245,7 @@ describe("PlayerProfilePage", () => {
   });
 
   it("falls back to the email when the user has no username", () => {
-    useAuthenticatedUserMock.mockReturnValue({
-      user: createUser({ username: null }),
-      loading: false,
-      error: null,
-    });
+    initialUser = createUser({ username: null });
 
     renderPage();
 
@@ -245,11 +270,11 @@ describe("PlayerProfilePage", () => {
 
     fireEvent.error(avatar);
 
-    expect(avatarSources()).toEqual(["user-blue.svg"]);
+    expect(avatarSources()).toEqual([userIcon]);
   });
 
   it("shows a dash for the average when the player has no finished game", async () => {
-    vi.mocked(getPlayerProfile).mockResolvedValue(
+    profileResponse.mockResolvedValue(
       buildProfile({
         stats: buildPlayerProfileStats({ gamesPlayed: 0, scoreAverage: null }),
         recentGames: [],
@@ -323,7 +348,7 @@ describe("PlayerProfilePage", () => {
   });
 
   it("tells a player without finished games so in History", async () => {
-    vi.mocked(getPlayerProfile).mockResolvedValue(buildProfile({ recentGames: [] }));
+    profileResponse.mockResolvedValue(buildProfile({ recentGames: [] }));
 
     renderPage("?tab=history");
 
@@ -413,7 +438,7 @@ describe("PlayerProfilePage", () => {
   });
 
   it("shows the values of another profile, with Bull and a one-dart finish", async () => {
-    vi.mocked(getPlayerProfile).mockResolvedValue(
+    profileResponse.mockResolvedValue(
       buildProfile({
         stats: buildPlayerProfileStats({
           wins: 3,
@@ -458,7 +483,7 @@ describe("PlayerProfilePage", () => {
       ["S5", 10],
     ]);
 
-    vi.mocked(getPlayerProfile).mockResolvedValue(
+    profileResponse.mockResolvedValue(
       buildProfile({
         stats: buildPlayerProfileStats({
           hitDistribution: buildPlayerProfileStats().hitDistribution.map(({ field }) => ({
@@ -491,7 +516,7 @@ describe("PlayerProfilePage", () => {
       hits: field.startsWith("T") ? 2 : field.startsWith("D") ? 3 : 0,
     }));
 
-    vi.mocked(getPlayerProfile).mockResolvedValue(
+    profileResponse.mockResolvedValue(
       buildProfile({ stats: buildPlayerProfileStats({ hitDistribution }) }),
     );
 
@@ -519,7 +544,7 @@ describe("PlayerProfilePage", () => {
 
   it("fills each hit board field instead of drawing dots past 150 hits", async () => {
     // 161 hits: past the 150 a board draws as dots.
-    vi.mocked(getPlayerProfile).mockResolvedValue(
+    profileResponse.mockResolvedValue(
       buildProfile({
         stats: buildPlayerProfileStats({
           hitDistribution: buildHitDistribution({ T20: 100, S5: 40, D16: 20, BULLSEYE: 1 }),
@@ -561,7 +586,7 @@ describe("PlayerProfilePage", () => {
   });
 
   it("draws dots again for a board with 150 hits", async () => {
-    vi.mocked(getPlayerProfile).mockResolvedValue(
+    profileResponse.mockResolvedValue(
       buildProfile({
         stats: buildPlayerProfileStats({
           hitDistribution: buildHitDistribution({ T20: 100, S5: 50 }),
@@ -577,7 +602,7 @@ describe("PlayerProfilePage", () => {
   });
 
   it("lists the five most hit fields, ties in board order, with bars relative to the leader", async () => {
-    vi.mocked(getPlayerProfile).mockResolvedValue(
+    profileResponse.mockResolvedValue(
       buildProfile({
         stats: buildPlayerProfileStats({
           hitDistribution: buildHitDistribution({
@@ -686,7 +711,7 @@ describe("PlayerProfilePage", () => {
   });
 
   it("opens the centre's card with Bull and Bullseye, and closes it on Escape back to the sector", async () => {
-    vi.mocked(getPlayerProfile).mockResolvedValue(
+    profileResponse.mockResolvedValue(
       buildProfile({
         stats: buildPlayerProfileStats({
           hitDistribution: buildHitDistribution({ BULL: 5, BULLSEYE: 2, T20: 3 }),
@@ -710,7 +735,7 @@ describe("PlayerProfilePage", () => {
   });
 
   it("shows a dash for missing rates and one line for each empty block", async () => {
-    vi.mocked(getPlayerProfile).mockResolvedValue(
+    profileResponse.mockResolvedValue(
       buildProfile({
         stats: buildPlayerProfileStats({
           wins: 0,
@@ -755,9 +780,15 @@ describe("PlayerProfilePage", () => {
   it.each([null, "not a date"])(
     "shows no Member since line for registeredAt %s",
     async (registeredAt) => {
-      vi.mocked(getPlayerProfile).mockResolvedValue(buildProfile({ registeredAt }));
+      const profile = buildProfile({ registeredAt });
 
-      renderPage();
+      if (registeredAt === null) {
+        profileResponse.mockResolvedValue(profile);
+        renderPage();
+      } else {
+        profileResponse.mockReturnValue(new Promise(() => {}));
+        renderPage("", profile);
+      }
 
       await within(statValue("Games played")).findByText("18");
       expect(screen.queryByRole("group", { name: "Member since" })).toBeNull();
@@ -785,18 +816,12 @@ describe("PlayerProfilePage", () => {
     ];
 
     expect(new Set(profileImages.map((image) => image.getAttribute("src")))).toEqual(
-      new Set([
-        "/api/player/42/avatar",
-        "gamepad.svg",
-        "trophy.svg",
-        "bar-chart.svg",
-        "target.svg",
-      ]),
+      new Set(["/api/player/42/avatar", gamepadIcon, trophyIcon, chartIcon, targetIcon]),
     );
   });
 
   it("shows Loading while the request is pending, with identity and Log out at once", () => {
-    vi.mocked(getPlayerProfile).mockReturnValue(new Promise(() => {}));
+    profileResponse.mockReturnValue(new Promise(() => {}));
 
     renderPage();
 
@@ -813,7 +838,7 @@ describe("PlayerProfilePage", () => {
   });
 
   it("shows one error with Retry when the request fails, and Retry asks again", async () => {
-    vi.mocked(getPlayerProfile)
+    profileResponse
       .mockRejectedValueOnce(new NetworkError("Failed to fetch"))
       .mockResolvedValueOnce(buildProfile());
 
@@ -835,7 +860,7 @@ describe("PlayerProfilePage", () => {
   });
 
   it("does not repeat the error title as the message for an unknown failure", async () => {
-    vi.mocked(getPlayerProfile).mockRejectedValueOnce(new Error("boom"));
+    profileResponse.mockRejectedValueOnce(new ApiError("boom", { status: 400 }));
 
     renderPage();
 
@@ -858,7 +883,7 @@ describe("PlayerProfilePage", () => {
   });
 
   it("opens the login page when the player logs out", async () => {
-    vi.mocked(logout).mockResolvedValueOnce(undefined);
+    logoutResponse.mockResolvedValueOnce(undefined);
     renderPage();
 
     fireEvent.click(screen.getByRole("button", { name: "Log out" }));
@@ -868,7 +893,7 @@ describe("PlayerProfilePage", () => {
   });
 
   it("keeps the profile with an error and logs out on Retry when logout fails", async () => {
-    vi.mocked(logout)
+    logoutResponse
       .mockRejectedValueOnce(new NetworkError("Failed to fetch"))
       .mockResolvedValueOnce(undefined);
     renderPage();

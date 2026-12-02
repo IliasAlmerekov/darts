@@ -86,7 +86,9 @@ function UnauthorizedNavigationBridge(): null {
   return null;
 }
 
-function createAppRouter(): ReturnType<typeof createBrowserRouter> {
+function createAppRouter(
+  statisticsElement: React.ReactNode = <Statistics />,
+): ReturnType<typeof createBrowserRouter> {
   return createBrowserRouter(
     createRoutesFromElements(
       <Route element={<AppShell />} errorElement={<ErrorBoundary />}>
@@ -148,7 +150,7 @@ function createAppRouter(): ReturnType<typeof createBrowserRouter> {
             />
             <Route
               path={ROUTES.statistics}
-              element={withSuspense(<Statistics />)}
+              element={withSuspense(statisticsElement)}
               errorElement={<ErrorBoundary />}
             />
           </Route>
@@ -183,8 +185,8 @@ function createAppRouter(): ReturnType<typeof createBrowserRouter> {
   );
 }
 
-function App(): React.JSX.Element {
-  const [router] = useState(createAppRouter);
+function App({ statisticsElement }: { statisticsElement?: React.ReactNode }): React.JSX.Element {
+  const [router] = useState(() => createAppRouter(statisticsElement));
 
   useEffect(() => {
     const stopRouteWarmUp = scheduleSelectiveRouteWarmUp();

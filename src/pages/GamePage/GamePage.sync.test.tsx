@@ -2,20 +2,6 @@
 
 // Regression tests for the throw sync rules in ADR 0003.
 
-vi.mock("@/shared/api/game", () => ({
-  abortGame: vi.fn(),
-  finishGame: vi.fn(),
-  getGameThrows: vi.fn(),
-  recordThrow: vi.fn(),
-  undoLastThrow: vi.fn(),
-  updateGameSettings: vi.fn(),
-}));
-
-vi.mock("@/shared/services/browser/soundPlayer", () => ({
-  playSound: vi.fn(),
-  unlockSounds: vi.fn(),
-}));
-
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import {
   MemoryRouter,
@@ -28,16 +14,11 @@ import {
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as v from "valibot";
 import { ApiError } from "@/shared/api";
-import {
-  getGameThrows,
-  recordThrow,
-  undoLastThrow,
-  updateGameSettings,
-  type ThrowAckResponse,
-  type UndoAckResponse,
-  type GameThrowsResponse,
-} from "@/shared/api/game";
-import { playSound } from "@/shared/services/browser/soundPlayer";
+import type { ThrowAckResponse, UndoAckResponse, GameThrowsResponse } from "@/shared/api/game";
+import * as soundPlayer from "@/shared/services/browser/soundPlayer";
+import * as gameApi from "@/shared/api/game";
+import { createFetchStub } from "@/test/fetchStub";
+import { createMockResponse } from "@/shared/api/test-utils";
 import { acceptGame } from "@/shared/store";
 import { gameQueries } from "@/shared/query/game.queries";
 import { queryClient } from "@/shared/query/queryClient";
@@ -46,11 +27,13 @@ import * as gameStore from "@/shared/store/game-state";
 import { QueryClientWrapper } from "@/test/QueryClientWrapper";
 import GamePage from ".";
 
-const getGameThrowsMock = vi.mocked(getGameThrows);
-const recordThrowMock = vi.mocked(recordThrow);
-const undoLastThrowMock = vi.mocked(undoLastThrow);
-const updateGameSettingsMock = vi.mocked(updateGameSettings);
-const playSoundMock = vi.mocked(playSound);
+const getGameThrowsResponse = vi.fn<(id: number) => Promise<GameThrowsResponse>>();
+const recordThrowResponse = vi.fn<() => Promise<ThrowAckResponse>>();
+const undoLastThrowResponse = vi.fn<() => Promise<UndoAckResponse>>();
+const updateGameSettingsResponse = vi.fn<() => Promise<gameApi.GameSettingsResponse>>();
+let recordThrowMock: ReturnType<typeof vi.spyOn>;
+let undoLastThrowMock: ReturnType<typeof vi.spyOn>;
+let playSoundMock: ReturnType<typeof vi.spyOn>;
 
 const GAME_ID = 4;
 
@@ -219,7 +202,7 @@ function playerCard(name: string): HTMLElement {
 }
 
 async function openGame(game: GameThrowsResponse): Promise<void> {
-  getGameThrowsMock.mockResolvedValue(game);
+  getGameThrowsResponse.mockResolvedValue(game);
   renderGamePage();
   await screen.findByRole("group", { name: "Alice" });
 }
@@ -241,18 +224,74 @@ afterAll(() => {
   Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
 });
 
-describe("GamePage throw sync", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    window.sessionStorage.clear();
-    gameStore.resetGameStore();
-  });
+beforeEach(() => {
+  vi.restoreAllMocks();
+  getGameThrowsResponse.mockReset();
+  recordThrowResponse.mockReset();
+  undoLastThrowResponse.mockReset();
+  updateGameSettingsResponse.mockReset();
+  recordThrowMock = vi.spyOn(gameApi, "recordThrow");
+  undoLastThrowMock = vi.spyOn(gameApi, "undoLastThrow");
+  playSoundMock = vi.spyOn(soundPlayer, "playSound");
+  vi.stubGlobal(
+    "Audio",
+    class {
+      volume = 0;
+      currentTime = 0;
+      readyState = 1;
+      error = null;
+      play() {
+        return Promise.resolve();
+      }
+      pause() {}
+      addEventListener() {}
+    },
+  );
+  const fetchStub = createFetchStub();
+  vi.stubGlobal("fetch", fetchStub.fetch);
 
+  async function response<T>(action: () => Promise<T>): Promise<Response> {
+    try {
+      const body = await action();
+
+      return createMockResponse({
+        body: JSON.stringify(body),
+        headers: { "content-type": "application/json" },
+      });
+    } catch (error) {
+      if (error instanceof ApiError && error.status > 0) {
+        return createMockResponse({
+          status: error.status,
+          body: JSON.stringify(error.data),
+          headers: { "content-type": "application/json" },
+        });
+      }
+
+      throw error;
+    }
+  }
+
+  for (const id of [4, 5]) {
+    fetchStub.respond("GET", `/api/game/${id}`, () => response(() => getGameThrowsResponse(id)));
+    fetchStub.respond("POST", `/api/game/${id}/throw/delta`, () => response(recordThrowResponse));
+    fetchStub.respond("DELETE", `/api/game/${id}/throw/delta`, () =>
+      response(undoLastThrowResponse),
+    );
+    fetchStub.respond("PATCH", `/api/game/${id}/settings`, () =>
+      response(updateGameSettingsResponse),
+    );
+  }
+
+  window.sessionStorage.clear();
+  gameStore.resetGameStore();
+});
+
+describe("GamePage throw sync", () => {
   // #96
   it("rolls back a rejected winning throw and opens no summary", async () => {
     const winningThrow = createDeferred<ThrowAckResponse>();
-    recordThrowMock.mockReturnValueOnce(winningThrow.promise);
-    getGameThrowsMock.mockResolvedValue(buildGame({ alice: 19, bob: 301 }));
+    recordThrowResponse.mockReturnValueOnce(winningThrow.promise);
+    getGameThrowsResponse.mockResolvedValue(buildGame({ alice: 19, bob: 301 }));
     await openGame(buildGame({ alice: 19, bob: 301 }));
 
     tap("19");
@@ -273,7 +312,7 @@ describe("GamePage throw sync", () => {
   // ADR 0003: the overlay shows at once and closes again when the server rejects the checkout.
   it("closes the finish overlay and rolls back when a checkout with 3 players is rejected", async () => {
     const checkout = createDeferred<ThrowAckResponse>();
-    recordThrowMock.mockReturnValueOnce(checkout.promise);
+    recordThrowResponse.mockReturnValueOnce(checkout.promise);
     const twoPlayerGame = buildGame({ alice: 19, bob: 301 });
 
     const game: GameThrowsResponse = {
@@ -284,7 +323,7 @@ describe("GamePage throw sync", () => {
       ],
     };
 
-    getGameThrowsMock.mockResolvedValue(game);
+    getGameThrowsResponse.mockResolvedValue(game);
     await openGame(game);
 
     tap("19");
@@ -304,7 +343,7 @@ describe("GamePage throw sync", () => {
   // #96: the server finishes the game with the winning throw, so its ack is the signal.
   it("opens the summary once the winning throw ack says the game is finished", async () => {
     const winningThrow = createDeferred<ThrowAckResponse>();
-    recordThrowMock.mockReturnValueOnce(winningThrow.promise);
+    recordThrowResponse.mockReturnValueOnce(winningThrow.promise);
     await openGame(buildGame({ alice: 19, bob: 301 }));
 
     tap("19");
@@ -321,7 +360,7 @@ describe("GamePage throw sync", () => {
   // The server finishes the game with the winning throw and would reject a tap for Bob.
   it("disables throw input after the winning throw while its ack is on the way", async () => {
     const winningThrow = createDeferred<ThrowAckResponse>();
-    recordThrowMock.mockReturnValueOnce(winningThrow.promise);
+    recordThrowResponse.mockReturnValueOnce(winningThrow.promise);
     await openGame(buildGame({ alice: 19, bob: 301 }));
 
     tap("19");
@@ -338,8 +377,8 @@ describe("GamePage throw sync", () => {
   // #95
   it("opens no summary when the winning throw ack arrives after the page moved to another game", async () => {
     const winningThrow = createDeferred<ThrowAckResponse>();
-    recordThrowMock.mockReturnValueOnce(winningThrow.promise);
-    getGameThrowsMock.mockImplementation((id) =>
+    recordThrowResponse.mockReturnValueOnce(winningThrow.promise);
+    getGameThrowsResponse.mockImplementation((id) =>
       Promise.resolve({ ...buildGame({ alice: 19, bob: 301 }), id }),
     );
 
@@ -374,7 +413,7 @@ describe("GamePage throw sync", () => {
   });
 
   it("opens the summary for a game the server already finished", async () => {
-    getGameThrowsMock.mockResolvedValue({
+    getGameThrowsResponse.mockResolvedValue({
       ...buildGame({ alice: 0, bob: 301 }),
       status: "finished",
       winnerId: 1,
@@ -386,8 +425,8 @@ describe("GamePage throw sync", () => {
 
   it("rolls back the next player's throws when a throw of the previous player is rejected", async () => {
     const firstThrow = createDeferred<ThrowAckResponse>();
-    recordThrowMock.mockReturnValueOnce(firstThrow.promise);
-    getGameThrowsMock.mockResolvedValue(buildGame({ alice: 301, bob: 301 }));
+    recordThrowResponse.mockReturnValueOnce(firstThrow.promise);
+    getGameThrowsResponse.mockResolvedValue(buildGame({ alice: 301, bob: 301 }));
     await openGame(buildGame({ alice: 301, bob: 301 }));
 
     tap("20");
@@ -408,7 +447,7 @@ describe("GamePage throw sync", () => {
   // #123
   it("removes a throw that has not been sent yet on undo, without a request", async () => {
     const firstThrow = createDeferred<ThrowAckResponse>();
-    recordThrowMock.mockReturnValueOnce(firstThrow.promise);
+    recordThrowResponse.mockReturnValueOnce(firstThrow.promise);
     await openGame(buildGame({ alice: 301, bob: 301 }));
 
     tap("20");
@@ -434,7 +473,7 @@ describe("GamePage throw sync", () => {
 
   // #105
   it("accepts six unconfirmed throws, then disables throw input while syncing", async () => {
-    recordThrowMock.mockReturnValue(new Promise<ThrowAckResponse>(() => {}));
+    recordThrowResponse.mockReturnValue(new Promise<ThrowAckResponse>(() => {}));
     await openGame(buildGame({ alice: 301, bob: 301 }));
 
     for (let throwCount = 0; throwCount < 6; throwCount += 1) {
@@ -449,10 +488,10 @@ describe("GamePage throw sync", () => {
 
   // #98
   it("keeps input disabled after a failed sync until Retry reloads the game", async () => {
-    recordThrowMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    recordThrowResponse.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     await openGame(buildGame({ alice: 301, bob: 301 }));
-    getGameThrowsMock.mockRejectedValue(new TypeError("Failed to fetch"));
-    getGameThrowsMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    getGameThrowsResponse.mockRejectedValue(new TypeError("Failed to fetch"));
+    getGameThrowsResponse.mockRejectedValue(new TypeError("Failed to fetch"));
 
     tap("20");
 
@@ -460,8 +499,8 @@ describe("GamePage throw sync", () => {
     expect(screen.getByText(/not saved/i)).toBeTruthy();
     expect(screen.getByRole("button", { name: "20" }).hasAttribute("disabled")).toBe(true);
 
-    getGameThrowsMock.mockResolvedValue(buildGame({ alice: 301, bob: 301 }));
-    getGameThrowsMock.mockResolvedValue(buildGame({ alice: 301, bob: 301 }));
+    getGameThrowsResponse.mockResolvedValue(buildGame({ alice: 301, bob: 301 }));
+    getGameThrowsResponse.mockResolvedValue(buildGame({ alice: 301, bob: 301 }));
     fireEvent.click(retryButton);
 
     // Input can come back before the reload answers, so wait for the reloaded score too.
@@ -473,11 +512,11 @@ describe("GamePage throw sync", () => {
   });
 
   it("shows the server's game after it refuses a throw", async () => {
-    recordThrowMock.mockRejectedValueOnce(
+    recordThrowResponse.mockRejectedValueOnce(
       new ApiError("Request failed", { status: 409, data: { error: "GAME_THROW_NOT_ALLOWED" } }),
     );
     await openGame(buildGame({ alice: 301, bob: 301 }));
-    getGameThrowsMock.mockResolvedValue(buildGame({ alice: 250, bob: 301 }));
+    getGameThrowsResponse.mockResolvedValue(buildGame({ alice: 250, bob: 301 }));
 
     tap("20");
 
@@ -488,7 +527,7 @@ describe("GamePage throw sync", () => {
 
   it("keeps throw and undo input disabled until the first load answers, also with a cached game", async () => {
     const firstLoad = createDeferred<GameThrowsResponse>();
-    getGameThrowsMock.mockReturnValueOnce(firstLoad.promise);
+    getGameThrowsResponse.mockReturnValueOnce(firstLoad.promise);
     // Alice holds a throw, so Undo is enabled once the load answers.
     const gameWithThrow = buildGameWithAliceThrow();
     acceptGame(gameWithThrow);
@@ -509,10 +548,10 @@ describe("GamePage throw sync", () => {
 
   // #98: a cached copy keeps the scoreboard on screen, so the failure needs the status line.
   it("offers Retry when the first load fails while the store shows the game", async () => {
-    getGameThrowsMock
+    getGameThrowsResponse
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
       .mockResolvedValue(buildGame({ alice: 250, bob: 301 }));
-    getGameThrowsMock.mockResolvedValue(buildGame({ alice: 250, bob: 301 }));
+    getGameThrowsResponse.mockResolvedValue(buildGame({ alice: 250, bob: 301 }));
     acceptGame(buildGame({ alice: 281, bob: 301 }));
     renderGamePage();
 
@@ -536,7 +575,7 @@ describe("GamePage throw sync", () => {
   // The summary's Undo reopens the game on the server and leaves the finished copy in the store.
   it("loads a game the summary reopened instead of returning to the summary", async () => {
     acceptGame({ ...buildGame({ alice: 0, bob: 40 }), status: "finished", winnerId: 1 });
-    getGameThrowsMock.mockResolvedValue(buildGame({ alice: 20, bob: 40 }));
+    getGameThrowsResponse.mockResolvedValue(buildGame({ alice: 20, bob: 40 }));
     renderGamePage();
 
     await waitFor(() => {
@@ -548,8 +587,8 @@ describe("GamePage throw sync", () => {
   });
 
   it("keeps the sync status region on the page while idle and puts the failure in it", async () => {
-    recordThrowMock.mockRejectedValueOnce(stateVersionConflict());
-    getGameThrowsMock.mockResolvedValue(buildGame({ alice: 301, bob: 301 }));
+    recordThrowResponse.mockRejectedValueOnce(stateVersionConflict());
+    getGameThrowsResponse.mockResolvedValue(buildGame({ alice: 301, bob: 301 }));
     await openGame(buildGame({ alice: 301, bob: 301 }));
 
     expect(screen.getByRole("status").textContent).toBe("");
@@ -562,7 +601,7 @@ describe("GamePage throw sync", () => {
   });
 
   it("plays the undo sound on the tap, before the server answers", async () => {
-    recordThrowMock.mockReturnValue(new Promise<ThrowAckResponse>(() => {}));
+    recordThrowResponse.mockReturnValue(new Promise<ThrowAckResponse>(() => {}));
     await openGame(buildGame({ alice: 301, bob: 301 }));
 
     tap("20");
@@ -576,7 +615,7 @@ describe("GamePage throw sync", () => {
 describe("GamePage settings lock", () => {
   it("mirrors saved settings to the game store and query", async () => {
     const settings = { startScore: 301, doubleOut: true, tripleOut: false };
-    updateGameSettingsMock.mockResolvedValueOnce({
+    updateGameSettingsResponse.mockResolvedValueOnce({
       gameId: GAME_ID,
       status: "started",
       ...settings,
@@ -591,11 +630,6 @@ describe("GamePage settings lock", () => {
       settings,
     );
   });
-  beforeEach(() => {
-    vi.resetAllMocks();
-    window.sessionStorage.clear();
-    gameStore.resetGameStore();
-  });
 
   function settingsButton(): HTMLElement {
     return screen.getByRole("button", { name: "Settings" });
@@ -603,7 +637,7 @@ describe("GamePage settings lock", () => {
 
   it("disables Settings while retrying a failed load without a cached game", async () => {
     const retry = createDeferred<GameThrowsResponse>();
-    getGameThrowsMock
+    getGameThrowsResponse
       .mockRejectedValueOnce(new Error("offline"))
       .mockReturnValueOnce(retry.promise);
     renderGamePage();
@@ -620,7 +654,7 @@ describe("GamePage settings lock", () => {
 
   it("disables Settings after a miss, before and after the server confirms it", async () => {
     const miss = createDeferred<ThrowAckResponse>();
-    recordThrowMock.mockReturnValueOnce(miss.promise);
+    recordThrowResponse.mockReturnValueOnce(miss.promise);
     await openGame(buildGame({ alice: 301, bob: 301 }));
     expect(settingsButton().hasAttribute("disabled")).toBe(false);
 
@@ -638,8 +672,8 @@ describe("GamePage settings lock", () => {
   });
 
   it("lets the first throw be undone, a miss included, so Settings opens again", async () => {
-    recordThrowMock.mockResolvedValueOnce(buildThrowAck({ alice: 301, bob: 301 }));
-    undoLastThrowMock.mockResolvedValueOnce(buildUndoAck({ alice: 301, bob: 301 }));
+    recordThrowResponse.mockResolvedValueOnce(buildThrowAck({ alice: 301, bob: 301 }));
+    undoLastThrowResponse.mockResolvedValueOnce(buildUndoAck({ alice: 301, bob: 301 }));
     await openGame(buildGame({ alice: 301, bob: 301 }));
 
     tap("0");
@@ -657,7 +691,7 @@ describe("GamePage settings lock", () => {
   });
 
   it("disables Undo once the only throw of a loaded game is undone", async () => {
-    undoLastThrowMock.mockReturnValue(new Promise<UndoAckResponse>(() => {}));
+    undoLastThrowResponse.mockReturnValue(new Promise<UndoAckResponse>(() => {}));
     // The server lists the current round in both currentRoundThrows and roundHistory.
     const game = buildGame({ alice: 301, bob: 301 });
     const [alice] = game.players;
@@ -680,7 +714,7 @@ describe("GamePage settings lock", () => {
   });
 
   it("disables Settings after a bust the server has not confirmed yet", async () => {
-    recordThrowMock.mockReturnValue(new Promise<ThrowAckResponse>(() => {}));
+    recordThrowResponse.mockReturnValue(new Promise<ThrowAckResponse>(() => {}));
     await openGame(buildGame({ alice: 10, bob: 301 }));
     expect(settingsButton().hasAttribute("disabled")).toBe(false);
 
@@ -708,8 +742,8 @@ describe("GamePage settings lock", () => {
 
   it("enables Settings again once the server confirms the undo of the last throw", async () => {
     const undo = createDeferred<UndoAckResponse>();
-    recordThrowMock.mockResolvedValueOnce(buildThrowAck({ alice: 281, bob: 301 }));
-    undoLastThrowMock.mockReturnValueOnce(undo.promise);
+    recordThrowResponse.mockResolvedValueOnce(buildThrowAck({ alice: 281, bob: 301 }));
+    undoLastThrowResponse.mockReturnValueOnce(undo.promise);
     await openGame(buildGame({ alice: 301, bob: 301 }));
 
     tap("20");
@@ -732,7 +766,7 @@ describe("GamePage settings lock", () => {
   });
 
   it("shows a readable message when the server locked the out rule before this tablet saw a throw", async () => {
-    updateGameSettingsMock.mockRejectedValueOnce(
+    updateGameSettingsResponse.mockRejectedValueOnce(
       new ApiError("Conflict", {
         status: 409,
         data: { error: "GAME_OUT_RULE_CHANGE_NOT_ALLOWED" },

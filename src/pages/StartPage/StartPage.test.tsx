@@ -1,43 +1,15 @@
 // @vitest-environment jsdom
 import { FakeEventSource } from "@/test/FakeEventSource";
 
-vi.mock("react-router-dom", async (importOriginal) => {
-  const original = await importOriginal<typeof import("react-router-dom")>();
-
-  return {
-    ...original,
-    useRevalidator: () => ({ revalidate: vi.fn(), state: "idle" }),
-  };
-});
-
-vi.mock("@/shared/api/game", () => ({
-  getGameThrows: vi.fn(),
-  getGameSettings: vi.fn(),
-  startGame: vi.fn(),
-}));
-
-vi.mock("@/shared/api/room", () => ({
-  createRoom: vi.fn(),
-  getInvitation: vi.fn(),
-  updatePlayerOrder: vi.fn(),
-  leaveRoom: vi.fn(),
-  addGuestPlayer: vi.fn(),
-}));
-
 import { fireEvent, render, screen, waitFor, act } from "@testing-library/react";
-import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { createFetchStub } from "@/test/fetchStub";
+import { createMockResponse } from "@/shared/api/test-utils";
+import type { GameThrowsResponse, GameSettingsResponse } from "@/shared/api/game";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createQueryClient } from "@/shared/query/queryClient";
 import { queryClient } from "@/shared/query/queryClient";
-import { getGameThrows, getGameSettings } from "@/shared/api/game";
-import {
-  createRoom,
-  getInvitation,
-  updatePlayerOrder,
-  leaveRoom,
-  addGuestPlayer,
-} from "@/shared/api/room";
 import StartPage from "./StartPage";
 import {
   resetRoomStore,
@@ -46,6 +18,10 @@ import {
   setInvitation,
 } from "@/shared/store";
 import { buildBackendPlayer, buildGameThrowsResponse } from "@/shared/types/game.test-support";
+
+const getGameThrowsResponse = vi.fn<() => Promise<GameThrowsResponse>>();
+const getGameSettingsResponse = vi.fn<() => Promise<GameSettingsResponse>>();
+const createRoomResponse = vi.fn<() => Promise<never>>();
 
 // ---------------------------------------------------------------------------
 // FakeEventSource — browser API boundary stub
@@ -75,14 +51,13 @@ function findSeat(name: string): Promise<HTMLElement> {
 }
 
 function renderStartPage(path: string): void {
+  const router = createMemoryRouter([{ path: "/start/:id?", element: <StartPage /> }], {
+    initialEntries: [path],
+  });
+
   render(
     <QueryClientProvider client={createQueryClient()}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/start/:id" element={<StartPage />} />
-          <Route path="/start" element={<StartPage />} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
 }
@@ -102,16 +77,28 @@ describe("StartPage", () => {
     queryClient.clear();
     vi.stubGlobal("EventSource", FakeEventSource);
     vi.stubGlobal("Audio", MockAudio);
-    vi.mocked(getGameThrows).mockResolvedValue(buildGameThrowsResponse());
-    vi.mocked(getInvitation).mockResolvedValue({ gameId: 0, invitationLink: "" });
-    vi.mocked(updatePlayerOrder).mockResolvedValue(undefined);
-    vi.mocked(leaveRoom).mockResolvedValue(undefined);
-    vi.mocked(addGuestPlayer).mockResolvedValue({
-      id: 99,
-      name: "Guest",
-      position: null,
-      isGuest: true,
-    });
+    getGameThrowsResponse.mockReset().mockResolvedValue(buildGameThrowsResponse());
+    getGameSettingsResponse.mockReset();
+    createRoomResponse.mockReset();
+    const fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
+
+    for (const id of [1, 42]) {
+      fetchStub.respond("GET", `/api/game/${id}`, async () =>
+        createMockResponse({
+          headers: { "Content-Type": "application/json" },
+          body: await getGameThrowsResponse(),
+        }),
+      );
+      fetchStub.respond("GET", `/api/game/${id}/settings`, async () =>
+        createMockResponse({
+          headers: { "Content-Type": "application/json" },
+          body: await getGameSettingsResponse(),
+        }),
+      );
+    }
+
+    fetchStub.respond("POST", "/api/room/create", () => createRoomResponse());
   });
 
   afterEach(() => {
@@ -123,7 +110,7 @@ describe("StartPage", () => {
 
   it("should disable guest button when 10/10 players have joined", async () => {
     setInvitation({ gameId: 1, invitationLink: "/invite/1" });
-    vi.mocked(getGameThrows).mockResolvedValueOnce(
+    getGameThrowsResponse.mockResolvedValueOnce(
       buildGameThrowsResponse({
         id: 1,
         players: Array.from({ length: 10 }, (_, i) =>
@@ -149,7 +136,7 @@ describe("StartPage", () => {
 
   it("should render the guest button in the action row next to Start when the page loads", async () => {
     setInvitation({ gameId: 1, invitationLink: "/invite/1" });
-    vi.mocked(getGameThrows).mockResolvedValueOnce(buildGameThrowsResponse({ id: 1 }));
+    getGameThrowsResponse.mockResolvedValueOnce(buildGameThrowsResponse({ id: 1 }));
 
     renderStartPage("/start/1");
 
@@ -167,7 +154,7 @@ describe("StartPage", () => {
 
   it("should stop the guest button icon from being dragged as a native image", async () => {
     setInvitation({ gameId: 1, invitationLink: "/invite/1" });
-    vi.mocked(getGameThrows).mockResolvedValueOnce(buildGameThrowsResponse({ id: 1 }));
+    getGameThrowsResponse.mockResolvedValueOnce(buildGameThrowsResponse({ id: 1 }));
 
     renderStartPage("/start/1");
 
@@ -176,7 +163,7 @@ describe("StartPage", () => {
   });
 
   it("should render page-level error and allow dismissing it when room creation fails", async () => {
-    vi.mocked(createRoom).mockRejectedValueOnce(new Error("server error"));
+    createRoomResponse.mockRejectedValueOnce(new Error("server error"));
 
     renderStartPage("/start");
 
@@ -202,7 +189,7 @@ describe("StartPage", () => {
 
   it("should show Created state for disabled create button when a game is already created", async () => {
     setInvitation({ gameId: 1, invitationLink: "/invite/1" });
-    vi.mocked(getGameThrows).mockResolvedValueOnce(buildGameThrowsResponse({ id: 1 }));
+    getGameThrowsResponse.mockResolvedValueOnce(buildGameThrowsResponse({ id: 1 }));
 
     renderStartPage("/start/1");
 
@@ -229,7 +216,7 @@ describe("StartPage", () => {
 
   it("should resolve relative invitation links on the frontend origin when copying the invite link", async () => {
     setInvitation({ gameId: 42, invitationLink: "/api/invite/join/abc" });
-    vi.mocked(getGameThrows).mockResolvedValueOnce(buildGameThrowsResponse({ id: 42 }));
+    getGameThrowsResponse.mockResolvedValueOnce(buildGameThrowsResponse({ id: 42 }));
 
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal(
@@ -258,7 +245,7 @@ describe("StartPage", () => {
       gameId: 42,
       invitationLink: "https://example.com/api/invite/join/abc",
     });
-    vi.mocked(getGameThrows).mockResolvedValueOnce(buildGameThrowsResponse({ id: 42 }));
+    getGameThrowsResponse.mockResolvedValueOnce(buildGameThrowsResponse({ id: 42 }));
 
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal(
@@ -284,7 +271,7 @@ describe("StartPage", () => {
 
   it("should keep Start label while button is disabled during game start", async () => {
     setInvitation({ gameId: 1, invitationLink: "/invite/1" });
-    vi.mocked(getGameThrows).mockResolvedValueOnce(
+    getGameThrowsResponse.mockResolvedValueOnce(
       buildGameThrowsResponse({
         id: 1,
         players: [
@@ -294,7 +281,7 @@ describe("StartPage", () => {
       }),
     );
     // getGameSettings never resolves — keeps component in "starting" state
-    vi.mocked(getGameSettings).mockReturnValue(new Promise(() => {}));
+    getGameSettingsResponse.mockReturnValue(new Promise(() => {}));
 
     renderStartPage("/start/1");
 
@@ -316,7 +303,7 @@ describe("StartPage", () => {
 
   it("should pass live player data from useStartPage into LivePlayersList when players load", async () => {
     setInvitation({ gameId: 1, invitationLink: "/invite/1" });
-    vi.mocked(getGameThrows).mockResolvedValueOnce(
+    getGameThrowsResponse.mockResolvedValueOnce(
       buildGameThrowsResponse({
         id: 1,
         players: [buildBackendPlayer({ id: 7, name: "Alex", isActive: true, position: 0 })],
