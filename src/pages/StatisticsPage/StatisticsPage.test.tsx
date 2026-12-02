@@ -25,7 +25,11 @@ vi.mock("@/shared/ui/statistics-header-controls", () => ({
   }) => (
     <div>
       <h1>{title}</h1>
-      {onSortChange && <button onClick={() => onSortChange("score")}>Sort by score</button>}
+      {onSortChange && (
+        <button type="button" onClick={() => onSortChange("score")}>
+          Sort by score
+        </button>
+      )}
     </div>
   ),
 }));
@@ -35,12 +39,12 @@ vi.mock("@/shared/ui/pagination", () => ({
   PaginationContent: ({ children }: { children: React.ReactNode }) => <ul>{children}</ul>,
   PaginationItem: ({ children }: { children: React.ReactNode }) => <li>{children}</li>,
   PaginationPrevious: ({ onClick, disabled }: { onClick: () => void; disabled: boolean }) => (
-    <button onClick={onClick} disabled={disabled}>
+    <button type="button" onClick={onClick} disabled={disabled}>
       Previous
     </button>
   ),
   PaginationNext: ({ onClick, disabled }: { onClick: () => void; disabled: boolean }) => (
-    <button onClick={onClick} disabled={disabled}>
+    <button type="button" onClick={onClick} disabled={disabled}>
       Next
     </button>
   ),
@@ -336,7 +340,9 @@ describe("StatisticsPage", () => {
       "/api/player/2/avatar",
     ]);
     const [aliceAvatar, bobAvatar] = avatars;
-    if (aliceAvatar === undefined || bobAvatar === undefined) throw new Error("avatar missing");
+    if (aliceAvatar === undefined || bobAvatar === undefined) {
+      throw new Error("avatar missing");
+    }
     const alice = screen.getByText("Alice");
     expect(
       aliceAvatar.compareDocumentPosition(alice) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -357,7 +363,9 @@ describe("StatisticsPage", () => {
 
     renderPage();
     const [aliceAvatar] = screen.getAllByRole("presentation");
-    if (aliceAvatar === undefined) throw new Error("avatar missing");
+    if (aliceAvatar === undefined) {
+      throw new Error("avatar missing");
+    }
     const circle = aliceAvatar.parentElement;
 
     fireEvent.error(aliceAvatar);

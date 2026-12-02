@@ -38,7 +38,9 @@ export class FakeEventSource {
   }
 
   dispatch(type: string, data: string): void {
-    for (const handler of this.listeners.get(type) ?? []) handler(new MessageEvent(type, { data }));
+    for (const handler of this.listeners.get(type) ?? []) {
+      handler(new MessageEvent(type, { data }));
+    }
   }
 
   emit(type: string, data: string): void {

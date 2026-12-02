@@ -1,4 +1,4 @@
-import React from "react";
+import type React from "react";
 import madeByDeepblue from "@/assets/icons/madeByDeepblue.svg";
 import { ROUTES } from "@/lib/router/routes";
 import { BackButton } from "@/shared/ui/back-button";

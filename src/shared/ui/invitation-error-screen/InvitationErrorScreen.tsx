@@ -1,4 +1,4 @@
-import React from "react";
+import type React from "react";
 import { ErrorState } from "@/shared/ui/error-state";
 import styles from "./InvitationErrorScreen.module.css";
 

@@ -16,10 +16,11 @@ const cache = new Map<string, string[] | null>();
 const doubleOrder = [20, 16, 8, 18, 12, 10, 25];
 
 function routes(score: number, length: number, mode: GameMode): Segment[][] {
-  if (length === 1)
+  if (length === 1) {
     return segments
       .filter((s) => s.points === score && allowsCheckoutWith(s.ring, mode))
       .map((s) => [s]);
+  }
   return segments.flatMap((s) => {
     const next = score - s.points;
     return next <= 0 || isDeadScore(next, mode)
@@ -32,12 +33,18 @@ function lastRank(s: Segment, mode: GameMode): number {
     const index = doubleOrder.indexOf(s.number);
     return index < 0 ? 7 + 20 - s.number : index;
   }
-  if (mode === "triple-out") return 20 - s.number;
+  if (mode === "triple-out") {
+    return 20 - s.number;
+  }
   return (s.ring === "single" ? 0 : s.ring === "double" ? 100 : 200) - s.number;
 }
 function earlierRank(s: Segment): number {
-  if (s.ring === "triple" && s.number === 20) return -1000;
-  if (s.ring === "triple" && s.number === 19) return -999;
+  if (s.ring === "triple" && s.number === 20) {
+    return -1000;
+  }
+  if (s.ring === "triple" && s.number === 19) {
+    return -999;
+  }
   return -s.points * 3 + (s.ring === "single" ? 0 : s.ring === "triple" ? 1 : 2);
 }
 function hasPlanB(
@@ -46,9 +53,13 @@ function hasPlanB(
   dartsLeft: number,
   mode: GameMode,
 ): boolean {
-  if (!first || first.ring === "single" || dartsLeft === 1) return true;
+  if (!first || first.ring === "single" || dartsLeft === 1) {
+    return true;
+  }
   const next = score - first.number;
-  if (next <= 0 || isDeadScore(next, mode)) return false;
+  if (next <= 0 || isDeadScore(next, mode)) {
+    return false;
+  }
   return Array.from({ length: dartsLeft - 1 }, (_, i) => i + 1).some(
     (length) => routes(next, length, mode).length > 0,
   );
@@ -59,7 +70,9 @@ export function getCheckoutSuggestion(
   mode: GameMode,
 ): string[] | null {
   const key = `${mode}:${remaining}:${dartsLeft}`;
-  if (cache.has(key)) return cache.get(key) ?? null;
+  if (cache.has(key)) {
+    return cache.get(key) ?? null;
+  }
   if (
     !Number.isInteger(remaining) ||
     remaining < 1 ||
@@ -67,11 +80,14 @@ export function getCheckoutSuggestion(
     !Number.isInteger(dartsLeft) ||
     dartsLeft < 1 ||
     dartsLeft > 3
-  )
+  ) {
     return null;
+  }
   for (let length = 1; length <= dartsLeft; length += 1) {
     const candidates = routes(remaining, length, mode);
-    if (candidates.length === 0) continue;
+    if (candidates.length === 0) {
+      continue;
+    }
     const compareLastDart = (a: Segment[], b: Segment[]): number => {
       const lastA = a.at(-1);
       const lastB = b.at(-1);
@@ -81,7 +97,9 @@ export function getCheckoutSuggestion(
     const planBByFirstDart = new Map<Segment | undefined, boolean>();
     const planB = ([first]: Segment[]): boolean => {
       const known = planBByFirstDart.get(first);
-      if (known !== undefined) return known;
+      if (known !== undefined) {
+        return known;
+      }
       const result = hasPlanB(first, remaining, dartsLeft, mode);
       planBByFirstDart.set(first, result);
       return result;
@@ -92,9 +110,13 @@ export function getCheckoutSuggestion(
       for (let i = 0; i < a.length - 1; i += 1) {
         const dartA = a[i];
         const dartB = b[i];
-        if (!dartA || !dartB) break;
+        if (!dartA || !dartB) {
+          break;
+        }
         const difference = earlierRank(dartA) - earlierRank(dartB);
-        if (difference !== 0) return difference;
+        if (difference !== 0) {
+          return difference;
+        }
       }
       return 0;
     };
@@ -102,12 +124,16 @@ export function getCheckoutSuggestion(
     candidates.sort((a, b) => {
       for (const compare of comparators) {
         const difference = compare(a, b);
-        if (difference !== 0) return difference;
+        if (difference !== 0) {
+          return difference;
+        }
       }
       return 0;
     });
     const best = candidates[0];
-    if (!best) continue;
+    if (!best) {
+      continue;
+    }
     const result = best.map(
       (s) => `${s.ring === "single" ? "" : s.ring === "double" ? "D" : "T"}${s.number}`,
     );

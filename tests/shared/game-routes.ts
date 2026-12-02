@@ -120,7 +120,9 @@ export const installGameRoutes = async (page: Page, options: RouteOptions): Prom
     }
 
     if (options.undoResponseDelayMs) {
-      await new Promise((resolve) => setTimeout(resolve, options.undoResponseDelayMs));
+      await new Promise((resolve) => {
+        setTimeout(resolve, options.undoResponseDelayMs);
+      });
     }
 
     backend.undos.push(serverState());
@@ -214,7 +216,9 @@ export async function installScriptedTransportRoutes(
   let lastGame: GameThrowsResponse | undefined;
   await page.route(`**/api/game/${gameId}`, async (route) => {
     try {
-      if (backend.loads.length === 0 && lastGame) backend.loads.push(lastGame);
+      if (backend.loads.length === 0 && lastGame) {
+        backend.loads.push(lastGame);
+      }
       const game = await backend.loadGame(gameId, new AbortController().signal);
       lastGame = game;
       await route.fulfill({

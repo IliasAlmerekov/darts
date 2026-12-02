@@ -343,7 +343,9 @@ describe("soundPlayer", () => {
 
     playSound("win");
     const failed = audioInstances.find((audio) => audio.src === "/sounds/win-sound.mp3");
-    if (failed === undefined) throw new Error("win audio missing");
+    if (failed === undefined) {
+      throw new Error("win audio missing");
+    }
     // The tablet was offline, so the browser could not fetch the file (MEDIA_ERR_SRC_NOT_SUPPORTED).
     failed.error = { code: 4 };
 
@@ -377,9 +379,13 @@ describe("soundPlayer", () => {
     expect(metadataWaits(first)).toHaveLength(1);
 
     // Metadata arrives and the start time is applied.
-    if (first === undefined) throw new Error("throw audio missing");
-    const onMetadata: unknown = metadataWaits(first)[0]?.[1];
-    if (typeof onMetadata !== "function") throw new Error("metadata listener missing");
+    if (first === undefined) {
+      throw new Error("throw audio missing");
+    }
+    const onMetadata = metadataWaits(first)[0]?.[1] as (() => void) | undefined;
+    if (typeof onMetadata !== "function") {
+      throw new Error("metadata listener missing");
+    }
     first.readyState = 1;
     onMetadata();
     expect(first.currentTime).toBe(2.3);
@@ -399,7 +405,9 @@ describe("soundPlayer", () => {
 
     playSound("error");
     const first = audioInstances[1];
-    if (first) first.currentTime = 1.5;
+    if (first) {
+      first.currentTime = 1.5;
+    }
     playSound("error");
     playSound("error");
     playSound("error");

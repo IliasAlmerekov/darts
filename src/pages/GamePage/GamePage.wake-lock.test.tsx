@@ -159,7 +159,7 @@ describe("GamePage wake-lock wiring", () => {
       doubleOut: false,
       tripleOut: false,
     });
-    hasOwnWakeLockDescriptor = Object.prototype.hasOwnProperty.call(navigator, "wakeLock");
+    hasOwnWakeLockDescriptor = Object.hasOwn(navigator, "wakeLock");
     initialWakeLockDescriptor = Object.getOwnPropertyDescriptor(navigator, "wakeLock");
     restoreNavigatorWakeLock();
   });
@@ -193,7 +193,9 @@ describe("GamePage wake-lock wiring", () => {
       .mockResolvedValue(createMockWakeLockSentinel(vi.fn().mockResolvedValue(undefined)));
 
     setNavigatorWakeLock(requestMock);
-    if (gameData !== null) getGameThrowsMock.mockResolvedValue(gameData);
+    if (gameData !== null) {
+      getGameThrowsMock.mockResolvedValue(gameData);
+    }
 
     render(
       <MemoryRouter>

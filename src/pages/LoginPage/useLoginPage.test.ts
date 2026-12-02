@@ -95,7 +95,7 @@ describe("useLoginPage", () => {
   });
 
   it("shows the login check while the auth check is pending", () => {
-    getAuthenticatedUserMock.mockReturnValueOnce(new Promise(() => undefined));
+    getAuthenticatedUserMock.mockReturnValueOnce(new Promise(() => {}));
 
     const result = renderLoginPage();
 

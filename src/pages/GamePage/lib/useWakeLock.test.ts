@@ -71,7 +71,7 @@ function restoreNavigatorWakeLock(): void {
 describe("useWakeLock", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    hasOwnWakeLockDescriptor = Object.prototype.hasOwnProperty.call(navigator, "wakeLock");
+    hasOwnWakeLockDescriptor = Object.hasOwn(navigator, "wakeLock");
     initialWakeLockDescriptor = Object.getOwnPropertyDescriptor(navigator, "wakeLock");
     restoreNavigatorWakeLock();
   });

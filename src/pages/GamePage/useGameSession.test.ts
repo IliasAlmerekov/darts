@@ -80,7 +80,9 @@ function buildThrowAck(gameId: number): ThrowAckResponse {
 
 async function flushResponses(): Promise<void> {
   await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
   });
 }
 
@@ -182,7 +184,7 @@ describe("useGameSession", () => {
 
     const { result, rerender } = renderHook(({ gameId }) => useGameSession(gameId), {
       wrapper: QueryClientWrapper,
-      initialProps: { gameId: 1 as number | null },
+      initialProps: { gameId: 1 },
     });
     expect(result.current.view.game?.id).toBe(1);
 

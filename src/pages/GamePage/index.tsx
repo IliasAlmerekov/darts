@@ -1,4 +1,5 @@
-import React, { useCallback, useMemo, useState } from "react";
+import type React from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ErrorState } from "@/shared/ui/error-state";
 import { toUserErrorMessage } from "@/lib/error/error-to-user-message";

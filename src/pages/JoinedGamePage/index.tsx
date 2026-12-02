@@ -1,4 +1,4 @@
-import React from "react";
+import type React from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import userIcon from "@/assets/icons/user.svg";
 import { useAuthenticatedUser } from "@/shared/hooks/useAuthenticatedUser";
@@ -73,7 +73,11 @@ function JoinedGamePage(): React.JSX.Element {
 
               <div className={styles.info}>
                 <p className={styles.welcome}>
-                  Welcome{user?.username != null ? `, ${user.username}` : ""}!
+                  Welcome
+                  {user?.username !== null && user?.username !== undefined
+                    ? `, ${user.username}`
+                    : ""}
+                  !
                 </p>
                 {gameId !== null && <p className={styles.gameId}>Game #{gameId}</p>}
               </div>
@@ -84,7 +88,9 @@ function JoinedGamePage(): React.JSX.Element {
                   message="Ask the admin for a new invite link to join again."
                   primaryAction={{
                     label: "Go to my profile",
-                    onClick: () => navigate(ROUTES.playerProfile),
+                    onClick: () => {
+                      void navigate(ROUTES.playerProfile);
+                    },
                   }}
                 />
               ) : (

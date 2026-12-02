@@ -139,7 +139,7 @@ describe("LoginPage form login", () => {
 
   it("hides the previous error while the next login request runs", async () => {
     loginWithCredentialsMock.mockRejectedValueOnce(invalidCredentials);
-    loginWithCredentialsMock.mockReturnValueOnce(new Promise(() => undefined));
+    loginWithCredentialsMock.mockReturnValueOnce(new Promise(() => {}));
 
     renderLoginRoute();
     await submitLoginForm();

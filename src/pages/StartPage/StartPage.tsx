@@ -51,11 +51,14 @@ function StartPage(): React.JSX.Element {
   const { remove: removePlayer } = roster;
 
   const handleDragEnd = ({ active, over }: DragEndEvent): void => {
-    if (!over) return;
+    if (!over) {
+      return;
+    }
     const playerId = Number(active.id);
     const overPlayerId = Number(over.id);
-    if (Number.isFinite(playerId) && Number.isFinite(overPlayerId))
+    if (Number.isFinite(playerId) && Number.isFinite(overPlayerId)) {
       roster.reorder(playerId, overPlayerId);
+    }
   };
 
   const handleRemovePlayerFromList = React.useCallback(

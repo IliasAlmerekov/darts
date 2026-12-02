@@ -58,7 +58,9 @@ function tabletGame(game: { id: number; status: "lobby" | "started" } | null) {
 }
 
 function redirectLocation(result: unknown): string | null {
-  if (!(result instanceof Response)) return null;
+  if (!(result instanceof Response)) {
+    return null;
+  }
   return result.headers.get("Location");
 }
 

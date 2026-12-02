@@ -1,4 +1,4 @@
-import * as React from "react";
+import type * as React from "react";
 import clsx from "clsx";
 import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
 import styles from "./Pagination.module.css";
@@ -85,7 +85,9 @@ export function PaginationLink({
           return;
         }
 
-        if (isModifiedEvent(e)) return;
+        if (isModifiedEvent(e)) {
+          return;
+        }
         if (onClick) {
           e.preventDefault();
           onClick(e);

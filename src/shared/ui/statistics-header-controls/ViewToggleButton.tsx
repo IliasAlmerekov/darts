@@ -62,7 +62,7 @@ function ViewToggleButton(): React.JSX.Element {
       }
 
       timerRef.current = window.setTimeout(() => {
-        navigate(targetView === "players" ? ROUTES.statistics : ROUTES.gamesOverview);
+        void navigate(targetView === "players" ? ROUTES.statistics : ROUTES.gamesOverview);
       }, 180);
     },
     [activeView, location.pathname, navigate],

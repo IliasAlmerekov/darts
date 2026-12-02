@@ -1,4 +1,4 @@
-import React from "react";
+import type React from "react";
 import styles from "./GameDetailPage.module.css";
 import { ROUTES } from "@/lib/router/routes";
 import { Podium } from "@/shared/ui/podium";

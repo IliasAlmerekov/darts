@@ -11,8 +11,12 @@ export const GAME_MODE_OPTIONS = [
 ] as const satisfies ReadonlyArray<{ label: string; id: GameMode }>;
 
 export function resolveGameMode(doubleOut: boolean, tripleOut: boolean): GameMode {
-  if (doubleOut) return "double-out";
-  if (tripleOut) return "triple-out";
+  if (doubleOut) {
+    return "double-out";
+  }
+  if (tripleOut) {
+    return "triple-out";
+  }
   return "single-out";
 }
 

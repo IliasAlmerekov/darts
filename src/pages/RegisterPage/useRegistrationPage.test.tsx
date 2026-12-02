@@ -94,7 +94,7 @@ describe("useRegistrationPage", () => {
 
   it("should show the login check while the session check runs", () => {
     queryClient.clear();
-    getAuthenticatedUserMock.mockReturnValueOnce(new Promise(() => undefined));
+    getAuthenticatedUserMock.mockReturnValueOnce(new Promise(() => {}));
 
     const result = renderRegistrationPage();
 

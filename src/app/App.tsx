@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useEffect, useState } from "react";
+import type React from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import {
   Outlet,
   Route,
@@ -73,7 +74,7 @@ function UnauthorizedNavigationBridge(): null {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       clearClientSession();
-      navigate(ROUTES.login, { state: { from: window.location.pathname }, replace: true });
+      void navigate(ROUTES.login, { state: { from: window.location.pathname }, replace: true });
     });
 
     return () => {

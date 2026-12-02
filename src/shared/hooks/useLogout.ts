@@ -37,7 +37,7 @@ export function useLogout(): UseLogoutResult {
       try {
         await logout();
         clearClientSession();
-        navigate(ROUTES.login, { replace: true });
+        void navigate(ROUTES.login, { replace: true });
       } catch (error) {
         clientLogger.error("auth.logout.failed", { error });
         setErrorMessage(toUserErrorMessage(error, LOGOUT_FAILED_MESSAGE));

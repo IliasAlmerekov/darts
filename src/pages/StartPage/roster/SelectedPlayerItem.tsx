@@ -68,6 +68,7 @@ function SelectedPlayerItem({ ...props }: Props): React.JSX.Element {
         <div className={styles.playerName}>{props?.name}</div>
       </div>
       <button
+        type="button"
         onClick={props.handleClick}
         className={styles.deleteButton}
         aria-label="Delete player"

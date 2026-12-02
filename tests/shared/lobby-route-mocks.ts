@@ -141,7 +141,9 @@ data: ${JSON.stringify({ players })}
     if (Array.isArray(positions)) {
       // Keep the new order, so a later game read or stream event does not undo the reorder.
       for (const entry of positions) {
-        if (typeof entry !== "object" || entry === null) continue;
+        if (typeof entry !== "object" || entry === null) {
+          continue;
+        }
         const player = players.find(
           (candidate) => "playerId" in entry && candidate.id === entry.playerId,
         );

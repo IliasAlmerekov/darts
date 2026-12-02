@@ -1,4 +1,4 @@
-import React from "react";
+import type React from "react";
 import clsx from "clsx";
 import type { ScoringTrendPoint } from "@/lib/player/profile";
 import { ProfileMessage } from "@/shared/ui/profile-statistics";

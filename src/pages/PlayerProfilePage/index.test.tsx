@@ -147,8 +147,12 @@ function dotsInField(field: HitDot["field"]): Element[] {
     const x = Number(dot.getAttribute("cx"));
     const y = Number(dot.getAttribute("cy"));
     const radius = Math.hypot(x, y);
-    if (field === "BULLSEYE") return radius < 6.4;
-    if (field === "BULL") return radius >= 6.4 && radius < 16;
+    if (field === "BULLSEYE") {
+      return radius < 6.4;
+    }
+    if (field === "BULL") {
+      return radius >= 6.4 && radius < 16;
+    }
     const angle = ((Math.atan2(x, -y) * 180) / Math.PI + 369) % 360;
     const segment = BOARD_ORDER[Math.floor(angle / 18)];
     const ring = radius >= 162 && radius <= 170 ? "D" : radius >= 99 && radius <= 107 ? "T" : "S";
@@ -221,7 +225,9 @@ describe("PlayerProfilePage", () => {
   it("shows the user icon in the circle when the avatar fails to load", () => {
     renderPage();
     const [avatar] = avatarImages();
-    if (avatar === undefined) throw new Error("avatar image missing");
+    if (avatar === undefined) {
+      throw new Error("avatar image missing");
+    }
     expect(avatar.getAttribute("src")).toBe("/api/player/42/avatar");
 
     fireEvent.error(avatar);
@@ -755,7 +761,7 @@ describe("PlayerProfilePage", () => {
   });
 
   it("shows Loading while the request is pending, with identity and Log out at once", () => {
-    vi.mocked(getPlayerProfile).mockReturnValue(new Promise(() => undefined));
+    vi.mocked(getPlayerProfile).mockReturnValue(new Promise(() => {}));
 
     renderPage();
 

@@ -30,7 +30,7 @@ vi.mock("@/shared/api/room", () => ({
 import { setSoundEnabled } from "@/shared/services/browser/soundPlayer";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createQueryClient } from "@/shared/query/queryClient";
 import { gameQueries } from "@/shared/query/game.queries";
@@ -504,7 +504,7 @@ describe("useStartPage action guards", () => {
   });
 
   describe("seat conflicts", () => {
-    let warnSpy: ReturnType<typeof vi.spyOn>;
+    let warnSpy: MockInstance<typeof clientLogger.warn>;
 
     beforeEach(() => {
       warnSpy = vi.spyOn(clientLogger, "warn").mockImplementation(() => undefined);
@@ -586,7 +586,7 @@ describe("useStartPage action guards", () => {
       expect(result.current.guest.guestError).toBe(SEATS_MESSAGE);
 
       await act(async () => {
-        routerNavigate?.("/start");
+        void routerNavigate?.("/start");
       });
 
       expect(result.current.gameId).toBeNull();
@@ -629,7 +629,7 @@ describe("useStartPage action guards", () => {
         });
         const moveTo = async (path: string): Promise<void> => {
           await act(async () => {
-            nav.go?.(path);
+            void nav.go?.(path);
           });
         };
         return { ...rendered, moveTo };

@@ -16,7 +16,9 @@ const AddGuestButton = React.memo(function AddGuestButton({
   onAdd,
 }: AddGuestButtonProps): React.JSX.Element {
   const handleAddClick = React.useCallback(() => {
-    if (isAddDisabled) return;
+    if (isAddDisabled) {
+      return;
+    }
     onAdd();
   }, [isAddDisabled, onAdd]);
 

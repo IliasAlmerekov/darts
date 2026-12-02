@@ -54,10 +54,18 @@ function dotFitsRing(radius: number, [inner, outer]: readonly [number, number]):
 
 /** The ring a board field's dots must stay in; a single keeps to the side of its spot. */
 function ringOf(field: BoardField): readonly [number, number] {
-  if (field === "BULLSEYE") return RINGS.bullseye;
-  if (field === "BULL") return RINGS.bull;
-  if (field.startsWith("T")) return RINGS.treble;
-  if (field.startsWith("D")) return RINGS.double;
+  if (field === "BULLSEYE") {
+    return RINGS.bullseye;
+  }
+  if (field === "BULL") {
+    return RINGS.bull;
+  }
+  if (field.startsWith("T")) {
+    return RINGS.treble;
+  }
+  if (field.startsWith("D")) {
+    return RINGS.double;
+  }
   const { x, y } = boardFieldSpot(field);
   return Math.hypot(x, y) < RINGS.treble[0] ? RINGS.innerSingle : RINGS.outerSingle;
 }
@@ -82,7 +90,9 @@ function fieldsOutside(dots: HitDot[]): BoardField[] {
 /** The share of number-field dots whose whole dot touches a ring or segment edge. */
 function shareOnEdge(dots: HitDot[]): number {
   const onEdge = dots.filter((dot) => {
-    if (dot.field === "BULL" || dot.field === "BULLSEYE") return false;
+    if (dot.field === "BULL" || dot.field === "BULLSEYE") {
+      return false;
+    }
     const [inner, outer] = ringOf(dot.field);
     const { radius, offset } = polar(dot.field, dot);
     const toEdge = radius * Math.sin(((HALF_SEGMENT - Math.abs(offset)) * Math.PI) / 180);

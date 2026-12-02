@@ -1,4 +1,4 @@
-import React from "react";
+import type React from "react";
 import barChartIcon from "@/assets/icons/bar-chart.svg";
 import type { PlayerProfile } from "@/lib/player/profile";
 import { ProfileBlock } from "@/shared/ui/profile-statistics";

@@ -218,7 +218,9 @@ function configureAudioStartTime(
  * Primes audio playback after a user gesture to satisfy browser autoplay policies.
  */
 export function unlockSounds(): void {
-  if (isSoundUnlocked || !soundEnabled) return;
+  if (isSoundUnlocked || !soundEnabled) {
+    return;
+  }
   isSoundUnlocked = true;
 
   const config = SOUND_CONFIGS.throw;

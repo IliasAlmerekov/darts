@@ -193,7 +193,9 @@ describe("PublicProfilePage", () => {
     renderPage();
     await screen.findByRole("heading", { level: 2, name: "Anna" });
     const [avatar] = avatarImages();
-    if (avatar === undefined) throw new Error("avatar image missing");
+    if (avatar === undefined) {
+      throw new Error("avatar image missing");
+    }
 
     fireEvent.error(avatar);
 

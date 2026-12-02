@@ -38,7 +38,9 @@ export async function startLobbyGame(
     round: 1,
     status: "started",
   });
-  if (isCurrent() && $gameData.get() === previousGame) resetGameStore();
+  if (isCurrent() && $gameData.get() === previousGame) {
+    resetGameStore();
+  }
   void queryClient.invalidateQueries({ queryKey: gameQueries.tablet().queryKey });
 }
 

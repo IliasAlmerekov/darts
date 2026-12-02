@@ -52,7 +52,9 @@ const StatisticsPagination = React.memo(function StatisticsPagination({
 });
 
 function sortParamFromMethod(method: SortMethod): PlayerStatsParams["sortParam"] {
-  if (method === "alphabetically") return "name:asc";
+  if (method === "alphabetically") {
+    return "name:asc";
+  }
   return "average:desc";
 }
 

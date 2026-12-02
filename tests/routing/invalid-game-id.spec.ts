@@ -14,7 +14,9 @@ test.describe("Invalid game id", () => {
         const apiPaths: string[] = [];
         page.on("request", (request) => {
           const { pathname } = new URL(request.url());
-          if (pathname.startsWith("/api/")) apiPaths.push(pathname);
+          if (pathname.startsWith("/api/")) {
+            apiPaths.push(pathname);
+          }
         });
 
         await page.goto(`/${route}/${id}`);

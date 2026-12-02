@@ -100,14 +100,16 @@ export function useGameSummaryPage(): UseGameSummaryPageResult {
   }, [refetch, setActionError]);
 
   useEffect(() => {
-    if (leavePath === null) return;
+    if (leavePath === null) {
+      return;
+    }
     const timer = window.setTimeout(() => {
       // Released only now: the summary keeps its standings on screen until the page leaves.
       if (leaveLobbyGameId !== null && finishedGameIdFromRoute !== null) {
         setReleasedGameId(finishedGameIdFromRoute);
         enterRematchLobby(finishedGameIdFromRoute, leaveLobbyGameId);
       }
-      navigate(leavePath, { replace: true });
+      void navigate(leavePath, { replace: true });
     }, LEAVE_OLD_GAME_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [finishedGameIdFromRoute, leaveLobbyGameId, leavePath, navigate]);
@@ -119,16 +121,20 @@ export function useGameSummaryPage(): UseGameSummaryPageResult {
 
   const runAction = useCallback(
     async (action: SummaryAction): Promise<void> => {
-      if (finishedGameIdFromRoute === null || actionInFlightRef.current !== null) return;
+      if (finishedGameIdFromRoute === null || actionInFlightRef.current !== null) {
+        return;
+      }
       const owner = { gameId: finishedGameIdFromRoute, active: true };
       actionInFlightRef.current = owner;
       setPendingGameId(finishedGameIdFromRoute);
       setActionError(null);
       const outcome = await runSummaryAction(action, finishedGameIdFromRoute, () => owner.active);
-      if (!owner.active) return;
+      if (!owner.active) {
+        return;
+      }
       if (outcome.kind === "navigate") {
         setReleasedGameId(finishedGameIdFromRoute);
-        navigate(outcome.path);
+        void navigate(outcome.path);
       } else {
         setActionError(outcome.message);
         if (outcome.kind === "leave") {

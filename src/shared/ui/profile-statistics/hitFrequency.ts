@@ -17,10 +17,18 @@ export type BoardHitFrequencies = Partial<Record<BoardField, HitFrequency>>;
 
 function toHitFrequency(hits: number, maxHits: number): HitFrequency {
   const ratio = maxHits === 0 ? 0 : hits / maxHits;
-  if (ratio >= 0.8) return 0;
-  if (ratio >= 0.6) return 1;
-  if (ratio >= 0.4) return 2;
-  if (ratio >= 0.2) return 3;
+  if (ratio >= 0.8) {
+    return 0;
+  }
+  if (ratio >= 0.6) {
+    return 1;
+  }
+  if (ratio >= 0.4) {
+    return 2;
+  }
+  if (ratio >= 0.2) {
+    return 3;
+  }
   return 4;
 }
 

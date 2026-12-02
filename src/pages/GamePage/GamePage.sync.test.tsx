@@ -415,7 +415,9 @@ describe("GamePage throw sync", () => {
     // Let the queue handle the ack and send whatever it still holds before asserting.
     await act(async () => {
       firstThrow.resolve(buildThrowAck({ alice: 281, bob: 301 }));
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
     });
     expect(within(playerCard("Alice")).getByText("281")).toBeTruthy();
     expect(recordThrowMock).toHaveBeenCalledTimes(1);
@@ -619,7 +621,9 @@ describe("GamePage settings lock", () => {
 
     await act(async () => {
       miss.resolve(buildThrowAck({ alice: 301, bob: 301 }));
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
     });
     expect(screen.queryByText(/syncing/i)).toBeNull();
     expect(settingsButton().hasAttribute("disabled")).toBe(true);
@@ -708,7 +712,9 @@ describe("GamePage settings lock", () => {
 
     await act(async () => {
       undo.resolve(buildUndoAck({ alice: 301, bob: 301 }));
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
     });
     expect(settingsButton().hasAttribute("disabled")).toBe(false);
   });

@@ -30,7 +30,8 @@ vi.mock("@/shared/ui/admin-layout", () => ({
   AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
-import React, { useLayoutEffect } from "react";
+import type React from "react";
+import { useLayoutEffect } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import {
@@ -968,7 +969,9 @@ describe("SettingsPage", () => {
       isSoundEnabledMock.mockReturnValue(true);
       renderSettingsPage("/settings");
       const sound = screen.getByRole("heading", { name: "Sound" }).closest("section");
-      if (sound === null) throw new Error("Sound group missing");
+      if (sound === null) {
+        throw new Error("Sound group missing");
+      }
       const on = within(sound).getByRole("button", { name: "On" });
       const off = within(sound).getByRole("button", { name: "Off" });
       expect(on.getAttribute("aria-pressed")).toBe("true");
@@ -984,7 +987,9 @@ describe("SettingsPage", () => {
       isSoundEnabledMock.mockReturnValue(false);
       renderSettingsPage("/settings");
       const sound = screen.getByRole("heading", { name: "Sound" }).closest("section");
-      if (sound === null) throw new Error("Sound group missing");
+      if (sound === null) {
+        throw new Error("Sound group missing");
+      }
 
       expect(within(sound).getByRole("button", { name: "Off" }).getAttribute("aria-pressed")).toBe(
         "true",
@@ -995,7 +1000,9 @@ describe("SettingsPage", () => {
       isSoundEnabledMock.mockReturnValue(true);
       renderSettingsPage("/settings");
       const sound = screen.getByRole("heading", { name: "Sound" }).closest("section");
-      if (sound === null) throw new Error("Sound group missing");
+      if (sound === null) {
+        throw new Error("Sound group missing");
+      }
 
       isSoundEnabledMock.mockReturnValue(false);
       act(() => {

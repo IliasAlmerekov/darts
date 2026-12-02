@@ -1,4 +1,4 @@
-import React from "react";
+import type React from "react";
 import clsx from "clsx";
 import barChartIcon from "@/assets/icons/bar-chart.svg";
 import gamepadIcon from "@/assets/icons/gamepad.svg";

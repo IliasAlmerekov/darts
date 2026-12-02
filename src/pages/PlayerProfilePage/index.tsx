@@ -1,4 +1,5 @@
-import React, { useId } from "react";
+import type React from "react";
+import { useId } from "react";
 import madeByDeepblue from "@/assets/icons/madeByDeepblue.svg";
 import { ProfileTabList, ProfileTabPanel } from "./components/ProfileTabs";
 import { LogoutButton } from "@/shared/ui/logout-button";

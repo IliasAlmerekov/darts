@@ -59,7 +59,9 @@ export async function startPageLoader({
   try {
     gameData = await getGameThrows(gameId, request.signal);
   } catch (error) {
-    if (isAbortError(error)) throw error;
+    if (isAbortError(error)) {
+      throw error;
+    }
     clientLogger.error("room.restore.failed", { context: { gameId }, error });
     return null;
   }
@@ -84,7 +86,9 @@ export async function startPageLoader({
       invitationLink: invitationData.invitationLink,
     });
   } catch (error) {
-    if (isAbortError(error)) throw error;
+    if (isAbortError(error)) {
+      throw error;
+    }
     clientLogger.warn("room.restore.invitation_load_failed", { error });
   }
 

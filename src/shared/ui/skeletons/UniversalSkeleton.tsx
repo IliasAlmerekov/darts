@@ -1,5 +1,5 @@
 import styles from "./UniversalSkeleton.module.css";
-import React from "react";
+import type React from "react";
 
 export default function UniversalSkeleton(): React.JSX.Element {
   return (

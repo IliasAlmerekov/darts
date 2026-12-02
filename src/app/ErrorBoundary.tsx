@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from "react";
+import type React from "react";
+import { useEffect, useRef } from "react";
 import { isRouteErrorResponse, useRouteError } from "react-router-dom";
 import styles from "@/app/ErrorBoundary.module.css";
 import NotFoundPage from "@/app/routes/NotFoundPage";
@@ -54,8 +55,12 @@ export default function ErrorBoundary(): React.JSX.Element {
 
   useEffect(() => {
     // A 404 is an expected answer, not a crash.
-    if (isNotFound) return;
-    if (lastLoggedErrorRef.current?.error === routeError) return;
+    if (isNotFound) {
+      return;
+    }
+    if (lastLoggedErrorRef.current?.error === routeError) {
+      return;
+    }
     lastLoggedErrorRef.current = { error: routeError };
 
     const normalized = normalizeRouteError(routeError);

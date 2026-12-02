@@ -11,7 +11,8 @@ export interface ApiRequestConfig extends Omit<
   method?: HttpMethod;
   query?: QueryParams | undefined;
   body?: unknown;
-  headers?: HeadersInit;
+  // A plain object: request() spreads it, which would drop the entries of a Headers instance.
+  headers?: Record<string, string>;
   signal?: AbortSignal | null | undefined;
   skipAuthRedirect?: boolean;
   timeoutMs?: number;

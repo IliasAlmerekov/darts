@@ -1,4 +1,4 @@
-import React from "react";
+import type React from "react";
 import { Dialog } from "@/shared/ui/dialog";
 import styles from "./Overlay.module.css";
 

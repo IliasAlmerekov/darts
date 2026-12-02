@@ -61,8 +61,12 @@ export function useGameSession(gameId: number | null): UseGameSessionResult {
   useEffect(() => {
     const cached = $gameData.get();
     const cachedGame = cached?.id === gameId && cached.status !== "finished" ? cached : null;
-    if (cachedGame === null) resetGameStore();
-    if (gameId === null) return;
+    if (cachedGame === null) {
+      resetGameStore();
+    }
+    if (gameId === null) {
+      return;
+    }
     const transport: GameSessionTransport = {
       loadGame: getGameThrows,
       recordThrow,
