@@ -94,11 +94,9 @@ describe("useAuthenticatedUser", () => {
       }),
     );
 
-    const [firstCallOptions] = getAuthenticatedUserMock.mock.calls[0] as [
-      { signal?: AbortSignal; timeoutMs?: number },
-    ];
+    const [firstCallOptions] = getAuthenticatedUserMock.mock.calls[0] ?? [];
 
-    expect(firstCallOptions.signal?.aborted).toBe(false);
+    expect(firstCallOptions).toHaveProperty("signal.aborted", false);
 
     await waitFor(() => {
       expect(result.current.loading).toBe(false);

@@ -27,11 +27,11 @@ const PLAYER_STATS_STALE_TIME_MS = 30_000;
 const GAMES_OVERVIEW_STALE_TIME_MS = 30_000;
 
 function isCompleteFinishedGame(game: FinishedGameProps): boolean {
-  if (typeof game.winnerName !== "string" || game.winnerName.trim().length === 0) {
+  if (game.winnerName === null || game.winnerName.trim().length === 0) {
     return false;
   }
 
-  if (typeof game.date !== "string") {
+  if (game.date === null) {
     return false;
   }
 

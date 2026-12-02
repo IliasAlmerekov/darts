@@ -2,8 +2,8 @@ import { existsSync, statSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
 
 const EMPTY_STORAGE_STATE = {
-  cookies: [] as [],
-  origins: [] as [],
+  cookies: [],
+  origins: [],
 };
 
 if (existsSync(".env")) {
@@ -28,7 +28,7 @@ const ciWorkers = ciWorkersRaw === undefined ? 2 : Number.parseInt(ciWorkersRaw,
 const workers =
   process.env.CI && Number.isFinite(ciWorkers) && ciWorkers > 0 ? ciWorkers : undefined;
 
-export default defineConfig({
+const config = defineConfig({
   testDir: "./tests",
   timeout: 60000,
   expect: {
@@ -37,7 +37,6 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  ...(workers === undefined ? {} : { workers }),
   reporter: "html",
   use: {
     baseURL,
@@ -78,3 +77,9 @@ export default defineConfig({
     stderr: "pipe",
   },
 });
+
+if (workers !== undefined) {
+  config.workers = workers;
+}
+
+export default config;

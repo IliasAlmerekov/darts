@@ -5,13 +5,14 @@ import { apiClient, ApiValidationError } from "./client";
 import { getFinishedGame, getGameThrows, recordThrow } from "./game";
 import { addGuestPlayer } from "./room";
 import { respondWith } from "./test-utils";
+import type { JsonValue } from "./types";
 
 vi.mock("./client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./client")>()),
   apiClient: { get: vi.fn(), post: vi.fn() },
 }));
 
-const summary = (placement: unknown) => ({
+const summary = (placement: JsonValue) => ({
   gameId: 1,
   winnerRoundsPlayed: 4,
   winnerRoundAverage: 60,
@@ -20,7 +21,7 @@ const summary = (placement: unknown) => ({
   ],
 });
 
-const ack = (fields: object) => ({
+const ack = (fields: { placement?: JsonValue }) => ({
   success: true,
   gameId: 1,
   stateVersion: "v1",

@@ -258,19 +258,22 @@ describe("PlayerProfilePage", () => {
       .filter((item) => item.parentElement === history);
 
     expect(games).toHaveLength(2);
-    expect(within(games[0] as HTMLElement).getByRole("paragraph").textContent).toBe(
+    const [firstGame, secondGame] = games;
+    if (firstGame === undefined || secondGame === undefined) {
+      return;
+    }
+    expect(within(firstGame).getByRole("paragraph").textContent).toBe(
       "20 Oct 2026, 18:42 · 2nd of 2 · Ø AVG 45.25",
     );
+    expect(within(firstGame).getByRole("group", { name: "three-dart average" }).textContent).toBe(
+      "Ø AVG 45.25",
+    );
     expect(
-      within(games[0] as HTMLElement).getByRole("group", { name: "three-dart average" })
-        .textContent,
-    ).toBe("Ø AVG 45.25");
-    expect(
-      within(games[0] as HTMLElement)
+      within(firstGame)
         .getAllByRole("listitem")
         .map((item) => item.textContent),
     ).toEqual(["1. Anna", "2. Alice (you)"]);
-    expect(within(games[1] as HTMLElement).getByRole("paragraph").textContent).toBe(
+    expect(within(secondGame).getByRole("paragraph").textContent).toBe(
       "19 Oct 2026, 09:05 · 1st of 2 · Ø AVG 60.00",
     );
     expect(screen.queryByRole("link", { name: /AVG/ })).toBeNull();
@@ -431,13 +434,18 @@ describe("PlayerProfilePage", () => {
   });
 
   it("draws a dot for each hit and none for a board field without hits", async () => {
-    const hits: Record<string, number> = { T20: 40, D16: 30, T19: 20, S5: 10 };
+    const hits = new Map([
+      ["T20", 40],
+      ["D16", 30],
+      ["T19", 20],
+      ["S5", 10],
+    ]);
     vi.mocked(getPlayerProfile).mockResolvedValue(
       buildProfile({
         stats: buildPlayerProfileStats({
           hitDistribution: buildPlayerProfileStats().hitDistribution.map(({ field }) => ({
             field,
-            hits: hits[field] ?? 0,
+            hits: hits.get(field) ?? 0,
           })),
           mostHitSegment: { segment: "20", hits: 40, share: 40 },
         }),
@@ -451,7 +459,7 @@ describe("PlayerProfilePage", () => {
     ).toBeTruthy();
     expect(hitDots()).toHaveLength(100);
     for (const field of BOARD_FIELDS) {
-      expect(dotsInField(field), field).toHaveLength(hits[field] ?? 0);
+      expect(dotsInField(field), field).toHaveLength(hits.get(field) ?? 0);
     }
     expect(block("Hit distribution").querySelectorAll("[filter]")).toHaveLength(0);
   });

@@ -1,8 +1,9 @@
 import type { Page, Route } from "@playwright/test";
+import * as v from "valibot";
 import { fulfillJson } from "./json-response";
 import { fulfillRoomStream, isRoomStreamUrl } from "./room-stream-mocks";
 
-interface LobbyPlayer {
+type LobbyPlayer = {
   id: number;
   name: string;
   score: number;
@@ -13,13 +14,26 @@ interface LobbyPlayer {
   throwsInCurrentRound: number;
   currentRoundThrows: [];
   roundHistory: [];
-}
+};
 
-interface LobbySettings {
+type LobbySettings = {
   startScore: number;
   doubleOut: boolean;
   tripleOut: boolean;
-}
+};
+
+const lobbySettingsPatchSchema = v.object({
+  startScore: v.exactOptional(v.number()),
+  doubleOut: v.exactOptional(v.boolean()),
+  tripleOut: v.exactOptional(v.boolean()),
+});
+
+const guestRequestSchema = v.object({ username: v.string() });
+
+/** The body of `POST /api/room/<id>/positions`. */
+export const positionsRequestSchema = v.object({
+  positions: v.array(v.object({ playerId: v.number(), position: v.number() })),
+});
 
 const DEFAULT_LOBBY_GAME_ID = 101;
 const FIRST_GUEST_PLAYER_ID = 1001;
@@ -68,9 +82,9 @@ export async function mockLobbyApi(page: Page): Promise<void> {
   });
 
   await page.route(matchPath(/^\/api\/room\/create$/), async (route) => {
-    const payload: unknown = route.request().postDataJSON();
-    if (typeof payload === "object" && payload !== null) {
-      settings = { ...settings, ...payload };
+    const patch = v.safeParse(lobbySettingsPatchSchema, route.request().postDataJSON());
+    if (patch.success) {
+      settings = { ...settings, ...patch.output };
     }
     await fulfillJson(route, { success: true, gameId: DEFAULT_LOBBY_GAME_ID });
   });
@@ -108,11 +122,8 @@ data: ${JSON.stringify({ players })}
   );
 
   await page.route(matchPath(/^\/api\/room\/\d+\/guest$/), async (route) => {
-    const payload: unknown = route.request().postDataJSON();
-    const name =
-      typeof payload === "object" && payload !== null && "username" in payload
-        ? String(payload.username)
-        : "Guest";
+    const guest = v.safeParse(guestRequestSchema, route.request().postDataJSON());
+    const name = guest.success ? guest.output.username : "Guest";
     const player: LobbyPlayer = {
       id: FIRST_GUEST_PLAYER_ID + players.length,
       name,
@@ -133,21 +144,12 @@ data: ${JSON.stringify({ players })}
   });
 
   await page.route(matchPath(/^\/api\/room\/\d+\/positions$/), async (route) => {
-    const payload: unknown = route.request().postDataJSON();
-    const positions =
-      typeof payload === "object" && payload !== null && "positions" in payload
-        ? payload.positions
-        : [];
-    if (Array.isArray(positions)) {
+    const request = v.safeParse(positionsRequestSchema, route.request().postDataJSON());
+    if (request.success) {
       // Keep the new order, so a later game read or stream event does not undo the reorder.
-      for (const entry of positions) {
-        if (typeof entry !== "object" || entry === null) {
-          continue;
-        }
-        const player = players.find(
-          (candidate) => "playerId" in entry && candidate.id === entry.playerId,
-        );
-        if (player && "position" in entry && typeof entry.position === "number") {
+      for (const entry of request.output.positions) {
+        const player = players.find((candidate) => candidate.id === entry.playerId);
+        if (player) {
           player.position = entry.position;
         }
       }
@@ -157,9 +159,9 @@ data: ${JSON.stringify({ players })}
   });
 
   await page.route(matchPath(/^\/api\/game\/\d+\/settings$/), async (route) => {
-    const payload: unknown = route.request().postDataJSON();
-    if (route.request().method() === "PATCH" && typeof payload === "object" && payload !== null) {
-      settings = { ...settings, ...payload };
+    const patch = v.safeParse(lobbySettingsPatchSchema, route.request().postDataJSON());
+    if (route.request().method() === "PATCH" && patch.success) {
+      settings = { ...settings, ...patch.output };
     }
     const gameId = Number(new URL(route.request().url()).pathname.split("/").at(-2));
     await fulfillJson(route, { gameId, ...settings, status });

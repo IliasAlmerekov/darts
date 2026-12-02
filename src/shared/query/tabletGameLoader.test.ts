@@ -70,6 +70,10 @@ describe("tabletGameLoader", () => {
       makeLoaderArgs(new Request("http://localhost/settings/3"), { id: "3" }),
     );
 
-    expect((result as Response).headers.get("Location")).toBe("/settings/7");
+    expect(result).toBeInstanceOf(Response);
+    if (!(result instanceof Response)) {
+      return;
+    }
+    expect(result.headers.get("Location")).toBe("/settings/7");
   });
 });

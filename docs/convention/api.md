@@ -115,10 +115,10 @@ ADR 0002 records why responses are described by Valibot schemas.
   `@/shared/api/<domain>`; `@/types` re-exports none.
 - Types without a schema are hand-written types in the same domain file: a type a
   resource function builds (`FinishedPlayerResponse`, `RematchResponse`,
-  `RematchGameResponse`, `GameSummaryResponse`), an error payload
-  read by a guard (`AddGuestErrorResponse`), and request bodies and payloads
-  (`StartGameRequest`, `ThrowRequest`, `CreateGameSettingsPayload`). The guard itself
-  stays with its caller.
+  `RematchGameResponse`, `GameSummaryResponse`), and request bodies and payloads
+  (`StartGameRequest`, `ThrowRequest`, `CreateGameSettingsPayload`). An error payload has
+  a Valibot schema next to the code that reads it (`usernameTakenResponseSchema` in
+  `src/pages/StartPage/roster/usernameTaken.ts`).
 - Follow the contract: a required field is required, an optional field is `v.optional`,
   `nullable: true` is `v.nullable`, `integer` is `integerSchema`. A contract `default` goes
   into `v.optional(schema, default)`, so the output type has the field.
@@ -130,8 +130,8 @@ ADR 0002 records why responses are described by Valibot schemas.
   is `v.optional(v.picklist([...]), default)`. A schema may still map a parsed response to a
   client-side result with `v.transform` (`loginResponseSchema` in `auth.ts`).
 - A schema used by 2+ files in `shared/api/` lives in `schemas.ts`.
-- Shared guards in `@/lib/guards/guards` are for code outside the API layer. `shared/api/`
-  has no `isXxxResponse` guards.
+- `shared/api/` has no `isXxxResponse` guards. Code outside the API layer parses untyped
+  input with a Valibot schema too (see `typescript.md`, Parsing untyped input).
 
 ## Typed errors
 

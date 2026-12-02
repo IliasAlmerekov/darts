@@ -1,7 +1,8 @@
 import type { Page, Request } from "@playwright/test";
 import { test, expect } from "../shared/test";
 import { addGuestPlayer, createGame, loginAsAdmin } from "../shared/start-page-helpers";
-import { mockLobbyApi } from "../shared/lobby-route-mocks";
+import * as v from "valibot";
+import { mockLobbyApi, positionsRequestSchema } from "../shared/lobby-route-mocks";
 
 const FIRST_GUEST = "Anna";
 const SECOND_GUEST = "Ben";
@@ -21,28 +22,9 @@ function waitForPositionsRequest(page: Page): Promise<Request> {
 }
 
 function playerIdsByPosition(request: Request): number[] {
-  const body: unknown = request.postDataJSON();
-  if (typeof body !== "object" || body === null || !("positions" in body)) {
-    throw new Error("The positions request has no positions");
-  }
-  const { positions } = body;
-  if (!Array.isArray(positions)) {
-    throw new Error("The positions request has no positions list");
-  }
-  const seats = positions.map((seat: unknown) => {
-    if (
-      typeof seat !== "object" ||
-      seat === null ||
-      !("playerId" in seat) ||
-      !("position" in seat) ||
-      typeof seat.playerId !== "number" ||
-      typeof seat.position !== "number"
-    ) {
-      throw new Error("A positions entry has no numeric playerId and position");
-    }
-    return { playerId: seat.playerId, position: seat.position };
-  });
-  return seats.sort((a, b) => a.position - b.position).map((seat) => seat.playerId);
+  // Throws when an entry has no numeric playerId and position.
+  const { positions } = v.parse(positionsRequestSchema, request.postDataJSON());
+  return positions.sort((a, b) => a.position - b.position).map((seat) => seat.playerId);
 }
 
 async function expectSecondGuestAboveFirst(page: Page): Promise<void> {

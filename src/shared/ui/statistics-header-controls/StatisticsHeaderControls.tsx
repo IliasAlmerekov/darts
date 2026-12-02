@@ -16,15 +16,19 @@ function StatisticsHeaderControlsComponent({
   onSortChange,
   sortDisabled = false,
 }: StatisticsHeaderControlsProps): React.JSX.Element {
-  const sortTabsProps = {
-    ...(onSortChange !== undefined ? { onChange: onSortChange } : {}),
+  const sortTabsProps: React.ComponentProps<typeof SortTabs> = {
+    value: sortValue,
+    disabled: sortDisabled,
   };
+  if (onSortChange !== undefined) {
+    sortTabsProps.onChange = onSortChange;
+  }
 
   return (
     <div className={styles.root}>
       <h1 className={styles.title}>{title}</h1>
       <div className={styles.controlsRow}>
-        <SortTabs value={sortValue} disabled={sortDisabled} {...sortTabsProps} />
+        <SortTabs {...sortTabsProps} />
         <div className={styles.viewTabs}>
           <ViewToggleButton />
         </div>

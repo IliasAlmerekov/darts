@@ -75,12 +75,13 @@ export type ScoreboardDelta = v.InferOutput<typeof scoreboardDeltaSchema>;
 export type ThrowAckResponse = v.InferOutput<typeof throwAckResponseSchema>;
 export type UndoAckResponse = v.InferOutput<typeof undoAckResponseSchema>;
 
-export interface ThrowRequest {
+// A type alias, not an interface: apiClient accepts it as a JsonValue body.
+export type ThrowRequest = {
   playerId: number;
   value: number;
   isDouble?: boolean;
   isTriple?: boolean;
-}
+};
 
 // ---------------------------------------------------------------------------
 // Throws

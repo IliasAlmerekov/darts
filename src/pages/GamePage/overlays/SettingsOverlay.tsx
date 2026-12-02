@@ -43,14 +43,14 @@ function SettingsOverlay({
     initialTripleOut,
     initialStartScore,
   });
-  const overlayProps = {
-    ...(styles.settingsOverlayBackground !== undefined
-      ? { backdropClassName: styles.settingsOverlayBackground }
-      : {}),
-  };
-  const saveButtonProps = {
-    ...(styles.settingsOverlayBtn !== undefined ? { className: styles.settingsOverlayBtn } : {}),
-  };
+  const overlayProps: Pick<React.ComponentProps<typeof Overlay>, "backdropClassName"> = {};
+  if (styles.settingsOverlayBackground !== undefined) {
+    overlayProps.backdropClassName = styles.settingsOverlayBackground;
+  }
+  const saveButtonProps: Pick<React.ComponentProps<typeof Button>, "className"> = {};
+  if (styles.settingsOverlayBtn !== undefined) {
+    saveButtonProps.className = styles.settingsOverlayBtn;
+  }
 
   // New initial settings replace the picked mode; any other re-render keeps it.
   if (

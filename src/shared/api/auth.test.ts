@@ -140,7 +140,7 @@ describe("getAuthenticatedUser", () => {
     });
 
     const requestPromise = getAuthenticatedUser({ timeoutMs: 50 });
-    const errorPromise = requestPromise.catch((reason: unknown) => reason);
+    const errorPromise = requestPromise.catch((cause: unknown) => cause);
     await vi.advanceTimersByTimeAsync(51);
     const error = await errorPromise;
     expect(error).toBeInstanceOf(TimeoutError);
@@ -317,7 +317,7 @@ describe("loginWithCredentials", () => {
 
     await expect(login).rejects.toMatchObject({ name: "LoginSessionMissingError" });
     await expect(login).rejects.not.toBeInstanceOf(ApiError);
-    const error: unknown = await login.catch((thrown: unknown) => thrown);
+    const error: unknown = await login.catch((cause: unknown) => cause);
     expect(mapAuthErrorMessage({ flow: "login", error })).toBe("Login failed. Please try again.");
   });
 

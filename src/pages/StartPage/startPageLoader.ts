@@ -10,8 +10,8 @@ import { fetchTabletGame, redirectToTabletGame } from "@/shared/query/tabletGame
 import { clientLogger } from "@/shared/services/browser/clientLogger";
 import { $invitation, acceptGame, setInvitation, setServerCurrentGameId } from "@/shared/store";
 
-function isAbortError(error: unknown): boolean {
-  return error instanceof Error && error.name === "AbortError";
+function isAbortError(cause: unknown): boolean {
+  return cause instanceof Error && cause.name === "AbortError";
 }
 
 /**

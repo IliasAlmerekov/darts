@@ -49,6 +49,7 @@ describe("startLobbyGame", () => {
     const pending = startLobbyGame(1, settings);
     const newerGame = buildGameThrowsResponse({ id: 2 });
     acceptGame(newerGame);
+    // SAFETY: the mocked apiClient.post resolves to what startLobbyGame parses: a game response.
     finish(game as never);
     await pending;
     expect($gameData.get()).toEqual(newerGame);

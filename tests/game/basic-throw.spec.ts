@@ -3,7 +3,7 @@
 
 import { test, expect, type Locator, type Page } from "../shared/test";
 import { mockFinishedGame } from "../shared/summary-mocks";
-import { installGameRoutes } from "../shared/game-routes";
+import { installGameRoutes, readThrowRequest } from "../shared/game-routes";
 
 type PlayerThrow = {
   value: number;
@@ -44,13 +44,6 @@ type MockGameState = {
     doubleOut: boolean;
     tripleOut: boolean;
   };
-};
-
-type ThrowRequestPayload = {
-  playerId: number;
-  value: number;
-  isDouble?: boolean;
-  isTriple?: boolean;
 };
 
 const createPlayer = (
@@ -151,7 +144,7 @@ test.describe("Basic Throw Mechanics and Validation", () => {
     await page.getByRole("button", { name: "20", exact: true }).click();
     const throwRequest = await throwRequestPromise;
 
-    const payload = throwRequest.postDataJSON() as ThrowRequestPayload;
+    const payload = readThrowRequest(throwRequest);
     expect(payload.value).toBe(20);
     expect(payload.isDouble).toBe(false);
     expect(payload.isTriple).toBe(false);
@@ -203,7 +196,7 @@ test.describe("Basic Throw Mechanics and Validation", () => {
     const doubleThrowRequestPromise = page.waitForRequest("**/api/game/1/throw/delta");
     await page.getByRole("button", { name: "20", exact: true }).click();
     const doubleThrowRequest = await doubleThrowRequestPromise;
-    const doublePayload = doubleThrowRequest.postDataJSON() as ThrowRequestPayload;
+    const doublePayload = readThrowRequest(doubleThrowRequest);
 
     expect(doublePayload).toMatchObject({ value: 20, isDouble: true, isTriple: false });
     await expect(playerCard(page, "Player 1")).toContainText("261");
@@ -218,7 +211,7 @@ test.describe("Basic Throw Mechanics and Validation", () => {
     const tripleThrowRequestPromise = page.waitForRequest("**/api/game/1/throw/delta");
     await page.getByRole("button", { name: "19", exact: true }).click();
     const tripleThrowRequest = await tripleThrowRequestPromise;
-    const triplePayload = tripleThrowRequest.postDataJSON() as ThrowRequestPayload;
+    const triplePayload = readThrowRequest(tripleThrowRequest);
 
     expect(triplePayload).toMatchObject({ value: 19, isDouble: false, isTriple: true });
     await expect(playerCard(page, "Player 1")).toContainText("204");
@@ -414,7 +407,7 @@ test.describe("Basic Throw Mechanics and Validation", () => {
     const winningThrowRequestPromise = page.waitForRequest("**/api/game/1/throw/delta");
     await page.getByRole("button", { name: "10", exact: true }).click();
     const winningThrowRequest = await winningThrowRequestPromise;
-    const winningPayload = winningThrowRequest.postDataJSON() as ThrowRequestPayload;
+    const winningPayload = readThrowRequest(winningThrowRequest);
     expect(winningPayload).toMatchObject({ value: 10, isDouble: true, isTriple: false });
     await expect(page).toHaveURL("/summary/1");
   });
@@ -730,7 +723,7 @@ test.describe("Basic Throw Mechanics and Validation", () => {
     await twenty.focus();
     await page.keyboard.press("Space");
     const keyboardThrowRequest = await keyboardThrowRequestPromise;
-    const keyboardPayload = keyboardThrowRequest.postDataJSON() as ThrowRequestPayload;
+    const keyboardPayload = readThrowRequest(keyboardThrowRequest);
 
     expect(keyboardPayload).toMatchObject({ value: 20, isDouble: false });
     await expect(playerCard(page, "Player 1")).toContainText("281");

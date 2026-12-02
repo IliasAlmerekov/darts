@@ -44,7 +44,13 @@ function heatFieldClass(field: string): string | null {
 
 describe("HitDistribution", () => {
   it("draws one hidden dot per hit in its board field's step", () => {
-    const hits = { T20: 40, D16: 30, T19: 20, S5: 10, BULL: 12 };
+    const hits: Partial<Record<HitDot["field"], number>> = {
+      T20: 40,
+      D16: 30,
+      T19: 20,
+      S5: 10,
+      BULL: 12,
+    };
 
     render(
       <HitDistribution hitDistribution={buildHitDistribution(hits)} boardLabel={BOARD_LABEL} />,
@@ -66,7 +72,7 @@ describe("HitDistribution", () => {
         continue;
       }
       const fieldDots = dotsInField(field);
-      expect(fieldDots, field).toHaveLength(hits[field as keyof typeof hits]);
+      expect(fieldDots, field).toHaveLength(hits[field] ?? 0);
       for (const dot of fieldDots) {
         expect(dot.classList, field).toContain(expectedClasses[field]);
       }

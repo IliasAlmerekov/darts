@@ -32,6 +32,7 @@ vi.mock("@/shared/ui/admin-layout", () => ({
 
 import type React from "react";
 import { useLayoutEffect } from "react";
+import * as v from "valibot";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import {
@@ -95,12 +96,12 @@ function createSettingsResponse(
 type Deferred<T> = {
   promise: Promise<T>;
   resolve: (value: T) => void;
-  reject: (reason: unknown) => void;
+  reject: (cause: unknown) => void;
 };
 
 function createDeferred<T>(): Deferred<T> {
   let resolvePromise: (value: T) => void = () => {};
-  let rejectPromise: (reason: unknown) => void = () => {};
+  let rejectPromise: (cause: unknown) => void = () => {};
   const promise = new Promise<T>((resolve, reject) => {
     resolvePromise = resolve;
     rejectPromise = reject;
@@ -607,7 +608,7 @@ describe("SettingsPage", () => {
       expect(getGameSettingsMock).toHaveBeenCalledWith(42, expect.any(AbortSignal));
     });
 
-    const loadSignal = getGameSettingsMock.mock.calls[0]?.[1] as AbortSignal | undefined;
+    const loadSignal = v.parse(v.instance(AbortSignal), getGameSettingsMock.mock.calls[0]?.[1]);
 
     expect(loadSignal?.aborted).toBe(false);
 

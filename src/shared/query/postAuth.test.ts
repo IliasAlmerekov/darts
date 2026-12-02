@@ -195,18 +195,21 @@ const CASES: PostAuthCase[] = [
 ];
 
 function buildAnswer(testCase: PostAuthCase): AuthenticatedUser {
-  return {
+  const answer: AuthenticatedUser = {
     success: true,
     roles: testCase.role === "ROLE_ADMIN" ? ["ROLE_ADMIN", "ROLE_PLAYER"] : ["ROLE_PLAYER"],
     id: 23,
     email: "ton@db-n.com",
     username: "Ton Eighty",
     redirect: testCase.redirect,
-    ...(testCase.gameId === undefined ? {} : { gameId: testCase.gameId }),
-    ...(testCase.invitationError === undefined
-      ? {}
-      : { invitationError: testCase.invitationError }),
   };
+  if (testCase.gameId !== undefined) {
+    answer.gameId = testCase.gameId;
+  }
+  if (testCase.invitationError !== undefined) {
+    answer.invitationError = testCase.invitationError;
+  }
+  return answer;
 }
 
 /** Login and registration each read their answer through their own API call. */

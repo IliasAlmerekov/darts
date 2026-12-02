@@ -38,7 +38,10 @@ describe("routeGameIdOrNotFound", () => {
     }
 
     expect(thrown).toBeInstanceOf(Response);
-    expect((thrown as Response).status).toBe(404);
+    if (!(thrown instanceof Response)) {
+      return;
+    }
+    expect(thrown.status).toBe(404);
   });
 });
 

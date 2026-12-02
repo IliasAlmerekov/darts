@@ -32,13 +32,15 @@ function renderOnJoinedPage(): ReturnType<typeof createMemoryRouter> {
   return router;
 }
 
-function deferred(): {
+interface Deferred {
   promise: Promise<void>;
   resolve: () => void;
-  reject: (error: unknown) => void;
-} {
+  reject: (cause: unknown) => void;
+}
+
+function deferred(): Deferred {
   let resolve: () => void = () => undefined;
-  let reject: (error: unknown) => void = () => undefined;
+  let reject: (cause: unknown) => void = () => undefined;
   const promise = new Promise<void>((res, rej) => {
     resolve = res;
     reject = rej;

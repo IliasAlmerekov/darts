@@ -37,7 +37,7 @@ const HEAT_CLASSES: Record<HitFrequency, string | undefined> = {
   4: styles.heatVeryLow,
 };
 
-interface BoardFieldShape {
+interface BoardFieldArea {
   field: BoardField;
   path: string;
   /** The board's own colour: dark or light for a single, red or green for a ring. */
@@ -72,7 +72,7 @@ const SEGMENTS = BOARD_ORDER.map((segment, index) => {
   const [labelX, labelY] = point(NUMBER_RADIUS, center);
   const single = index % 2 === 0 ? styles.singleDark : styles.singleLight;
   const ring = index % 2 === 0 ? styles.ringRed : styles.ringGreen;
-  const fields: BoardFieldShape[] = [
+  const fields: BoardFieldArea[] = [
     {
       field: `S${segment}`,
       path: ringSlice(OUTER_BULL_RADIUS, TREBLE_INNER, start, end),
@@ -97,7 +97,7 @@ const SEGMENTS = BOARD_ORDER.map((segment, index) => {
   return { segment, fields, labelX, labelY };
 });
 
-const CENTRE_FIELDS: BoardFieldShape[] = [
+const CENTRE_FIELDS: BoardFieldArea[] = [
   {
     field: "BULL",
     path: `${circlePath(OUTER_BULL_RADIUS)} ${circlePath(BULL_RADIUS)}`,
@@ -147,7 +147,7 @@ export function HitDistribution({
 
   const frequencyOf = (field: BoardField): HitFrequency => frequencies[field] ?? 4;
 
-  const renderField = ({ field, path, className }: BoardFieldShape): React.JSX.Element => {
+  const renderField = ({ field, path, className }: BoardFieldArea): React.JSX.Element => {
     if (showsDots) {
       return <path key={path} className={className} d={path} fillRule="evenodd" />;
     }

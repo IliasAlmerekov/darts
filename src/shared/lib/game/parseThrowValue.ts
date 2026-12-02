@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import { ApiError } from "@/shared/api";
 
 export interface ParsedThrow {
@@ -10,7 +11,7 @@ export interface ParsedThrow {
  * Parses a throw value into numeric value and multiplier flags.
  */
 export function parseThrowValue(input: string | number): ParsedThrow {
-  if (typeof input === "number") {
+  if (v.is(v.number(), input)) {
     return {
       value: input,
       isDouble: false,

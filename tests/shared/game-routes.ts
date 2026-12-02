@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import type { Page, Request, Route } from "./test";
 import { mockTabletGame, startedTabletGame } from "./tablet-game-mocks";
 import { createScriptedGameBackend } from "../../src/shared/types/gameSession.test-support";
@@ -5,6 +6,7 @@ import type {
   ThrowAckResponse,
   UndoAckResponse,
   GameThrowsResponse,
+  ThrowRequest,
 } from "../../src/shared/api/game";
 
 type PlayerThrow = {
@@ -48,13 +50,6 @@ type MockGameState = {
   };
 };
 
-type ThrowRequestPayload = {
-  playerId: number;
-  value: number;
-  isDouble?: boolean;
-  isTriple?: boolean;
-};
-
 export type RouteOptions = {
   gameId?: number;
   initialState: MockGameState;
@@ -67,10 +62,22 @@ export type RouteOptions = {
   onSettingsRequest?: (payload: { doubleOut?: boolean; tripleOut?: boolean }) => void;
 };
 
-const jsonFromRequest = <T>(request: Request): T => {
-  const parsed = request.postDataJSON();
-  return parsed as T;
-};
+const throwRequestSchema = v.object({
+  playerId: v.number(),
+  value: v.number(),
+  isDouble: v.exactOptional(v.boolean()),
+  isTriple: v.exactOptional(v.boolean()),
+});
+
+const settingsRequestSchema = v.object({
+  doubleOut: v.exactOptional(v.boolean()),
+  tripleOut: v.exactOptional(v.boolean()),
+});
+
+/** Reads the body of a throw request; throws when it is not a `ThrowRequest`. */
+export function readThrowRequest(request: Request): ThrowRequest {
+  return v.parse(throwRequestSchema, request.postDataJSON());
+}
 
 export const installGameRoutes = async (page: Page, options: RouteOptions): Promise<void> => {
   const gameId = options.gameId ?? 1;
@@ -161,7 +168,7 @@ export const installGameRoutes = async (page: Page, options: RouteOptions): Prom
 
     throwSequence += 1;
     backend.throws.push(serverState());
-    const payload = jsonFromRequest<ThrowRequestPayload>(request);
+    const payload = readThrowRequest(request);
     const ack = await backend.recordThrow(gameId, payload);
     await route.fulfill({
       status: 200,
@@ -176,7 +183,7 @@ export const installGameRoutes = async (page: Page, options: RouteOptions): Prom
       return;
     }
 
-    const payload = jsonFromRequest<{ doubleOut?: boolean; tripleOut?: boolean }>(request);
+    const payload = v.parse(settingsRequestSchema, request.postDataJSON());
     options.onSettingsRequest?.(payload);
 
     currentState = {
@@ -238,7 +245,7 @@ export async function installScriptedTransportRoutes(
         await fulfillScriptedGameAck(route, ack);
       } else {
         onThrow?.();
-        const ack = await backend.recordThrow(gameId, request.postDataJSON());
+        const ack = await backend.recordThrow(gameId, readThrowRequest(request));
         await fulfillScriptedGameAck(route, ack);
       }
     } catch {

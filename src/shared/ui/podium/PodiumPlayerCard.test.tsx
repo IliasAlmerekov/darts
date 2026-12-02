@@ -4,12 +4,7 @@ import { describe, expect, it } from "vitest";
 import styles from "./PodiumPlayerCard.module.css";
 import PodiumPlayerCard from "./PodiumPlayerCard";
 
-function buildProps(): {
-  name: string;
-  placement: string;
-  rounds: number;
-  threeDartAverage: string;
-} {
+function buildProps(): React.ComponentProps<typeof PodiumPlayerCard> {
   return {
     name: "Alice",
     placement: "1.",

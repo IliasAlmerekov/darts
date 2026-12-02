@@ -151,7 +151,7 @@ async function mockLoginFlow(page: Page, sessionResponse: SessionResponse): Prom
 type InvitationError =
   "GAME_ALREADY_STARTED" | "GAME_ROOM_FULL" | "GAME_NOT_FOUND" | "GAME_JOIN_NOT_ALLOWED";
 
-interface RememberedPlayerSessionResponse {
+type RememberedPlayerSessionResponse = {
   success: true;
   roles: string[];
   id: number;
@@ -159,7 +159,7 @@ interface RememberedPlayerSessionResponse {
   redirect: string;
   gameId?: number;
   invitationError?: InvitationError;
-}
+};
 
 /** A player with a Remembered login; the backend redirects players to the Waiting room. */
 export const REMEMBERED_PLAYER_RESPONSE: RememberedPlayerSessionResponse = {

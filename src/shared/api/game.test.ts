@@ -14,6 +14,7 @@ import {
   updateGameSettings,
 } from "./game";
 import { respondWith } from "./test-utils";
+import type { JsonValue } from "./types";
 
 // The contract has no examples for the game DTOs; these payloads follow its schemas.
 
@@ -166,7 +167,7 @@ const fullUndoAckPayload = {
  * Every key the contract requires in a throw or undo ack, with a value of the wrong type.
  * A path into the delta's first changed player goes through `changedPlayers.0`.
  */
-const requiredAckKeys: ReadonlyArray<[path: string, wrongValue: unknown]> = [
+const requiredAckKeys: ReadonlyArray<[path: string, wrongValue: JsonValue]> = [
   ["success", "yes"],
   ["gameId", "42"],
   ["stateVersion", 2],
@@ -182,42 +183,67 @@ const requiredAckKeys: ReadonlyArray<[path: string, wrongValue: unknown]> = [
   ["scoreboardDelta.changedPlayers.0.isGuest", 1],
 ];
 
-/** Copies `payload` and returns the copy with the object that holds the key at `path`. */
-function copyWithParentOf(
-  payload: object,
-  path: string,
-): [copy: unknown, parent: Record<string, unknown>, key: string] {
-  const copy: unknown = structuredClone(payload);
-  const keys = path.split(".");
-  const key = keys.pop();
-  if (key === undefined) {
-    throw new Error("copyWithParentOf: empty path");
-  }
-  let parent: unknown = copy;
-  for (const segment of keys) {
-    parent = (parent as Record<string, unknown>)[segment];
-  }
-  return [copy, parent as Record<string, unknown>, key];
+// Array.isArray does not narrow a readonly array out of a union.
+function isJsonArray(value: JsonValue | undefined): value is readonly JsonValue[] {
+  return Array.isArray(value);
 }
 
-function withoutKey(payload: object, path: string): unknown {
-  const [copy, parent, key] = copyWithParentOf(payload, path);
-  delete parent[key];
-  return copy;
+/**
+ * Returns a copy of `value` with the value at `keys` replaced by `update`'s result. An
+ * `undefined` result removes an object key, so the payload misses it as the backend would.
+ */
+function updateAt(
+  value: JsonValue | undefined,
+  keys: readonly string[],
+  update: () => JsonValue | undefined,
+): JsonValue | undefined {
+  const [head, ...rest] = keys;
+
+  if (head === undefined) {
+    return update();
+  }
+
+  if (isJsonArray(value)) {
+    return value.map((item, index) => {
+      if (String(index) !== head) {
+        return item;
+      }
+
+      const updated = updateAt(item, rest, update);
+
+      if (updated === undefined) {
+        throw new Error(`updateAt: cannot remove array item ${head}`);
+      }
+
+      return updated;
+    });
+  }
+
+  if (!(value instanceof Object)) {
+    throw new Error(`updateAt: no object holds the key ${head}`);
+  }
+
+  const updated = updateAt(value[head], rest, update);
+  const others = Object.entries(value).filter(([key]) => key !== head);
+
+  return Object.fromEntries(updated === undefined ? others : [...others, [head, updated]]);
 }
 
-function withValueAt(payload: object, path: string, value: unknown): unknown {
-  const [copy, parent, key] = copyWithParentOf(payload, path);
-  parent[key] = value;
-  return copy;
+function withoutKey(payload: JsonValue, path: string): JsonValue | undefined {
+  return updateAt(payload, path.split("."), () => undefined);
+}
+
+function withValueAt(payload: JsonValue, path: string, value: JsonValue): JsonValue | undefined {
+  return updateAt(payload, path.split("."), () => value);
 }
 
 /** One case per required ack key left out, and one per key given the wrong type. */
-const malformedAckCases: ReadonlyArray<[label: string, malform: (ack: object) => unknown]> =
-  requiredAckKeys.flatMap(([path, wrongValue]) => [
-    [`${path} is missing`, (ack: object) => withoutKey(ack, path)],
-    [`${path} has the wrong type`, (ack: object) => withValueAt(ack, path, wrongValue)],
-  ]);
+const malformedAckCases: ReadonlyArray<
+  [label: string, malform: (ack: JsonValue) => JsonValue | undefined]
+> = requiredAckKeys.flatMap(([path, wrongValue]) => [
+  [`${path} is missing`, (ack: JsonValue) => withoutKey(ack, path)],
+  [`${path} has the wrong type`, (ack: JsonValue) => withValueAt(ack, path, wrongValue)],
+]);
 
 describe("game api contract payloads", () => {
   beforeEach(() => {
@@ -429,7 +455,7 @@ describe("game api contract payloads", () => {
       "rejects with ApiValidationError when %s",
       async (_label, malform) => {
         vi.spyOn(apiClient, "post").mockImplementationOnce(
-          respondWith(malform(minimalThrowAckPayload)),
+          respondWith(malform(minimalThrowAckPayload) ?? null),
         );
 
         await expect(recordThrow(42, { playerId: 7, value: 20 })).rejects.toBeInstanceOf(
@@ -498,7 +524,7 @@ describe("game api contract payloads", () => {
       "rejects with ApiValidationError when %s",
       async (_label, malform) => {
         vi.spyOn(apiClient, "delete").mockImplementationOnce(
-          respondWith(malform(minimalUndoAckPayload)),
+          respondWith(malform(minimalUndoAckPayload) ?? null),
         );
 
         await expect(undoLastThrow(42)).rejects.toBeInstanceOf(ApiValidationError);

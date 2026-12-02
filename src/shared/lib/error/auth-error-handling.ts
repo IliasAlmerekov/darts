@@ -1,7 +1,8 @@
 import { ApiError, NetworkError } from "@/shared/api";
-import { isRecord } from "@/lib/guards/guards";
+import * as v from "valibot";
 import { PASSWORD_MIN_LENGTH } from "@/lib/auth/password";
 import { REGISTRATION_EMAIL_DOMAIN } from "@/lib/auth/email";
+import { readApiErrorPayload } from "./api-error-payload";
 
 type AuthFlow = "login" | "registration";
 
@@ -32,26 +33,47 @@ const AUTH_ERROR_MESSAGES = {
   network: "Network error. Please check your connection and try again.",
 } as const;
 
-/** UI text per registration field, by violation code; `default` covers any other code. */
-const VIOLATION_MESSAGES: Record<string, Record<string, string> & { default: string }> = {
-  email: {
-    REQUIRED: AUTH_ERROR_MESSAGES.emailRequired,
-    INVALID_EMAIL: AUTH_ERROR_MESSAGES.invalidEmail,
-    EMAIL_DOMAIN_NOT_ALLOWED: AUTH_ERROR_MESSAGES.emailDomain,
-    default: AUTH_ERROR_MESSAGES.invalidEmail,
-  },
-  username: {
-    REQUIRED: AUTH_ERROR_MESSAGES.usernameRequired,
-    TOO_SHORT: AUTH_ERROR_MESSAGES.usernameLength,
-    TOO_LONG: AUTH_ERROR_MESSAGES.usernameLength,
-    default: AUTH_ERROR_MESSAGES.invalidUsername,
-  },
-  plainPassword: {
-    REQUIRED: AUTH_ERROR_MESSAGES.passwordRequired,
-    TOO_SHORT: AUTH_ERROR_MESSAGES.passwordTooShort,
-    default: AUTH_ERROR_MESSAGES.invalidPassword,
-  },
-};
+interface FieldMessages {
+  byCode: ReadonlyMap<string, string>;
+  /** The text for any other code. */
+  fallback: string;
+}
+
+/** UI text per registration field, by violation code. */
+const VIOLATION_MESSAGES = new Map<string, FieldMessages>([
+  [
+    "email",
+    {
+      byCode: new Map([
+        ["REQUIRED", AUTH_ERROR_MESSAGES.emailRequired],
+        ["INVALID_EMAIL", AUTH_ERROR_MESSAGES.invalidEmail],
+        ["EMAIL_DOMAIN_NOT_ALLOWED", AUTH_ERROR_MESSAGES.emailDomain],
+      ]),
+      fallback: AUTH_ERROR_MESSAGES.invalidEmail,
+    },
+  ],
+  [
+    "username",
+    {
+      byCode: new Map([
+        ["REQUIRED", AUTH_ERROR_MESSAGES.usernameRequired],
+        ["TOO_SHORT", AUTH_ERROR_MESSAGES.usernameLength],
+        ["TOO_LONG", AUTH_ERROR_MESSAGES.usernameLength],
+      ]),
+      fallback: AUTH_ERROR_MESSAGES.invalidUsername,
+    },
+  ],
+  [
+    "plainPassword",
+    {
+      byCode: new Map([
+        ["REQUIRED", AUTH_ERROR_MESSAGES.passwordRequired],
+        ["TOO_SHORT", AUTH_ERROR_MESSAGES.passwordTooShort],
+      ]),
+      fallback: AUTH_ERROR_MESSAGES.invalidPassword,
+    },
+  ],
+]);
 
 const SECONDS_PER_MINUTE = 60;
 
@@ -60,25 +82,20 @@ interface AuthErrorInput {
   error?: unknown;
 }
 
-interface Violation {
-  field: string;
-  code: string;
-}
+const violationSchema = v.object({ field: v.string(), code: v.string() });
 
-function isViolation(value: unknown): value is Violation {
-  return isRecord(value) && typeof value.field === "string" && typeof value.code === "string";
-}
+type Violation = v.InferOutput<typeof violationSchema>;
 
 function readErrorCode(error: ApiError): string | null {
-  return isRecord(error.data) && typeof error.data.error === "string" ? error.data.error : null;
+  return readApiErrorPayload(error).error ?? null;
 }
 
+// A malformed violation is skipped; the valid ones still show.
 function readViolations(error: ApiError): Violation[] {
-  if (!isRecord(error.data) || !Array.isArray(error.data.violations)) {
-    return [];
-  }
-
-  return error.data.violations.filter(isViolation);
+  return (readApiErrorPayload(error).violations ?? []).flatMap((item) => {
+    const result = v.safeParse(violationSchema, item);
+    return result.success ? [result.output] : [];
+  });
 }
 
 function pluralize(count: number, unit: string): string {
@@ -107,9 +124,9 @@ function mapViolations(violations: Violation[]): string[] {
   const messages = new Set<string>();
 
   for (const { field, code } of violations) {
-    const fieldMessages = VIOLATION_MESSAGES[field];
+    const fieldMessages = VIOLATION_MESSAGES.get(field);
     if (fieldMessages) {
-      messages.add(fieldMessages[code] ?? fieldMessages.default);
+      messages.add(fieldMessages.byCode.get(code) ?? fieldMessages.fallback);
     }
   }
 

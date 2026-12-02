@@ -63,7 +63,7 @@ function mapRoundHistory(roundHistory: BackendRoundHistory[]): UIRound[] {
     const mappedRound = mapThrowsToRound(throws);
 
     const roundNumber =
-      "number" === typeof roundData.round && roundData.round > 0 ? roundData.round : index + 1;
+      roundData.round !== undefined && roundData.round > 0 ? roundData.round : index + 1;
     rounds[roundNumber - 1] = mappedRound;
   });
 
@@ -97,9 +97,7 @@ function mapPlayerToUI(
   const rounds = mapRoundHistory(player.roundHistory);
   const currentRoundData = mapCurrentRound(player.currentRoundThrows);
   const shouldPlaceCurrentRound =
-    "number" === typeof currentRoundNumber &&
-    currentRoundNumber > 0 &&
-    hasAnyThrow(currentRoundData);
+    currentRoundNumber !== undefined && currentRoundNumber > 0 && hasAnyThrow(currentRoundData);
 
   if (shouldPlaceCurrentRound) {
     rounds[currentRoundNumber - 1] = currentRoundData;

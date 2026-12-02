@@ -115,7 +115,7 @@ describe("LoginPage form login", () => {
   });
 
   it("disables the fields and the button while the login request runs", async () => {
-    let failLogin: (reason: unknown) => void = () => undefined;
+    let failLogin: (cause: unknown) => void = () => undefined;
     loginWithCredentialsMock.mockReturnValueOnce(
       new Promise((_resolve, reject) => {
         failLogin = reject;

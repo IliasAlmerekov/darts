@@ -6,6 +6,7 @@ import {
   hash,
   OUTER_BULL_RADIUS,
   pointAt,
+  type Point,
   SEGMENT_ANGLE,
   segmentCentre,
   TREBLE_INNER,
@@ -28,11 +29,6 @@ export interface HitDot {
   /** The hit's index within its board field; with `field` it seeds the position. */
   index: number;
   /** Board millimetres from the centre, with y pointing down. */
-  x: number;
-  y: number;
-}
-
-interface Point {
   x: number;
   y: number;
 }
@@ -66,7 +62,13 @@ function maxOffset(radius: number): number {
 }
 
 /** A point's distance from the centre and its angle off the centre line at `centre`. */
-function polarOf({ x, y }: Point, centre: number): { radius: number; offset: number } {
+interface PolarPoint {
+  radius: number;
+  /** Degrees off the centre line, negative before it. */
+  offset: number;
+}
+
+function polarOf({ x, y }: Point, centre: number): PolarPoint {
   // 0° points up (negative y), angles grow clockwise, as on the board.
   const angle = (Math.atan2(x, -y) * 180) / Math.PI;
   return { radius: Math.hypot(x, y), offset: ((((angle - centre) % 360) + 540) % 360) - 180 };

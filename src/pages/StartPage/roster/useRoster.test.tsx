@@ -9,10 +9,9 @@ vi.mock("@/shared/api/client", async (importOriginal) => ({
 import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
-import type { DragEndEvent } from "@dnd-kit/core";
 import { ApiError } from "@/shared/api";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { useRoster } from "./useRoster";
+import { useRoster, type AddGuestResult } from "./useRoster";
 import { apiClient } from "@/shared/api/client";
 import { respondWith } from "@/shared/api/test-utils";
 import { clientLogger } from "@/shared/services/browser/clientLogger";
@@ -60,10 +59,12 @@ function renderGamePlayers(initialGameId: number | null) {
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((res) => {
+  let reject!: (cause: Error) => void;
+  const promise = new Promise<T>((res, rej) => {
     resolve = res;
+    reject = rej;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 // ---------------------------------------------------------------------------
@@ -215,7 +216,7 @@ describe("useRoster", () => {
     });
     rerender({ gameId: 6 });
     await act(async () => {
-      pending.resolve(Promise.reject(failure) as never);
+      pending.reject(failure);
       expect(await answer).toEqual({ status: "stale", error: failure });
     });
   });
@@ -247,7 +248,7 @@ describe("useRoster", () => {
   it("reports a taken username on add with the server message and suggestions", async () => {
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, []);
     const { result } = renderGamePlayers(5);
-    const taken = (data: Record<string, unknown>): ApiError =>
+    const taken = (data: { message?: string; suggestions?: (string | number)[] }): ApiError =>
       new ApiError("Conflict", {
         status: 409,
         data: { success: false, error: "USERNAME_TAKEN", ...data },
@@ -293,18 +294,18 @@ describe("useRoster", () => {
       { initialProps: { gameId: 5 }, wrapper: Providers },
     );
 
-    async function staleAnswer(error: Error): Promise<unknown> {
+    async function staleAnswer(error: Error): Promise<AddGuestResult | undefined> {
       const pending = deferred<never>();
       vi.mocked(apiClient.post).mockReturnValueOnce(pending.promise);
-      let answer: Promise<unknown> = Promise.resolve();
+      let answer: Promise<AddGuestResult | undefined> = Promise.resolve(undefined);
       act(() => {
         answer = result.current.add({ username: "A" });
       });
       rerender({ gameId: 6 });
       rerender({ gameId: 5 });
-      let settled: unknown;
+      let settled: AddGuestResult | undefined;
       await act(async () => {
-        pending.resolve(Promise.reject(error) as never);
+        pending.reject(error);
         settled = await answer;
       });
       return settled;
@@ -445,7 +446,7 @@ describe("useRoster", () => {
       status: 409,
       data: { error: "GAME_SEATS_NOT_EDITABLE" },
     });
-    let rejectRemoval: (reason: unknown) => void = () => {};
+    let rejectRemoval: (cause: Error) => void = () => {};
     vi.mocked(apiClient.delete).mockReturnValueOnce(
       new Promise((_resolve, reject) => {
         rejectRemoval = reject;
@@ -517,7 +518,7 @@ describe("useRoster", () => {
       { id: 2, name: "B", position: 1 },
     ]);
     const { result } = renderGamePlayers(5);
-    const drag = { active: { id: 2 }, over: { id: 1 } } as unknown as DragEndEvent;
+    const drag = { active: { id: 2 }, over: { id: 1 } };
     act(() => {
       result.current.reorder(Number(drag.active.id), Number(drag.over?.id));
     });
@@ -598,7 +599,7 @@ describe("useRoster", () => {
         ),
       },
     );
-    const drag = { active: { id: 2 }, over: { id: 1 } } as unknown as DragEndEvent;
+    const drag = { active: { id: 2 }, over: { id: 1 } };
     vi.mocked(apiClient.post).mockClear();
     await act(async () => {
       result.current.reorder(Number(drag.active.id), Number(drag.over?.id));
@@ -622,7 +623,7 @@ describe("useRoster", () => {
     const { result } = renderHook(() => useRoster(7, { onStreamClosed: revalidate, onError }), {
       wrapper: Providers,
     });
-    const drag = { active: { id: 20 }, over: { id: 10 } } as unknown as DragEndEvent;
+    const drag = { active: { id: 20 }, over: { id: 10 } };
     await act(async () => {
       result.current.reorder(Number(drag.active.id), Number(drag.over?.id));
     });
@@ -691,7 +692,7 @@ describe("useRoster", () => {
     });
     await waitFor(() => expect(result.current.seats.map(({ id }) => id)).toEqual([2, 3, 1, 4]));
     await act(async () => {
-      first.resolve(Promise.reject(new Error("network")) as never);
+      first.reject(new Error("network"));
       await first.promise.catch(() => {});
     });
     expect(result.current.seats.map(({ id }) => id)).toEqual([2, 3, 1, 4]);
@@ -797,11 +798,11 @@ describe("useRoster", () => {
     act(() => result.current.reorder(2, 1));
     act(() => result.current.reorder(3, 1));
     await act(async () => {
-      second.resolve(Promise.reject(new Error("second")) as never);
+      second.reject(new Error("second"));
       await second.promise.catch(() => {});
     });
     await act(async () => {
-      first.resolve(Promise.reject(new Error("first")) as never);
+      first.reject(new Error("first"));
       await first.promise.catch(() => {});
     });
     await waitFor(() => expect(result.current.seats.map(({ id }) => id)).toEqual([1, 2, 3]));
@@ -894,11 +895,11 @@ describe("useRoster", () => {
       ),
     );
     await act(async () => {
-      second.resolve(Promise.reject(new Error("second")) as never);
+      second.reject(new Error("second"));
       await second.promise.catch(() => {});
     });
     await act(async () => {
-      first.resolve(Promise.reject(new Error("first")) as never);
+      first.reject(new Error("first"));
       await first.promise.catch(() => {});
     });
     await waitFor(() => expect(result.current.seats.map(({ id }) => id)).toEqual([1, 3, 4]));
@@ -923,11 +924,11 @@ describe("useRoster", () => {
     act(() => result.current.reorder(2, 1));
     act(() => result.current.reorder(3, 1));
     await act(async () => {
-      second.resolve(Promise.reject(new Error("second")) as never);
+      second.reject(new Error("second"));
       await second.promise.catch(() => {});
     });
     await act(async () => {
-      first.resolve(Promise.reject(new Error("first")) as never);
+      first.reject(new Error("first"));
       await first.promise.catch(() => {});
     });
     await waitFor(() => expect(apiClient.get).toHaveBeenCalledOnce());
@@ -989,7 +990,7 @@ describe("useRoster", () => {
     act(() => result.current.reorder(2, 1));
     act(() => result.current.reorder(3, 1));
     await act(async () => {
-      second.resolve(Promise.reject(new Error("second")) as never);
+      second.reject(new Error("second"));
       await second.promise.catch(() => {});
     });
     await act(async () => {
@@ -1020,11 +1021,11 @@ describe("useRoster", () => {
     act(() => result.current.reorder(2, 1));
     act(() => result.current.reorder(3, 1));
     await act(async () => {
-      second.resolve(Promise.reject(new Error("second")) as never);
+      second.reject(new Error("second"));
       await second.promise.catch(() => {});
     });
     await act(async () => {
-      first.resolve(Promise.reject(new Error("first")) as never);
+      first.reject(new Error("first"));
       await first.promise.catch(() => {});
     });
     await waitFor(() => expect(apiClient.get).toHaveBeenCalledOnce());
@@ -1079,11 +1080,11 @@ describe("useRoster", () => {
     act(() => result.current.reorder(2, 1));
     act(() => result.current.reorder(3, 1));
     await act(async () => {
-      second.resolve(Promise.reject(new Error("second")) as never);
+      second.reject(new Error("second"));
       await second.promise.catch(() => {});
     });
     await act(async () => {
-      first.resolve(Promise.reject(new Error("first")) as never);
+      first.reject(new Error("first"));
       await first.promise.catch(() => {});
     });
     await waitFor(() => expect(apiClient.get).toHaveBeenCalledOnce());
@@ -1128,11 +1129,11 @@ describe("useRoster", () => {
     act(() => result.current.reorder(2, 1));
     act(() => result.current.reorder(3, 1));
     await act(async () => {
-      second.resolve(Promise.reject(new Error("second")) as never);
+      second.reject(new Error("second"));
       await second.promise.catch(() => {});
     });
     await act(async () => {
-      first.resolve(Promise.reject(new Error("first")) as never);
+      first.reject(new Error("first"));
       await first.promise.catch(() => {});
     });
     await waitFor(() =>
@@ -1156,7 +1157,7 @@ describe("useRoster", () => {
       ({ gameId }) => useRoster(gameId, { onStreamClosed: vi.fn(), onError }),
       { initialProps: { gameId: 5 }, wrapper: Providers },
     );
-    const drag = { active: { id: 2 }, over: { id: 1 } } as unknown as DragEndEvent;
+    const drag = { active: { id: 2 }, over: { id: 1 } };
     vi.mocked(apiClient.post).mockRejectedValueOnce(error);
     await act(async () => {
       result.current.reorder(Number(drag.active.id), Number(drag.over?.id));
@@ -1170,7 +1171,7 @@ describe("useRoster", () => {
     });
     rerender({ gameId: 6 });
     await act(async () => {
-      pending.resolve(Promise.reject(error) as never);
+      pending.reject(error);
       await pending.promise.catch(() => {});
     });
     expect(result.current.seats.map(({ id }) => id)).toEqual([3]);
@@ -1286,7 +1287,7 @@ describe("useRoster", () => {
     const newer = [{ id: 2, name: "B", position: 0 }];
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, newer);
     await act(async () => {
-      pending.resolve(Promise.reject(new Error("old")) as never);
+      pending.reject(new Error("old"));
       await removal;
     });
     expect(testQueryClient.getQueryData(gameQueries.roster(5).queryKey)).toEqual(newer);
@@ -1357,7 +1358,7 @@ describe("useRoster", () => {
     act(() => result.current.reorder(3, 2));
     act(() => result.current.reorder(1, 3));
     await act(async () => {
-      old.resolve(Promise.reject(new Error("old")) as never);
+      old.reject(new Error("old"));
       await old.promise.catch(() => {});
     });
     await act(async () => {

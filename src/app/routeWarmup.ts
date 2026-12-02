@@ -1,9 +1,10 @@
+import type { ComponentType } from "react";
 import { queryClient } from "@/shared/query/queryClient";
 import { INITIAL_PLAYER_STATS_PARAMS, statsQueries } from "@/shared/query/statistics.queries";
 
 export interface RouteWarmUpTarget {
   id: "start" | "joined";
-  load: () => Promise<unknown>;
+  load: () => Promise<{ default: ComponentType }>;
 }
 
 interface WarmUpScheduler {

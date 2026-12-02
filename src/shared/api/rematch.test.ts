@@ -169,7 +169,7 @@ describe("game/rematch api", () => {
         .mockImplementationOnce(respondWith(rematchExample))
         .mockRejectedValueOnce(startError);
 
-      const error: unknown = await startRematch(520).catch((err: unknown) => err);
+      const error: unknown = await startRematch(520).catch((cause: unknown) => cause);
 
       expect(error).toBeInstanceOf(RematchNotStartedError);
       expect(error).toMatchObject({ gameId: 777, cause: startError });

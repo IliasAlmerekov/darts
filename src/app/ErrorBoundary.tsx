@@ -1,5 +1,6 @@
 import type React from "react";
 import { useEffect, useRef } from "react";
+import * as v from "valibot";
 import { isRouteErrorResponse, useRouteError } from "react-router-dom";
 import styles from "@/app/ErrorBoundary.module.css";
 import NotFoundPage from "@/app/routes/NotFoundPage";
@@ -19,30 +20,30 @@ interface NormalizedRouteError {
   routeError: RouteErrorMetadata | null;
 }
 
-function normalizeRouteError(error: unknown): NormalizedRouteError {
-  if (isRouteErrorResponse(error)) {
+function normalizeRouteError(cause: unknown): NormalizedRouteError {
+  if (isRouteErrorResponse(cause)) {
     return {
-      error: new Error(error.statusText || `Route request failed with status ${error.status}`),
+      error: new Error(cause.statusText || `Route request failed with status ${cause.status}`),
       routeError: {
-        data: error.data,
-        status: error.status,
-        statusText: error.statusText,
+        data: cause.data,
+        status: cause.status,
+        statusText: cause.statusText,
       },
     };
   }
 
-  if (error instanceof Error) {
-    return { error, routeError: null };
+  if (cause instanceof Error) {
+    return { error: cause, routeError: null };
   }
 
   return {
-    error: new Error(typeof error === "string" ? error : "Unknown route error"),
+    error: new Error(v.is(v.string(), cause) ? cause : "Unknown route error"),
     routeError: null,
   };
 }
 
-function isNotFoundRouteError(error: unknown): boolean {
-  return isRouteErrorResponse(error) && error.status === 404;
+function isNotFoundRouteError(cause: unknown): boolean {
+  return isRouteErrorResponse(cause) && cause.status === 404;
 }
 
 export default function ErrorBoundary(): React.JSX.Element {

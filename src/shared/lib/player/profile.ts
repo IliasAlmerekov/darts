@@ -142,15 +142,15 @@ function formatRegistrationMonth(registeredAt: string | null | undefined): strin
   return monthYearFormat.format(Date.UTC(year, month));
 }
 
-const DART_LABELS: Partial<Record<string, string>> = {
-  BULL: "Bull",
-  BULLSEYE: "Bullseye",
-  MISS: "Miss",
-};
+const DART_LABELS = new Map([
+  ["BULL", "Bull"],
+  ["BULLSEYE", "Bullseye"],
+  ["MISS", "Miss"],
+]);
 
 /** `Bull`, `Bullseye` and `Miss` in words; `S20`, `D16`, `T20` and segment numbers as sent. */
 function formatDart(dart: string): string {
-  return DART_LABELS[dart] ?? dart;
+  return DART_LABELS.get(dart) ?? dart;
 }
 
 /** A 0 to 100 API rate as a whole number, such as `38%`. */
@@ -234,7 +234,7 @@ function toProfileStatistics(stats: ProfileStats): ProfileStatistics {
         ? null
         : {
             segment: formatDart(mostHitSegment.segment),
-            name: DART_LABELS[mostHitSegment.segment] ?? `segment ${mostHitSegment.segment}`,
+            name: DART_LABELS.get(mostHitSegment.segment) ?? `segment ${mostHitSegment.segment}`,
             share: formatPercent(mostHitSegment.share),
           },
     favoriteDoubles: stats.favoriteDoubles.map((double) => ({

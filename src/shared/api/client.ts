@@ -1,7 +1,6 @@
 import * as v from "valibot";
 import { ApiError, ForbiddenError, NetworkError, TimeoutError, UnauthorizedError } from "./errors";
-import type { ApiRequestConfig, QueryParams } from "./types";
-import { isRecord } from "@/lib/guards/guards";
+import type { ApiRequestConfig, JsonValue, QueryParams, RequestBody } from "./types";
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 // A private symbol, so a caller that aborts its own signal with "timeout" is not
@@ -36,7 +35,7 @@ function resolveApiBaseUrl(): string {
 export const API_BASE_URL = resolveApiBaseUrl();
 
 export class ApiValidationError extends Error {
-  constructor(public readonly raw: unknown) {
+  constructor(public readonly raw: JsonValue) {
     super("API response failed validation");
   }
 }
@@ -47,7 +46,7 @@ export class ApiValidationError extends Error {
  */
 export function parseResponse<TSchema extends ResponseSchema>(
   schema: TSchema,
-  data: unknown,
+  data: JsonValue,
 ): v.InferOutput<TSchema> {
   const result = v.safeParse(schema, data);
 
@@ -89,44 +88,48 @@ function buildUrl(endpoint: string, query?: QueryParams): string {
   return url.toString();
 }
 
-function isRawBody(body: unknown): body is string | FormData | Blob {
-  return typeof body === "string" || body instanceof FormData || body instanceof Blob;
+function isRawBody(body: RequestBody): body is string | FormData | Blob {
+  return v.is(v.string(), body) || body instanceof FormData || body instanceof Blob;
 }
 
-function isJsonBody(body: unknown): boolean {
+function isJsonBody(body: RequestBody | undefined): boolean {
   return body !== null && body !== undefined && !isRawBody(body);
 }
 
-function getErrorMessage(data: unknown, fallback: string): string {
-  if (!isRecord(data)) {
-    return fallback;
-  }
+const errorFieldSchema = v.object({ error: v.pipe(v.string(), v.nonEmpty()) });
+const messageFieldSchema = v.object({ message: v.pipe(v.string(), v.nonEmpty()) });
 
-  if (typeof data.error === "string" && data.error) {
+function getErrorMessage(data: JsonValue, fallback: string): string {
+  if (v.is(errorFieldSchema, data)) {
     return data.error;
   }
 
-  if (typeof data.message === "string" && data.message) {
+  if (v.is(messageFieldSchema, data)) {
     return data.message;
   }
 
   return fallback;
 }
 
-async function parseResponseData(response: Response): Promise<unknown> {
+// Response.json() is typed `any`, but it returns what JSON.parse returns: always a JsonValue.
+function readJson(response: Response): Promise<JsonValue> {
+  return response.json().then((json: JsonValue) => json);
+}
+
+async function parseResponseData(response: Response): Promise<JsonValue> {
   if (response.status === 204 || response.status === 205 || response.status === 304) {
     return null;
   }
 
   return response.headers.get("content-type")?.includes("application/json")
-    ? await response.json().catch(() => null)
+    ? await readJson(response).catch(() => null)
     : await response.text().catch(() => null);
 }
 
 // parseResponseData maps any read failure to null, so an abort while the body is
 // still streaming would look like a malformed body. Racing the signal keeps the
 // abort reason, and also settles a stalled body that never reacts to the abort.
-function readResponseData(response: Response, signal: AbortSignal): Promise<unknown> {
+function readResponseData(response: Response, signal: AbortSignal): Promise<JsonValue> {
   const abortRejection = new Promise<never>((_resolve, reject) => {
     // The abort reason passes through as is: request() tells its own timeout by TIMEOUT_REASON.
     if (signal.aborted) {
@@ -225,7 +228,7 @@ async function request<TSchema extends ResponseSchema>(
 
   const url = buildUrl(endpoint, query);
   let response: Response;
-  let data: unknown;
+  let data: JsonValue;
 
   try {
     response = await fetch(url, fetchConfig);
@@ -294,19 +297,19 @@ export const apiClient = {
 
   post: <TSchema extends ResponseSchema>(
     endpoint: string,
-    body: unknown,
+    body: RequestBody | undefined,
     config: MethodConfig<TSchema>,
   ) => request(endpoint, { ...config, method: "POST", body }),
 
   put: <TSchema extends ResponseSchema>(
     endpoint: string,
-    body: unknown,
+    body: RequestBody | undefined,
     config: MethodConfig<TSchema>,
   ) => request(endpoint, { ...config, method: "PUT", body }),
 
   patch: <TSchema extends ResponseSchema>(
     endpoint: string,
-    body: unknown,
+    body: RequestBody | undefined,
     config: MethodConfig<TSchema>,
   ) => request(endpoint, { ...config, method: "PATCH", body }),
 

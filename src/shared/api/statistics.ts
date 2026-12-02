@@ -56,7 +56,8 @@ export async function getPlayerStats(
   const query = {
     limit,
     offset,
-    ...(sort ? { sort } : {}),
+    // An empty sort means the default order, so it stays out of the URL.
+    sort: sort === "" ? undefined : sort,
   };
 
   const stats = await apiClient.get("/players/stats", {

@@ -1,15 +1,4 @@
-/** Location state the protected routes pass to the login page. */
-interface LoginLocationState {
-  from?: string;
-}
+import * as v from "valibot";
 
-export function isLoginLocationState(s: unknown): s is LoginLocationState {
-  if (typeof s !== "object" || s === null) {
-    return false;
-  }
-  if ("from" in s) {
-    const record = s as Record<string, unknown>;
-    return typeof record["from"] === "string";
-  }
-  return true;
-}
+/** Location state the protected routes pass to the login page. */
+export const loginLocationStateSchema = v.object({ from: v.exactOptional(v.string()) });

@@ -1,3 +1,5 @@
+import * as v from "valibot";
+
 const SENSITIVE_KEY_PATTERN =
   /authorization|cookie|csrf|invitationlink|password|secret|session|token/i;
 
@@ -5,71 +7,112 @@ type ClientLogLevel = "warn" | "error";
 
 type ClientLogSink = Pick<Console, ClientLogLevel>;
 
-type ClientLogDetails = Record<string, unknown> & {
+interface ClientLogDetails {
+  /** Event data. The logger parses it and redacts sensitive keys before it writes the entry. */
+  context?: unknown;
+  /** The caught error or rejection reason. */
   error?: unknown;
-};
+}
 
 export interface ClientLogger {
   warn(event: string, details?: ClientLogDetails): void;
   error(event: string, details?: ClientLogDetails): void;
 }
 
-type SerializedClientLogError = {
+interface SerializedClientLogError {
   name: string;
   message: string;
   stack?: string;
-};
+}
+
+/** A logged value after parsing: JSON-like data with errors serialized and secrets redacted. */
+type ClientLogValue =
+  | string
+  | number
+  | boolean
+  | null
+  | undefined
+  | SerializedClientLogError
+  | ClientLogValue[]
+  | { [key: string]: ClientLogValue };
+
+interface ClientLogEntry {
+  context?: ClientLogValue;
+  error?: SerializedClientLogError;
+}
 
 export const REDACTED_VALUE = "[REDACTED]";
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
+const CIRCULAR_VALUE = "[Circular]";
+
+const leafSchema: v.GenericSchema<unknown, ClientLogValue> = v.union([
+  v.string(),
+  v.number(),
+  v.boolean(),
+  v.null(),
+  v.undefined(),
+  // Symbols, bigints and functions are written as their string form.
+  v.pipe(
+    v.unknown(),
+    v.transform((input) => String(input)),
+  ),
+]);
+
+// Each parse gets its own schema, so the set of visited objects starts empty.
+function createClientLogValueSchema(): v.GenericSchema<unknown, ClientLogValue> {
+  const visited = new WeakSet<object>();
+
+  const valueSchema: v.GenericSchema<unknown, ClientLogValue> = v.lazy((input) => {
+    if (!(input instanceof Object)) {
+      return leafSchema;
+    }
+
+    if (visited.has(input)) {
+      return v.pipe(
+        v.unknown(),
+        v.transform(() => CIRCULAR_VALUE),
+      );
+    }
+
+    visited.add(input);
+    return nodeSchema;
+  });
+
+  const nodeSchema: v.GenericSchema<unknown, ClientLogValue> = v.union([
+    v.pipe(
+      v.instance(Error),
+      v.transform((error) => serializeClientLogError(error)),
+    ),
+    v.array(valueSchema),
+    v.pipe(
+      v.record(v.string(), v.unknown()),
+      v.transform((record) =>
+        Object.fromEntries(
+          Object.entries(record).map(([key, nested]): [string, ClientLogValue] => [
+            key,
+            SENSITIVE_KEY_PATTERN.test(key) ? REDACTED_VALUE : v.parse(valueSchema, nested),
+          ]),
+        ),
+      ),
+    ),
+    leafSchema,
+  ]);
+
+  return valueSchema;
 }
 
-function sanitizePayloadInternal(value: unknown, seen: WeakSet<object>): unknown {
-  if (value instanceof Error) {
-    return serializeClientLogError(value);
+export function serializeClientLogError(cause: unknown): SerializedClientLogError {
+  if (!(cause instanceof Error)) {
+    return { name: "NonError", message: String(cause) };
   }
 
-  if (Array.isArray(value)) {
-    return value.map((item) => sanitizePayloadInternal(item, seen));
+  const serialized: SerializedClientLogError = { name: cause.name, message: cause.message };
+
+  if (cause.stack) {
+    serialized.stack = cause.stack;
   }
 
-  if (!isRecord(value)) {
-    return value;
-  }
-
-  if (seen.has(value)) {
-    return "[Circular]";
-  }
-
-  seen.add(value);
-
-  return Object.fromEntries(
-    Object.entries(value).map(([key, nestedValue]) => [
-      key,
-      SENSITIVE_KEY_PATTERN.test(key) ? REDACTED_VALUE : sanitizePayloadInternal(nestedValue, seen),
-    ]),
-  );
-}
-
-export function sanitizeClientLogPayload(value: unknown): unknown {
-  return sanitizePayloadInternal(value, new WeakSet<object>());
-}
-
-export function serializeClientLogError(error: unknown): SerializedClientLogError {
-  if (error instanceof Error) {
-    return {
-      name: error.name,
-      message: error.message,
-      ...(error.stack ? { stack: error.stack } : {}),
-    };
-  }
-
-  return {
-    name: "NonError",
-    message: String(error),
-  };
+  return serialized;
 }
 
 function emitClientLog(
@@ -78,19 +121,22 @@ function emitClientLog(
   event: string,
   details?: ClientLogDetails,
 ): void {
-  const { error, ...metadata } = details ?? {};
-  const sanitizedMetadata = sanitizeClientLogPayload(metadata);
-  const payload = {
-    ...(isRecord(sanitizedMetadata) ? sanitizedMetadata : {}),
-    ...(error !== undefined ? { error: serializeClientLogError(error) } : {}),
-  };
+  const entry: ClientLogEntry = {};
 
-  if (Object.keys(payload).length === 0) {
+  if (details?.context !== undefined) {
+    entry.context = v.parse(createClientLogValueSchema(), details.context);
+  }
+
+  if (details?.error !== undefined) {
+    entry.error = serializeClientLogError(details.error);
+  }
+
+  if (Object.keys(entry).length === 0) {
     sink[level](`[client:${level}] ${event}`);
     return;
   }
 
-  sink[level](`[client:${level}] ${event}`, payload);
+  sink[level](`[client:${level}] ${event}`, entry);
 }
 
 export function createClientLogger(sink: ClientLogSink = console): ClientLogger {

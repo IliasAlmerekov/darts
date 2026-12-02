@@ -67,7 +67,12 @@ function respondWithCurrentGames(
   });
 }
 
-function renderPage(): { unmount: () => void; router: ReturnType<typeof createMemoryRouter> } {
+interface RenderedPage {
+  unmount: () => void;
+  router: ReturnType<typeof createMemoryRouter>;
+}
+
+function renderPage(): RenderedPage {
   const router = createMemoryRouter(
     [
       { path: ROUTES.login, element: <p>Login form</p> },

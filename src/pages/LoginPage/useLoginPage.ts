@@ -4,7 +4,7 @@ import { loginWithCredentials } from "@/shared/api/auth";
 import { useAuthenticatedUser } from "@/shared/hooks/useAuthenticatedUser";
 import { useAuthRedirect } from "@/shared/hooks/useAuthRedirect";
 import { acceptAuthenticatedUser, dismissInvitationError } from "@/shared/query/postAuth";
-import { isLoginLocationState } from "./lib/loginLocationState";
+import { loginLocationStateSchema } from "./lib/loginLocationState";
 import { mapAuthErrorMessage } from "@/lib/error/auth-error-handling";
 import { mapInvitationErrorMessage } from "@/lib/error/invitation-error-message";
 import { ROUTES } from "@/lib/router/routes";
@@ -65,7 +65,7 @@ export function useLoginPage(): UseLoginPageResult {
   const { user, loading: checkingLogin } = useAuthenticatedUser();
 
   // `resolveAuthDestination` keeps this route inside the app.
-  const from = parseLocationState(location.state, isLoginLocationState)?.from ?? ROUTES.start();
+  const from = parseLocationState(location, loginLocationStateSchema)?.from ?? ROUTES.start();
 
   const successMessage =
     new URLSearchParams(location.search).get("left") === "1"

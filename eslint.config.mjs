@@ -5,6 +5,7 @@ import reactPlugin from "eslint-plugin-react";
 import reactHooks from "eslint-plugin-react-hooks";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 import conventions from "./eslint/conventions.mjs";
+import antiSlop from "./eslint/anti-slop/index.ts";
 
 // Test code: Vitest files, the test-only helpers in src/test/ and the *.test-support.ts factories.
 const SRC_TESTS = ["**/*.test.{ts,tsx}", "src/test/**", "**/*.test-support.ts"];
@@ -16,7 +17,8 @@ const sharedLibAlias = {
 
 export default [
   {
-    ignores: ["commitlint.config.mjs", "dist/**"],
+    // eslint/anti-slop/ is vendored Oxlint plugin code (eslint/anti-slop/README.md).
+    ignores: ["commitlint.config.mjs", "dist/**", "eslint/anti-slop/**"],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -338,6 +340,29 @@ export default [
           message: "Navigate with paths relative to baseURL so PLAYWRIGHT_BASE_URL applies.",
         },
       ],
+    },
+  },
+  {
+    // Vendored anti-slop rules (eslint/anti-slop/README.md). require-readable-spacing,
+    // no-module-mocking and no-chained-type-assertions come in later steps of #535.
+    files: ["**/*.ts", "**/*.tsx"],
+    plugins: { "anti-slop": antiSlop },
+    rules: {
+      "anti-slop/no-array-filter-map": "error",
+      "anti-slop/no-conditional-empty-object-spread": "error",
+      "anti-slop/no-known-value-widening": "error",
+      "anti-slop/no-object-parameters": "error",
+      "anti-slop/no-reduce-accumulator-copy": "error",
+      "anti-slop/no-reflect-apply": "error",
+      "anti-slop/no-reflect-get": "error",
+      "anti-slop/no-runtime-typeof": "error",
+      "anti-slop/no-shape-in-symbol-names": "error",
+      "anti-slop/no-unknown-parameters": "error",
+      "anti-slop/no-unknown-returns": "error",
+      "anti-slop/no-unknown-type-aliases": "error",
+      "anti-slop/no-unsafe-dictionary-type": "error",
+      "anti-slop/no-widen-then-assert": "error",
+      "anti-slop/require-safety-comment-for-type-assertion": "error",
     },
   },
   // Checks from the Verification sections of docs/convention/, as local rules

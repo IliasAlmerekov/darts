@@ -42,16 +42,10 @@ const addGuestResponseSchema = v.object({
   }),
 });
 
-export interface AddGuestPayload {
+// A type alias, not an interface: apiClient accepts it as a JsonValue body.
+export type AddGuestPayload = {
   username: string;
-}
-
-export interface AddGuestErrorResponse {
-  success: false;
-  error: "USERNAME_TAKEN";
-  message: string;
-  suggestions?: string[];
-}
+};
 
 interface RoomInvitation {
   gameId: number;
@@ -84,7 +78,7 @@ type CreateGamePayload = Partial<CreateGameSettingsPayload> & {
  */
 export async function getInvitation(gameId: number, signal?: AbortSignal): Promise<RoomInvitation> {
   const invite = await apiClient.post(CREATE_INVITE_ENDPOINT(gameId), undefined, {
-    ...(signal ? { signal } : {}),
+    signal,
     validate: invitationResponseSchema,
   });
   return { gameId: invite.gameId, invitationLink: invite.invitationLink };
@@ -98,9 +92,9 @@ export async function createRoom(payload?: CreateGamePayload): Promise<RoomInvit
     payload !== undefined &&
     ((Array.isArray(payload.playerIds) && payload.playerIds.length > 0) ||
       (Array.isArray(payload.excludePlayerIds) && payload.excludePlayerIds.length > 0) ||
-      typeof payload.startScore === "number" ||
-      typeof payload.doubleOut === "boolean" ||
-      typeof payload.tripleOut === "boolean");
+      payload.startScore !== undefined ||
+      payload.doubleOut !== undefined ||
+      payload.tripleOut !== undefined);
   const body = hasPayload && payload ? payload : {};
 
   const room = await apiClient.post(CREATE_ROOM_ENDPOINT, body, {
@@ -166,14 +160,21 @@ const playersEventSchema = v.object({
   items: v.optional(v.array(playersEventPlayerSchema)),
 });
 
+const jsonTextSchema = v.pipe(v.string(), v.parseJson());
+
 /**
  * The roster a `players` event carries, in event order. `"no-roster"` means the event has
- * no player list; `"invalid"` means any part of it fails validation, so none of it applies.
+ * no player list; `"invalid"` means its data is no JSON or any part of it fails
+ * validation, so none of it applies.
  */
-export function parsePlayersEvent(payload: unknown): Seat[] | "no-roster" | "invalid" {
+export function parsePlayersEvent(data: string): Seat[] | "no-roster" | "invalid" {
+  const json = v.safeParse(jsonTextSchema, data);
+  if (!json.success) {
+    return "invalid";
+  }
   // `v.object` accepts arrays, which are no event payload either.
-  const result = v.safeParse(playersEventSchema, payload);
-  if (!result.success || Array.isArray(payload)) {
+  const result = v.safeParse(playersEventSchema, json.output);
+  if (!result.success || Array.isArray(json.output)) {
     return "invalid";
   }
   const list = result.output.items ?? result.output.players;

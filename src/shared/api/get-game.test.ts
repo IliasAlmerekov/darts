@@ -8,8 +8,9 @@ import { clientLogger } from "@/shared/services/browser/clientLogger";
 import { getFinishedGame, getGameSettings, getGameThrows } from "./game";
 import { apiClient, ApiValidationError, clearUnauthorizedHandler } from "./client";
 import { respondWith } from "./test-utils";
+import type { JsonValue } from "./types";
 
-function createValidGameResponse(overrides: Partial<Record<string, unknown>> = {}) {
+function createValidGameResponse(overrides: Record<string, JsonValue> = {}) {
   return {
     id: 520,
     status: "started",

@@ -60,7 +60,7 @@ async function take<T extends GameThrowsResponse | GameSummaryResponse>(
   if (step instanceof Error) {
     throw step;
   }
-  return typeof step === "function" ? step() : step;
+  return step instanceof Function ? step() : step;
 }
 
 interface ScriptedGameBackend {

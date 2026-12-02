@@ -4,12 +4,7 @@ import { describe, expect, it } from "vitest";
 import styles from "./OverviewPlayerItem.module.css";
 import OverviewPlayerItem from "./OverviewPlayerItem";
 
-function buildProps(): {
-  name: string;
-  placement: number;
-  rounds: number;
-  threeDartAverage: string;
-} {
+function buildProps(): React.ComponentProps<typeof OverviewPlayerItem> {
   return {
     name: "Dylan",
     placement: 4,

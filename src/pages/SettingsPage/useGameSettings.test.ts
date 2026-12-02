@@ -28,7 +28,11 @@ import { useGameSettings } from "./useGameSettings";
 
 const getGameSettingsMock = vi.fn();
 const saveGameSettingsMock = vi.fn();
-let routeParams: { id?: string } = { id: "1" };
+interface RouteParams {
+  id?: string;
+}
+
+let routeParams: RouteParams = { id: "1" };
 let testQueryClient: QueryClient;
 
 function settingsResponse(overrides: Partial<GameSettingsResponse> = {}): GameSettingsResponse {
@@ -56,13 +60,15 @@ function gameResponse(id: number, settings: GameThrowsResponse["settings"]): Gam
   };
 }
 
-function deferred<T>(): {
+interface Deferred<T> {
   promise: Promise<T>;
   resolve: (value: T) => void;
-  reject: (reason: unknown) => void;
-} {
+  reject: (cause: unknown) => void;
+}
+
+function deferred<T>(): Deferred<T> {
   let resolve: (value: T) => void = () => {};
-  let reject: (reason: unknown) => void = () => {};
+  let reject: (cause: unknown) => void = () => {};
   const promise = new Promise<T>((res, rej) => {
     resolve = res;
     reject = rej;

@@ -81,9 +81,7 @@ describe("boardFieldSpot", () => {
   });
 
   it("spreads the singles over both single fields and different radii", () => {
-    const radii = FIELDS.filter((field) => field.startsWith("S")).map(
-      (field) => polar(field).radius,
-    );
+    const radii = FIELDS.flatMap((field) => (field.startsWith("S") ? [polar(field).radius] : []));
 
     expect(new Set(radii.map((radius) => Math.round(radius))).size).toBeGreaterThan(5);
     expect(radii.some((radius) => radius < RINGS.treble[0])).toBe(true);

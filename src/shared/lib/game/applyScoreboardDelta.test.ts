@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import type { GameThrowsResponse } from "@/shared/api/game";
+import type { GameThrowsResponse, ScoreboardDelta } from "@/shared/api/game";
 import { applyScoreboardDelta } from "./applyScoreboardDelta";
 
 type GamePlayer = GameThrowsResponse["players"][number];
@@ -206,18 +206,19 @@ it.each([undefined, null, 2])(
     const state = buildDeltaGameData({
       players: [buildDeltaPlayer({ id: 1, position: 0, placement: 1, isActive: true })],
     });
+    const changedPlayer: ScoreboardDelta["changedPlayers"][number] = {
+      playerId: 1,
+      name: "Alice",
+      score: 0,
+      isActive: true,
+      isGuest: false,
+      isBust: null,
+    };
+    if (placement !== undefined) {
+      changedPlayer.placement = placement;
+    }
     const delta = {
-      changedPlayers: [
-        {
-          playerId: 1,
-          name: "Alice",
-          score: 0,
-          isActive: true,
-          isGuest: false,
-          isBust: null,
-          ...(placement === undefined ? {} : { placement }),
-        },
-      ],
+      changedPlayers: [changedPlayer],
       currentRound: 3,
       status: "started" as const,
       winnerId: null,

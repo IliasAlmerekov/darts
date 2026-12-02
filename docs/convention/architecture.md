@@ -28,7 +28,7 @@ records why.
 src/shared/
   api/         # apiClient, typed errors, Valibot schemas, per-domain calls
   hooks/       # cross-page hooks
-  lib/         # helpers (guards, router, error mapping, game logic, session cleanup, etc.)
+  lib/         # helpers (router, error mapping, game logic, session cleanup, etc.)
   query/       # the QueryClient and query options per resource (auth, statistics, game, player)
   services/    # browser-side services (logger, sound)
   store/       # Nanostores atoms and actions
@@ -151,7 +151,7 @@ code outside `shared/` imports through it:
 
 These layers have no barrels. Consumers deep-import by file name:
 `@/shared/hooks/useAuthenticatedUser`, `@/shared/services/browser/clientLogger`,
-`@/lib/guards/guards`. This is the convention, not a violation.
+`@/lib/router/locationState`. This is the convention, not a violation.
 
 ### Test-only files
 

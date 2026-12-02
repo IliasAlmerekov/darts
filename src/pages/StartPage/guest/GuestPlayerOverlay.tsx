@@ -60,9 +60,10 @@ function GuestPlayerOverlay({
   const isAddDisabled = isAdding || trimmedUsername.length === 0;
   const errorId = error ? "guest-username-error" : undefined;
   const hasSuggestions = suggestions.length > 0;
-  const overlayProps = {
-    ...(styles.guestOverlayBox !== undefined ? { className: styles.guestOverlayBox } : {}),
-  };
+  const overlayProps: Pick<React.ComponentProps<typeof Overlay>, "className"> = {};
+  if (styles.guestOverlayBox !== undefined) {
+    overlayProps.className = styles.guestOverlayBox;
+  }
 
   return (
     <Overlay
