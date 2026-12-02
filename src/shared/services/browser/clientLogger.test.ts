@@ -55,6 +55,47 @@ describe("client log context", () => {
       context: { name: "node", self: "[Circular]" },
     });
   });
+
+  it("redacts and logs null-prototype objects without throwing", () => {
+    const warn = vi.fn();
+    const logger = createClientLogger({ warn, error: vi.fn() });
+    const context: unknown = Object.assign(Object.create(null), {
+      token: "x",
+      a: 1,
+    });
+
+    logger.warn("null-proto", { context });
+
+    expect(warn).toHaveBeenCalledWith("[client:warn] null-proto", {
+      context: { token: REDACTED_VALUE, a: 1 },
+    });
+  });
+
+  it("falls back safely when String(value) throws", () => {
+    const warn = vi.fn();
+    const logger = createClientLogger({ warn, error: vi.fn() });
+    const unstringifiable = {
+      [Symbol.toPrimitive]() {
+        throw new TypeError("cannot stringify");
+      },
+    };
+
+    expect(serializeClientLogError(unstringifiable)).toEqual({
+      name: "NonError",
+      message: "[object Object]",
+    });
+
+    const fnWithThrowingToString = Object.assign(() => undefined, {
+      toString() {
+        throw new TypeError("cannot stringify");
+      },
+    });
+    logger.warn("throwing-to-string", { context: fnWithThrowingToString });
+
+    expect(warn).toHaveBeenCalledWith("[client:warn] throwing-to-string", {
+      context: "[object Function]",
+    });
+  });
 });
 
 describe("serializeClientLogError", () => {

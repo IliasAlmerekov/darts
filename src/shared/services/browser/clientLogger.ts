@@ -45,6 +45,16 @@ export const REDACTED_VALUE = "[REDACTED]";
 
 const CIRCULAR_VALUE = "[Circular]";
 
+function safeStringify(cause: unknown): string {
+  try {
+    return String(cause);
+  } catch {
+    return Object.prototype.toString.call(cause);
+  }
+}
+
+const nonNullObjectSchema = v.union([v.instance(Object), v.record(v.string(), v.unknown())]);
+
 const leafSchema: v.GenericSchema<unknown, ClientLogValue> = v.union([
   v.string(),
   v.number(),
@@ -54,7 +64,7 @@ const leafSchema: v.GenericSchema<unknown, ClientLogValue> = v.union([
   // Symbols, bigints and functions are written as their string form.
   v.pipe(
     v.unknown(),
-    v.transform((input) => String(input)),
+    v.transform((input) => safeStringify(input)),
   ),
 ]);
 
@@ -63,7 +73,7 @@ function createClientLogValueSchema(): v.GenericSchema<unknown, ClientLogValue> 
   const visited = new WeakSet<object>();
 
   const valueSchema: v.GenericSchema<unknown, ClientLogValue> = v.lazy((input) => {
-    if (!(input instanceof Object)) {
+    if (!v.is(nonNullObjectSchema, input)) {
       return leafSchema;
     }
 
@@ -103,7 +113,7 @@ function createClientLogValueSchema(): v.GenericSchema<unknown, ClientLogValue> 
 
 export function serializeClientLogError(cause: unknown): SerializedClientLogError {
   if (!(cause instanceof Error)) {
-    return { name: "NonError", message: String(cause) };
+    return { name: "NonError", message: safeStringify(cause) };
   }
 
   const serialized: SerializedClientLogError = { name: cause.name, message: cause.message };

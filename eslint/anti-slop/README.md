@@ -21,3 +21,7 @@ below so an upstream update can be merged by hand.
   comments have no `start` or `end`, so the comparisons in `require-safety-comment-for-type-assertion`,
   `no-widen-then-assert`, `no-reduce-accumulator-copy` and `shared/function-parameters.ts` were
   always false under ESLint.
+- `shared/dictionary-types.ts` resolves interface declarations lexically via
+  `visibleInterfaceDeclarations` in `shared/type-alias-resolution.ts` instead of indexing only
+  top-level `program.body` interfaces, so local empty interfaces are caught and local nonempty
+  interfaces shadowing a top-level empty interface are not misclassified.
