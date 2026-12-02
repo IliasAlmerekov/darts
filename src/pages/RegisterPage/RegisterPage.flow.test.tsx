@@ -197,7 +197,7 @@ describe("RegisterPage form registration", () => {
 
   it("hides the previous error while the next registration request runs", async () => {
     vi.mocked(registerUser).mockRejectedValueOnce(new ApiError("Server error", { status: 500 }));
-    vi.mocked(registerUser).mockReturnValueOnce(new Promise(() => undefined));
+    vi.mocked(registerUser).mockReturnValueOnce(new Promise(() => {}));
 
     renderRegisterRoute();
     await submitRegistrationForm();

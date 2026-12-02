@@ -2,7 +2,7 @@
 import React from "react";
 import { createMemoryRouter, data, RouterProvider } from "react-router-dom";
 import { act, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import ErrorBoundary from "@/app/ErrorBoundary";
 import { clientLogger } from "@/shared/services/browser/clientLogger";
 
@@ -33,7 +33,7 @@ const routeCrashLogs = (): unknown[] =>
 
 describe("ErrorBoundary", () => {
   let errorHandler: ((event: ErrorEvent) => void) | null = null;
-  let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
+  let consoleErrorSpy: MockInstance<typeof console.error>;
 
   const createRouter = (
     routes: Parameters<typeof createMemoryRouter>[0],

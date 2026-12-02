@@ -99,7 +99,7 @@ test.describe("Responsive admin layouts", () => {
       const hasHorizontalScroll = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth + 1,
       );
-      await expect(hasHorizontalScroll, `${viewport.name} should not overflow`).toBe(false);
+      expect(hasHorizontalScroll, `${viewport.name} should not overflow`).toBe(false);
     }
   });
 
@@ -488,7 +488,7 @@ test.describe("Responsive admin layouts", () => {
       const hasHorizontalScroll = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth + 1,
       );
-      await expect(hasHorizontalScroll, `${viewport.name} should not overflow`).toBe(false);
+      expect(hasHorizontalScroll, `${viewport.name} should not overflow`).toBe(false);
     }
   });
 

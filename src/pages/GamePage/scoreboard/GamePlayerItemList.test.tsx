@@ -16,8 +16,12 @@ vi.mock("./GamePlayerItem.module.css", () => ({
     {},
     {
       get: (_target, key): string | undefined => {
-        if (typeof key !== "string") return undefined;
-        if (key === "throws") rowRenders.count += 1;
+        if (typeof key !== "string") {
+          return undefined;
+        }
+        if (key === "throws") {
+          rowRenders.count += 1;
+        }
         return key;
       },
     },
@@ -288,7 +292,9 @@ describe("GamePlayerItemList", () => {
     expect(screen.getByText("Checkout: T10, D20")).toBeTruthy();
     const afterThrow = applyOptimisticThrow(state, { value: 20, isDouble: false, isTriple: false });
     expect(afterThrow).not.toBeNull();
-    if (!afterThrow) return;
+    if (!afterThrow) {
+      return;
+    }
     rerender(view(afterThrow));
     expect(screen.getByText("Checkout: D25")).toBeTruthy();
     const afterBust = applyOptimisticThrow(afterThrow, {
@@ -297,12 +303,16 @@ describe("GamePlayerItemList", () => {
       isTriple: true,
     });
     expect(afterBust).not.toBeNull();
-    if (!afterBust) return;
+    if (!afterBust) {
+      return;
+    }
     rerender(view(afterBust));
     expect(screen.getByText("Checkout: D15")).toBeTruthy();
     const afterUndo = applyOptimisticUndo(afterBust);
     expect(afterUndo).not.toBeNull();
-    if (!afterUndo) return;
+    if (!afterUndo) {
+      return;
+    }
     rerender(view(afterUndo));
     expect(screen.getByText("Checkout: D25")).toBeTruthy();
   });

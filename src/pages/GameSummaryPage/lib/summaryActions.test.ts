@@ -64,38 +64,44 @@ describe("summary actions", () => {
         : new ApiError("Server error", { status: 500 });
     vi.mocked(apiClient.get).mockImplementation(respondWith(settings));
     if (action === "undo") {
-      if (result === "success")
+      if (result === "success") {
         vi.mocked(apiClient.delete).mockImplementationOnce(respondWith(undo));
-      else vi.mocked(apiClient.delete).mockRejectedValueOnce(error);
+      } else {
+        vi.mocked(apiClient.delete).mockRejectedValueOnce(error);
+      }
     } else if (result === "conflict" || result === "error") {
       vi.mocked(apiClient.post).mockRejectedValueOnce(error);
     } else {
       vi.mocked(apiClient.post).mockImplementationOnce(respondWith(rematch));
-      if (result === "start-failure") vi.mocked(apiClient.post).mockRejectedValueOnce(error);
-      else vi.mocked(apiClient.post).mockImplementationOnce(respondWith(started));
+      if (result === "start-failure") {
+        vi.mocked(apiClient.post).mockRejectedValueOnce(error);
+      } else {
+        vi.mocked(apiClient.post).mockImplementationOnce(respondWith(started));
+      }
     }
     const outcome = await runSummaryAction(action, 42);
-    if (result === "success")
+    if (result === "success") {
       expect(outcome).toEqual({
         kind: "navigate",
         path: action === "undo" ? "/game/42" : action === "rematch" ? "/start/77" : "/game/77",
       });
-    else if (result === "conflict")
+    } else if (result === "conflict") {
       expect(outcome).toEqual({
         kind: "leave",
         path: "/game/50",
         lobbyGameId: null,
         message: "This game can no longer be changed.",
       });
-    else if (result === "start-failure")
+    } else if (result === "start-failure") {
       expect(outcome).toEqual({
         kind: "leave",
         path: "/start/77",
         lobbyGameId: 77,
         message: "Server error. Please try again later.",
       });
-    else
+    } else {
       expect(outcome).toEqual({ kind: "failed", message: "Server error. Please try again later." });
+    }
     expect(queryClient.getQueryData(gameQueries.finished(42).queryKey)).toEqual(
       result === "success" ? undefined : [],
     );

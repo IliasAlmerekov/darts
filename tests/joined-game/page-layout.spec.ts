@@ -58,7 +58,7 @@ test("Verify page layout and styling", async ({ page }) => {
     const hasHorizontalScroll = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth + 1,
     );
-    await expect(hasHorizontalScroll, `${viewport.name} should not overflow`).toBe(false);
+    expect(hasHorizontalScroll, `${viewport.name} should not overflow`).toBe(false);
 
     // Verify the profile link sits top right, on one line with the single-line title
     const titleBox = await title.boundingBox();

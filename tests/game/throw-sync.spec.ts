@@ -259,7 +259,12 @@ test.describe("Throw sync on the game page", () => {
     const lateResponse = page.waitForResponse("**/api/game/1/throw/delta");
     releaseThrow();
     await (await lateResponse).finished();
-    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          requestAnimationFrame(resolve);
+        }),
+    );
 
     await expect(playerCard(page, "Alice")).toContainText("301");
   });
@@ -295,7 +300,9 @@ test.describe("Throw sync on the game page", () => {
     await mockTabletGame(page, startedTabletGame(gameId));
     const backend = await installScript(page, gameId, gameState(gameId, playerScores(301, 301)));
     const delayed = (state: GameThrowsResponse): Promise<GameThrowsResponse> =>
-      new Promise((resolve) => setTimeout(() => resolve(state), delayMs));
+      new Promise((resolve) => {
+        setTimeout(() => resolve(state), delayMs);
+      });
     backend.throws.push(...acks.map((scores) => () => delayed(serverState(gameId, scores))));
     backend.undos.push(() => delayed(serverState(gameId, playerScores(261, 301))));
 

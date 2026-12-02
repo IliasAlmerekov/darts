@@ -231,10 +231,12 @@ describe("StartPage", () => {
     vi.mocked(getGameThrows).mockResolvedValueOnce(buildGameThrowsResponse({ id: 42 }));
 
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal("navigator", {
-      ...navigator,
-      clipboard: { writeText: writeTextMock },
-    });
+    vi.stubGlobal(
+      "navigator",
+      Object.assign(Object.create(navigator) as Navigator, {
+        clipboard: { writeText: writeTextMock },
+      }),
+    );
 
     renderStartPage("/start/42");
 
@@ -257,10 +259,12 @@ describe("StartPage", () => {
     vi.mocked(getGameThrows).mockResolvedValueOnce(buildGameThrowsResponse({ id: 42 }));
 
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal("navigator", {
-      ...navigator,
-      clipboard: { writeText: writeTextMock },
-    });
+    vi.stubGlobal(
+      "navigator",
+      Object.assign(Object.create(navigator) as Navigator, {
+        clipboard: { writeText: writeTextMock },
+      }),
+    );
 
     renderStartPage("/start/42");
 
@@ -287,7 +291,7 @@ describe("StartPage", () => {
       }),
     );
     // getGameSettings never resolves — keeps component in "starting" state
-    vi.mocked(getGameSettings).mockReturnValue(new Promise(() => undefined));
+    vi.mocked(getGameSettings).mockReturnValue(new Promise(() => {}));
 
     renderStartPage("/start/1");
 

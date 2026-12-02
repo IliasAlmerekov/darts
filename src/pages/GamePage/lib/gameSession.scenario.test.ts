@@ -27,7 +27,9 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 async function flush(): Promise<void> {
-  for (let i = 0; i < 8; i++) await Promise.resolve();
+  for (let i = 0; i < 8; i++) {
+    await Promise.resolve();
+  }
 }
 function setup(cachedGame: GameThrowsResponse | null = null) {
   const transport = createScriptedGameBackend();
@@ -123,14 +125,18 @@ it("caps unconfirmed throws at six and undo removes an unsent throw", async () =
   );
   const session = context.start();
   await flush();
-  for (let i = 0; i < 6; i++) session.throwDart(1);
+  for (let i = 0; i < 6; i++) {
+    session.throwDart(1);
+  }
   expect(session.getView().isQueueFull).toBe(true);
   expect(session.getView().canUndo).toBe(true);
   session.undo();
   expect(session.getView().isQueueFull).toBe(false);
   expect(context.transport.requests.filter((request) => request.kind === "throw")).toHaveLength(1);
   ack.resolve(server(300, 301, 1));
-  for (let i = 0; i < 5; i++) await flush();
+  for (let i = 0; i < 5; i++) {
+    await flush();
+  }
   expect(context.transport.requests.filter((request) => request.kind === "throw")).toHaveLength(5);
   expect(context.transport.requests.filter((request) => request.kind === "undo")).toHaveLength(0);
   session.dispose();
@@ -286,7 +292,9 @@ it("opens the summary after the last active player checkout is acknowledged", as
   const context = setup();
   const initial = game(20);
   const carol = initial.players[2];
-  if (!carol) throw new Error("Expected Carol");
+  if (!carol) {
+    throw new Error("Expected Carol");
+  }
   const before = {
     ...initial,
     players: [initial.players[0], initial.players[1], { ...carol, score: 0 }].filter(

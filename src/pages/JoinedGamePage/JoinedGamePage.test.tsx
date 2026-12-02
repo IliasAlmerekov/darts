@@ -88,7 +88,9 @@ async function advancePolling(times = 1): Promise<void> {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(CURRENT_GAME_POLL_INTERVAL_MS * times);
     // Query results reach React through zero-delay timeouts; this one runs after them.
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
   });
 }
 

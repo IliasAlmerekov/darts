@@ -23,8 +23,8 @@ test.describe("Error Handling and Edge Cases", () => {
     await page.getByRole("textbox", { name: "Password *" }).fill("testpass");
 
     // 2. Mock server to return 500 error and attempt login
-    await page.route("**/api/login", (route) => {
-      route.fulfill({
+    await page.route("**/api/login", async (route) => {
+      await route.fulfill({
         status: 500,
         contentType: "application/json",
         body: JSON.stringify({ error: "Internal server error" }),
@@ -46,8 +46,8 @@ test.describe("Error Handling and Edge Cases", () => {
     await expect(page.getByRole("textbox", { name: "Password *" })).toHaveValue("testpass");
 
     // 3. Mock server to return authentication failure
-    await page.route("**/api/login", (route) => {
-      route.fulfill({
+    await page.route("**/api/login", async (route) => {
+      await route.fulfill({
         status: 401,
         contentType: "application/json",
         body: JSON.stringify({

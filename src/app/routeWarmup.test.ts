@@ -58,7 +58,7 @@ describe("routeWarmup", () => {
     idleCallback?.({
       didTimeout: false,
       timeRemaining: () => 50,
-    } as IdleDeadline);
+    });
 
     expect(warmUp).toHaveBeenCalledTimes(1);
 

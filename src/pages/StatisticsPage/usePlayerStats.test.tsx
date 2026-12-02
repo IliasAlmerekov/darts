@@ -356,7 +356,11 @@ describe("usePlayerStats", () => {
     let resolve: (value: unknown) => void = () => {
       throw new Error("Attempted to resolve promise before it was initialized");
     };
-    getPlayerStatsMock.mockReturnValue(new Promise((res) => (resolve = res)));
+    getPlayerStatsMock.mockReturnValue(
+      new Promise((res) => {
+        resolve = res;
+      }),
+    );
 
     const { result, unmount } = renderHook(
       () => usePlayerStats({ limit: 10, offset: 0, sortParam: "name:asc" }),

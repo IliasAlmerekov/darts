@@ -74,14 +74,16 @@ describe("checkout suggestion", () => {
           ),
         );
       }
-      for (let score = 1; score <= 180; score += 1)
+      for (let score = 1; score <= 180; score += 1) {
         for (let darts = 1; darts <= 3; darts += 1) {
           const route = getCheckoutSuggestion(score, darts, mode);
           const shortest = [1, 2, 3].find(
             (length) => length <= darts && reachable[length]?.has(score),
           );
           expect(route?.length).toBe(shortest);
-          if (!route) continue;
+          if (!route) {
+            continue;
+          }
           let left = score;
           route.forEach((label, index) => {
             const ring = label.startsWith("D")
@@ -96,7 +98,9 @@ describe("checkout suggestion", () => {
               expect(left).toBeGreaterThan(0);
               expect(mode !== "single-out" && left === 1).toBe(false);
               expect(mode === "triple-out" && left === 2).toBe(false);
-              if (points <= 20 || points === 25) expect(ring).toBe("single");
+              if (points <= 20 || points === 25) {
+                expect(ring).toBe("single");
+              }
             } else {
               expect(
                 mode === "single-out" || ring === (mode === "double-out" ? "double" : "triple"),
@@ -105,6 +109,7 @@ describe("checkout suggestion", () => {
           });
           expect(left).toBe(0);
         }
+      }
     }
   }, 30000);
 });

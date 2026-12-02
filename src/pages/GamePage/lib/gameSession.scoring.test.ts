@@ -18,7 +18,9 @@ async function sessionWith(game: GameThrowsResponse) {
     onGameChange: vi.fn(),
     onFinished: vi.fn(),
   });
-  for (let i = 0; i < 8; i++) await Promise.resolve();
+  for (let i = 0; i < 8; i++) {
+    await Promise.resolve();
+  }
   return { session, transport };
 }
 async function undoInSession(game: GameThrowsResponse): Promise<GameThrowsResponse | null> {

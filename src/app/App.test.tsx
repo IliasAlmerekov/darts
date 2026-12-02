@@ -240,7 +240,7 @@ describe("App routing", () => {
   });
 
   it("should keep the admin layout visible when a nested lazy route suspends", async () => {
-    const pendingStatisticsPage = new Promise<void>(() => undefined);
+    const pendingStatisticsPage = new Promise<void>(() => {});
 
     window.history.pushState({}, "", "/statistics");
     vi.clearAllMocks();

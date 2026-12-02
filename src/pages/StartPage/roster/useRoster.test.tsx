@@ -293,7 +293,7 @@ describe("useRoster", () => {
       { initialProps: { gameId: 5 }, wrapper: Providers },
     );
 
-    async function staleAnswer(error: unknown): Promise<unknown> {
+    async function staleAnswer(error: Error): Promise<unknown> {
       const pending = deferred<never>();
       vi.mocked(apiClient.post).mockReturnValueOnce(pending.promise);
       let answer: Promise<unknown> = Promise.resolve();
@@ -575,7 +575,9 @@ describe("useRoster", () => {
 
     expect(result.current.seats.map(({ id }) => id)).toEqual([3, 2, 1]);
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
     });
     expect(result.current.seats.map(({ id }) => id)).toEqual([3, 2, 1]);
   });
