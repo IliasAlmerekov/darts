@@ -1,4 +1,5 @@
-import React, { Fragment, useId, useMemo, useRef } from "react";
+import type React from "react";
+import { Fragment, useId, useMemo, useRef } from "react";
 import clsx from "clsx";
 import { Popover } from "@fujiui/react";
 import {

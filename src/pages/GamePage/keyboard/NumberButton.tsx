@@ -1,4 +1,5 @@
-import React, { useRef } from "react";
+import type React from "react";
+import { useRef } from "react";
 import clsx from "clsx";
 import styles from "./Keyboard.module.css";
 import Undo from "@/assets/icons/undo.svg";

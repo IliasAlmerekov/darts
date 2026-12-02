@@ -1,4 +1,5 @@
-import React, { useSyncExternalStore } from "react";
+import type React from "react";
+import { useSyncExternalStore } from "react";
 import { ErrorState } from "@/shared/ui/error-state";
 import styles from "./SettingsPage.module.css";
 import { SettingsTabs } from "./components/SettingsTabs";

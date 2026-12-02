@@ -1,4 +1,5 @@
-import React, { useId, useState } from "react";
+import type React from "react";
+import { useId, useState } from "react";
 import clsx from "clsx";
 import { Overlay } from "@/shared/ui/overlay";
 import { Button } from "@/shared/ui/button";

@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from "react";
+import type React from "react";
+import { useEffect, useRef } from "react";
 import { isRouteErrorResponse, useRouteError } from "react-router-dom";
 import styles from "@/app/ErrorBoundary.module.css";
 import NotFoundPage from "@/app/routes/NotFoundPage";

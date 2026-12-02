@@ -30,7 +30,8 @@ vi.mock("@/shared/ui/admin-layout", () => ({
   AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
-import React, { useLayoutEffect } from "react";
+import type React from "react";
+import { useLayoutEffect } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import {

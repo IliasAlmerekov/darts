@@ -1,4 +1,4 @@
-import React from "react";
+import type React from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import userIcon from "@/assets/icons/user.svg";
 import { useAuthenticatedUser } from "@/shared/hooks/useAuthenticatedUser";

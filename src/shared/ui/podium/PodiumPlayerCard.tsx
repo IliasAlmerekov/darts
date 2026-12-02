@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import styles from "./PodiumPlayerCard.module.css";
-import React from "react";
+import type React from "react";
 
 interface Props {
   name?: string;

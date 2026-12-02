@@ -1,5 +1,5 @@
 import styles from "./LoginSuccessSkeleton.module.css";
-import React from "react";
+import type React from "react";
 import clsx from "clsx";
 
 export default function LoginSuccessSkeleton(): React.JSX.Element {

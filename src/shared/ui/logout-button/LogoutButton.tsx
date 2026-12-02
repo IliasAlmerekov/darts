@@ -1,4 +1,4 @@
-import React from "react";
+import type React from "react";
 import { useLogout } from "@/shared/hooks/useLogout";
 import { Button } from "@/shared/ui/button";
 import { ErrorState } from "@/shared/ui/error-state";

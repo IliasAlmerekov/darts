@@ -1,4 +1,4 @@
-import React from "react";
+import type React from "react";
 import styles from "./LoginPage.module.css";
 import { useLoginPage } from "./useLoginPage";
 import { LoginForm } from "./components/LoginForm";

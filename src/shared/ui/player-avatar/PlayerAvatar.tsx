@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import type React from "react";
+import { useState } from "react";
 import clsx from "clsx";
 import fallbackIcon from "@/assets/icons/user-blue.svg";
 import { playerAvatarUrl } from "@/shared/api/player";

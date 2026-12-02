@@ -1,4 +1,4 @@
-import React from "react";
+import type React from "react";
 import { Link, type To } from "react-router-dom";
 import clsx from "clsx";
 import styles from "./ErrorState.module.css";

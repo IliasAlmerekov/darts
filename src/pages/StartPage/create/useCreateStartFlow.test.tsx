@@ -10,7 +10,7 @@ vi.mock("@/shared/api/game", () => ({
 
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import React from "react";
+import type React from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { getGameSettings, startGame } from "@/shared/api/game";
 import { createRoom } from "@/shared/api/room";

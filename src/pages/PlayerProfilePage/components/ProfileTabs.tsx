@@ -1,4 +1,5 @@
-import React, { useRef } from "react";
+import type React from "react";
+import { useRef } from "react";
 import clsx from "clsx";
 import { ErrorState } from "@/shared/ui/error-state";
 import { PROFILE_TAB_LABELS, PROFILE_TABS, type ProfileTab } from "../lib/profilePage";
