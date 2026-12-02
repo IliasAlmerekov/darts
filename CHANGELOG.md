@@ -14,7 +14,7 @@ and this project does **not** yet follow [Semantic Versioning](https://semver.or
 
 ### Removed
 
-- Code review: `.coderabbit.yaml` is gone, so CodeRabbit reviews with its default settings. `docs/agents/publishing.md` and `docs/agents/review.md` no longer point to the file (#534)
+- Code review: CodeRabbit no longer reviews this repo. `.coderabbit.yaml` is gone, and `docs/agents/publishing.md` and `docs/agents/review.md` drop the `@coderabbitai review` loop, leaving Greptile as the configured review bot (#534)
 
 ## [0.5.1] - 2026-11-10
 
