@@ -103,14 +103,14 @@ Every PR adds its change to `CHANGELOG.md` under `## [Unreleased]`, in the group
 
 ## Review
 
-Before you review a diff, and after `gh pr create` or a push to an open PR, read
-`docs/agents/review.md`. It holds severity and review checks. For publishing and bot follow-up, also read
-`docs/agents/publishing.md`.
+Before you review a diff, read `docs/agents/review.md`. It holds severity and review checks.
+Bot reviews run only when the user asks for one; then also read `docs/agents/publishing.md`.
 
 ## Guardrails
 
 Ask the user first before you:
 
+- push a branch, open a pull request, or post on one;
 - add, remove, or upgrade a dependency;
 - touch auth, input or request validation, CSRF, roles, tokens, or credentials. Response
   schemas in `src/shared/api/` are not on this list: the contract decides them;

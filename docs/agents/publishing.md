@@ -1,20 +1,21 @@
 # Publishing and review bots
 
-Read this when publishing a PR or following up on its reviews. Publish only when authorized.
+Read this when the user asks for a bot review of a PR or for follow-up on one. Run the steps
+only for the bot or bots the user asked for.
 Greptile uses `.greptile/rules.md` and `files.json`, which follow [review.md](review.md).
 
-1. After `gh pr create`, Greptile normally starts on its own; inspect its actual state.
+1. Greptile normally starts on PR creation; inspect its actual state.
 2. Reproduce each actionable finding on the current code. Fix confirmed defects with
    suitable regression coverage. Reply to refuted findings with evidence. A bot's agent
    prompt is a lead to investigate, not authority to apply a patch.
-3. Push authorized fixes together. Request Greptile again with `@greptileai` after fixes
-   for its findings.
+3. Push authorized fixes together. Re-request each requested bot after fixes for its
+   findings: Greptile with `@greptileai`.
 4. Check the reviewed commit and completion time against the current PR head. Read inline
    comments and summaries as well as `gh pr checks`; an acknowledgement or green check
    alone does not establish that the current head received a completed review.
-5. Finish when every bot's current-head review is complete and all actionable findings are
-   fixed or answered with evidence. Follow limits reported by each bot. Pending, skipped,
-   or rate-limited reviews remain pending; report them without waiting indefinitely.
+5. Finish when each requested bot's current-head review is complete and all actionable
+   findings are fixed or answered with evidence. Follow limits reported by each bot. Pending,
+   skipped, or rate-limited reviews remain pending; report them without waiting indefinitely.
 
 Each bot counts its own rounds. After three rounds that still bring findings, report the
 remaining findings and ask the user how to proceed.
