@@ -29,7 +29,7 @@ function renderPage() {
 let fetchStub: ReturnType<typeof createFetchStub>;
 let usePlayerStatsMock: ReturnType<typeof vi.spyOn>;
 
-function givenStats({
+async function givenStats({
   loading,
   error,
   stats,
@@ -40,11 +40,24 @@ function givenStats({
   stats: PlayerProps[];
   total: number;
   retry: () => void;
-}): void {
+}): Promise<void> {
   const key = statsQueries.players(INITIAL_PLAYER_STATS_PARAMS).queryKey;
 
   if (stats.length > 0 || (!loading && error === null)) {
-    queryClient.setQueryData(key, { items: stats, total });
+    fetchStub.respond("GET", "/api/players/stats?limit=10&offset=0&sort=name%3Aasc", {
+      body: {
+        limit: 10,
+        offset: 0,
+        total,
+        items: stats.map(({ playerId, name, scoreAverage, gamesPlayed }) => ({
+          playerId,
+          name,
+          scoreAverage,
+          gamesPlayed,
+        })),
+      },
+    });
+    await queryClient.fetchQuery(statsQueries.players(INITIAL_PLAYER_STATS_PARAMS));
   }
 
   if (loading) {
@@ -70,8 +83,8 @@ describe("StatisticsPage", () => {
     usePlayerStatsMock = vi.spyOn(playerStats, "usePlayerStats");
   });
 
-  it("should render empty page without error when data is being fetched", () => {
-    givenStats({
+  it("should render empty page without error when data is being fetched", async () => {
+    await givenStats({
       loading: true,
       error: null,
       stats: [],
@@ -85,8 +98,8 @@ describe("StatisticsPage", () => {
     expect(screen.queryByText(/no player statistics/i)).toBeNull();
   });
 
-  it("should render player list when data loads successfully", () => {
-    givenStats({
+  it("should render player list when data loads successfully", async () => {
+    await givenStats({
       loading: false,
       error: null,
       stats: PLAYERS,
@@ -100,8 +113,8 @@ describe("StatisticsPage", () => {
     expect(screen.getByText("Bob")).toBeTruthy();
   });
 
-  it("should keep rendering the current player list while the next query is loading", () => {
-    givenStats({
+  it("should keep rendering the current player list while the next query is loading", async () => {
+    await givenStats({
       loading: true,
       error: null,
       stats: PLAYERS,
@@ -117,7 +130,7 @@ describe("StatisticsPage", () => {
   });
 
   it("should render error message when hook reports a failure", async () => {
-    givenStats({
+    await givenStats({
       loading: false,
       error: "Could not load player statistics",
       stats: [],
@@ -131,7 +144,7 @@ describe("StatisticsPage", () => {
   });
 
   it("should render retry button when hook reports a failure", async () => {
-    givenStats({
+    await givenStats({
       loading: false,
       error: "Could not load player statistics",
       stats: [],
@@ -145,7 +158,7 @@ describe("StatisticsPage", () => {
   });
 
   it("should call retry when retry button is clicked", async () => {
-    givenStats({
+    await givenStats({
       loading: false,
       error: "Could not load player statistics",
       stats: [],
@@ -160,8 +173,8 @@ describe("StatisticsPage", () => {
     await waitFor(() => expect(fetchStub.requests).toHaveLength(2));
   });
 
-  it("should render empty state message when stats list is empty and no error", () => {
-    givenStats({
+  it("should render empty state message when stats list is empty and no error", async () => {
+    await givenStats({
       loading: false,
       error: null,
       stats: [],
@@ -174,8 +187,8 @@ describe("StatisticsPage", () => {
     expect(screen.getByText(/no player statistics/i)).toBeTruthy();
   });
 
-  it("should not show error or loading state when data is present", () => {
-    givenStats({
+  it("should not show error or loading state when data is present", async () => {
+    await givenStats({
       loading: false,
       error: null,
       stats: PLAYERS,
@@ -189,8 +202,8 @@ describe("StatisticsPage", () => {
     expect(screen.queryByRole("button", { name: /retry/i })).toBeNull();
   });
 
-  it("should display pagination with correct page info", () => {
-    givenStats({
+  it("should display pagination with correct page info", async () => {
+    await givenStats({
       loading: false,
       error: null,
       stats: PLAYERS,
@@ -204,14 +217,18 @@ describe("StatisticsPage", () => {
     expect(screen.getByText(/page 1 of/i)).toBeTruthy();
   });
 
-  it("should update pagination state when moving between pages", () => {
-    givenStats({ loading: false, error: null, stats: PLAYERS, total: 25, retry: vi.fn() });
-    queryClient.setQueryData(
-      statsQueries.players({ limit: 10, offset: 10, sortParam: "name:asc" }).queryKey,
-      {
-        items: [{ id: 3, playerId: 3, name: "Carol", scoreAverage: 62.1, gamesPlayed: 8 }],
+  it("should update pagination state when moving between pages", async () => {
+    await givenStats({ loading: false, error: null, stats: PLAYERS, total: 25, retry: vi.fn() });
+    fetchStub.respond("GET", "/api/players/stats?limit=10&offset=10&sort=name%3Aasc", {
+      body: {
+        limit: 10,
+        offset: 10,
         total: 25,
+        items: [{ playerId: 3, name: "Carol", scoreAverage: 62.1, gamesPlayed: 8 }],
       },
+    });
+    await queryClient.fetchQuery(
+      statsQueries.players({ limit: 10, offset: 10, sortParam: "name:asc" }),
     );
 
     renderPage();
@@ -244,8 +261,8 @@ describe("StatisticsPage", () => {
     expect(screen.getByText(/page 1 of/i)).toBeTruthy();
   });
 
-  it("should first request the params the route warmup prefetches", () => {
-    givenStats({
+  it("should first request the params the route warmup prefetches", async () => {
+    await givenStats({
       loading: false,
       error: null,
       stats: PLAYERS,
@@ -258,8 +275,8 @@ describe("StatisticsPage", () => {
     expect(usePlayerStatsMock).toHaveBeenLastCalledWith(INITIAL_PLAYER_STATS_PARAMS);
   });
 
-  it("should request the average order in score mode", () => {
-    givenStats({
+  it("should request the average order in score mode", async () => {
+    await givenStats({
       loading: false,
       error: null,
       stats: PLAYERS,
@@ -282,8 +299,8 @@ describe("StatisticsPage", () => {
     });
   });
 
-  it("should render rows in the order the server returned them in alphabetical mode", () => {
-    givenStats({
+  it("should render rows in the order the server returned them in alphabetical mode", async () => {
+    await givenStats({
       loading: false,
       error: null,
       stats: [
@@ -301,8 +318,8 @@ describe("StatisticsPage", () => {
     expect(zoe.compareDocumentPosition(adam) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("should display player score average", () => {
-    givenStats({
+  it("should display player score average", async () => {
+    await givenStats({
       loading: false,
       error: null,
       stats: [{ id: 1, playerId: 1, name: "Alice", scoreAverage: 55.5, gamesPlayed: 10 }],
@@ -317,8 +334,8 @@ describe("StatisticsPage", () => {
     expect(screen.getByText("10")).toBeTruthy();
   });
 
-  it("should show each player's avatar left of the name", () => {
-    givenStats({
+  it("should show each player's avatar left of the name", async () => {
+    await givenStats({
       loading: false,
       error: null,
       stats: PLAYERS,
@@ -348,8 +365,8 @@ describe("StatisticsPage", () => {
     ).toBeTruthy();
   });
 
-  it("should show the user icon in the same circle when an avatar fails to load", () => {
-    givenStats({
+  it("should show the user icon in the same circle when an avatar fails to load", async () => {
+    await givenStats({
       loading: false,
       error: null,
       stats: PLAYERS,

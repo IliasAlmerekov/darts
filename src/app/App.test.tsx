@@ -197,7 +197,8 @@ describe("App routing", () => {
     window.history.pushState({}, "", "/summary/42");
     await renderApp();
     expect(await screen.findByRole("button", { name: "Retry" })).toBeTruthy();
-    expect(screen.queryByText("Game Summary")).toBeNull();
+    expect(screen.getByText("Could not load the game on the tablet")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Play Again" })).toBeNull();
     expect(window.location.pathname).toBe("/summary/42");
   });
   it("should register unauthorized navigation and clear it when the app unmounts", async () => {
@@ -217,14 +218,18 @@ describe("App routing", () => {
   });
   it("should schedule selective route warm-up and run cleanup when the app unmounts", async () => {
     const clearTimeoutSpy = vi.spyOn(window, "clearTimeout");
+    const setTimeoutSpy = vi.spyOn(window, "setTimeout");
     fetchStub.respond("GET", "/api/login/success", { status: 401 });
     const { unmount } = await renderApp();
     expect(warmRoutes).toHaveBeenCalledTimes(1);
     expect(prefetch).not.toHaveBeenCalled();
+    const warmUpIndex = setTimeoutSpy.mock.calls.findIndex(([, delay]) => delay === 300);
+    expect(warmUpIndex).toBeGreaterThanOrEqual(0);
+    const warmUpTimer = setTimeoutSpy.mock.results[warmUpIndex]?.value;
     await act(async () => {
       unmount();
     });
-    expect(clearTimeoutSpy).toHaveBeenCalled();
+    expect(clearTimeoutSpy).toHaveBeenCalledWith(warmUpTimer);
   });
   it("should clear the query cache, room, and game stores when unauthorized handler fires", async () => {
     window.history.pushState({}, "", "/start");

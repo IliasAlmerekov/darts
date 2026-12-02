@@ -87,6 +87,8 @@ describe("SelectedPlayerItem", () => {
     renderItem();
 
     const moveButton = screen.getByRole("button", { name: "Move player" });
+    fireEvent.pointerDown(moveButton);
+    expect(onPointerDown).toHaveBeenCalledTimes(1);
     const event = createEvent.contextMenu(moveButton);
     const descriptor = Object.getOwnPropertyDescriptor(Event.prototype, "defaultPrevented");
     const checkedStates: boolean[] = [];

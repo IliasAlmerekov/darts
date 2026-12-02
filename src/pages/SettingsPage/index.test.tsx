@@ -40,7 +40,6 @@ const saveGameSettingsResponse = vi.fn<typeof gameApi.saveGameSettings>();
 const getTabletGameResponse = vi.fn<typeof gameApi.getTabletGame>();
 let getGameSettingsMock: ReturnType<typeof vi.spyOn>;
 let saveGameSettingsMock: ReturnType<typeof vi.spyOn>;
-let setSoundEnabledMock: ReturnType<typeof vi.spyOn>;
 
 function createGameResponse(): GameThrowsResponse {
   return {
@@ -244,7 +243,6 @@ describe("SettingsPage", () => {
     soundPlayer.setSoundEnabled(true);
     getGameSettingsMock = vi.spyOn(gameApi, "getGameSettings");
     saveGameSettingsMock = vi.spyOn(gameApi, "saveGameSettings");
-    setSoundEnabledMock = vi.spyOn(soundPlayer, "setSoundEnabled");
     const fetchStub = createFetchStub();
     vi.stubGlobal("fetch", fetchStub.fetch);
 
@@ -1020,7 +1018,8 @@ describe("SettingsPage", () => {
 
       fireEvent.click(off);
 
-      expect(setSoundEnabledMock).toHaveBeenCalledWith(false);
+      expect(window.localStorage.getItem("darts.soundEnabled")).toBe("false");
+      expect(soundPlayer.isSoundEnabled()).toBe(false);
       expect(off.getAttribute("aria-pressed")).toBe("true");
       expect(on.getAttribute("aria-pressed")).toBe("false");
     });

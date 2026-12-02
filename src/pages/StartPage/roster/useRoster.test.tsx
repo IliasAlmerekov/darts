@@ -7,7 +7,6 @@ import React from "react";
 import { ApiError } from "@/shared/api";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { useRoster, type AddGuestResult } from "./useRoster";
-import { apiClient } from "@/shared/api/client";
 import { createMockResponse } from "@/shared/api/test-utils";
 import { createFetchStub } from "@/test/fetchStub";
 import type { JsonValue } from "@/shared/api/types";
@@ -37,6 +36,11 @@ function responseBody(payload: JsonValue): (...args: unknown[]) => Promise<JsonV
 }
 
 let testQueryClient: QueryClient;
+let fetchStub: ReturnType<typeof createFetchStub>;
+
+function requestsFor(method: string) {
+  return fetchStub.requests.filter((request) => request.method === method);
+}
 
 function Providers({ children }: { children: React.ReactNode }): React.JSX.Element {
   return <QueryClientProvider client={testQueryClient}>{children}</QueryClientProvider>;
@@ -86,10 +90,7 @@ describe("useRoster", () => {
     getResponse.mockReset();
     postResponse.mockReset();
     deleteResponse.mockReset();
-    vi.spyOn(apiClient, "get");
-    vi.spyOn(apiClient, "post");
-    vi.spyOn(apiClient, "delete");
-    const fetchStub = createFetchStub();
+    fetchStub = createFetchStub();
     vi.stubGlobal("fetch", fetchStub.fetch);
 
     async function response(
@@ -518,9 +519,8 @@ describe("useRoster", () => {
     act(() => {
       removal = result.current.remove(1);
     });
-    expect(apiClient.delete).toHaveBeenCalledWith(
-      "/room/5",
-      expect.objectContaining({ query: { playerId: 1 } }),
+    expect(requestsFor("DELETE")).toEqual(
+      expect.arrayContaining([expect.objectContaining({ path: "/api/room/5?playerId=1" })]),
     );
     rerender({ gameId: 6 });
     const error = new Error("network");
@@ -702,11 +702,11 @@ describe("useRoster", () => {
     );
 
     const drag = { active: { id: 2 }, over: { id: 1 } };
-    vi.mocked(apiClient.post).mockClear();
+    const previousPosts = requestsFor("POST").length;
     await act(async () => {
       result.current.reorder(Number(drag.active.id), Number(drag.over?.id));
     });
-    expect(apiClient.post).toHaveBeenCalledTimes(1);
+    expect(requestsFor("POST")).toHaveLength(previousPosts + 1);
   });
 
   it("sends the reordered positions and rolls back when seats are locked", async () => {
@@ -733,20 +733,27 @@ describe("useRoster", () => {
     await act(async () => {
       result.current.reorder(Number(drag.active.id), Number(drag.over?.id));
     });
-    expect(apiClient.post).toHaveBeenCalledWith(
-      "/room/7/positions",
-      {
-        positions: [
-          { playerId: 20, position: 0 },
-          { playerId: 10, position: 1 },
-          { playerId: 30, position: 2 },
-        ],
-      },
-      expect.anything(),
+    expect(requestsFor("POST")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: "/api/room/7/positions",
+          init: expect.objectContaining({
+            body: JSON.stringify({
+              positions: [
+                { playerId: 20, position: 0 },
+                { playerId: 10, position: 1 },
+                { playerId: 30, position: 2 },
+              ],
+            }),
+          }),
+        }),
+      ]),
     );
-    expect(result.current.seats.map(({ id }) => id)).toEqual([10, 20, 30]);
-    expect(revalidate).toHaveBeenCalledOnce();
-    expect(onError).toHaveBeenCalledOnce();
+    await waitFor(() => {
+      expect(result.current.seats.map(({ id }) => id)).toEqual([10, 20, 30]);
+      expect(revalidate).toHaveBeenCalledOnce();
+      expect(onError).toHaveBeenCalledOnce();
+    });
   });
 
   it("keeps a newer reorder when an earlier request fails and merges an SSE update", async () => {
@@ -911,9 +918,13 @@ describe("useRoster", () => {
       await first.promise.catch(() => {});
     });
     await waitFor(() => expect(result.current.seats.map(({ id }) => id)).toEqual([1, 2, 3]));
-    expect(apiClient.get).toHaveBeenCalledWith(
-      "/game/5",
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    expect(requestsFor("GET")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: "/api/game/5",
+          init: expect.objectContaining({ signal: expect.any(AbortSignal) }),
+        }),
+      ]),
     );
   });
 
@@ -960,7 +971,7 @@ describe("useRoster", () => {
       await first.promise;
     });
     await waitFor(() => expect(result.current.seats.map(({ id }) => id)).toEqual([2, 1, 3]));
-    expect(apiClient.get).toHaveBeenCalledOnce();
+    expect(requestsFor("GET")).toHaveLength(1);
   });
 
   it("keeps stream membership when recovery returns an older player list", async () => {
@@ -1034,7 +1045,7 @@ describe("useRoster", () => {
       first.reject(new Error("first"));
       await first.promise.catch(() => {});
     });
-    await waitFor(() => expect(apiClient.get).toHaveBeenCalledOnce());
+    await waitFor(() => expect(requestsFor("GET")).toHaveLength(1));
     act(() =>
       FakeEventSource.last?.dispatch(
         "players",
@@ -1101,7 +1112,7 @@ describe("useRoster", () => {
       first.resolve();
       await first.promise;
     });
-    await waitFor(() => expect(apiClient.get).toHaveBeenCalledOnce());
+    await waitFor(() => expect(requestsFor("GET")).toHaveLength(1));
     await waitFor(() => expect(result.current.seats.map(({ id }) => id)).toEqual([2, 1, 3]));
   });
 
@@ -1132,7 +1143,7 @@ describe("useRoster", () => {
       first.reject(new Error("first"));
       await first.promise.catch(() => {});
     });
-    await waitFor(() => expect(apiClient.get).toHaveBeenCalledOnce());
+    await waitFor(() => expect(requestsFor("GET")).toHaveLength(1));
     await act(async () => result.current.reorder(3, 2));
     await act(async () => {
       read.resolve(
@@ -1194,7 +1205,7 @@ describe("useRoster", () => {
       first.reject(new Error("first"));
       await first.promise.catch(() => {});
     });
-    await waitFor(() => expect(apiClient.get).toHaveBeenCalledOnce());
+    await waitFor(() => expect(requestsFor("GET")).toHaveLength(1));
     await act(async () => {
       await result.current.add({ username: "D" });
     });
@@ -1211,7 +1222,7 @@ describe("useRoster", () => {
       );
       await read.promise;
     });
-    await waitFor(() => expect(apiClient.get).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(requestsFor("GET")).toHaveLength(2));
     await waitFor(() => expect(result.current.seats.map(({ id }) => id)).toEqual([1, 2, 3, 4]));
   });
 
@@ -1490,7 +1501,7 @@ describe("useRoster", () => {
       second.resolve();
       await second.promise;
     });
-    await waitFor(() => expect(apiClient.get).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(requestsFor("GET")).toHaveLength(1));
   });
 
   it("should clear players when SSE sends an empty list", async () => {
@@ -1608,7 +1619,7 @@ describe("useRoster", () => {
       expect(log).toHaveBeenCalledWith("room.players.sse-invalid-payload", {
         context: { raw: malformed },
       });
-      expect(apiClient.get).not.toHaveBeenCalled();
+      expect(requestsFor("GET")).toHaveLength(0);
       expect(stream?.close).not.toHaveBeenCalled();
       expect(FakeEventSource.last).toBe(stream);
 
@@ -1632,7 +1643,7 @@ describe("useRoster", () => {
     const { result } = renderGamePlayers(5);
 
     expect(result.current.seats).toEqual([{ id: 1, name: "Alice", position: 0 }]);
-    expect(apiClient.get).not.toHaveBeenCalled();
+    expect(requestsFor("GET")).toHaveLength(0);
   });
 
   it("should start from the game store when it holds the same game", () => {
@@ -1748,9 +1759,13 @@ describe("useRoster", () => {
     );
     const { result } = renderGamePlayers(5);
     await waitFor(() => {
-      expect(apiClient.get).toHaveBeenCalledWith(
-        "/game/5",
-        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      expect(requestsFor("GET")).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            path: "/api/game/5",
+            init: expect.objectContaining({ signal: expect.any(AbortSignal) }),
+          }),
+        ]),
       );
     });
 

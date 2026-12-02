@@ -15,7 +15,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import * as v from "valibot";
 import { ApiError } from "@/shared/api";
 import type { ThrowAckResponse, UndoAckResponse, GameThrowsResponse } from "@/shared/api/game";
-import * as soundPlayer from "@/shared/services/browser/soundPlayer";
 import * as gameApi from "@/shared/api/game";
 import { createFetchStub } from "@/test/fetchStub";
 import { createMockResponse } from "@/shared/api/test-utils";
@@ -33,7 +32,7 @@ const undoLastThrowResponse = vi.fn<() => Promise<UndoAckResponse>>();
 const updateGameSettingsResponse = vi.fn<() => Promise<gameApi.GameSettingsResponse>>();
 let recordThrowMock: ReturnType<typeof vi.spyOn>;
 let undoLastThrowMock: ReturnType<typeof vi.spyOn>;
-let playSoundMock: ReturnType<typeof vi.spyOn>;
+const playedSounds: string[] = [];
 
 const GAME_ID = 4;
 
@@ -232,7 +231,7 @@ beforeEach(() => {
   updateGameSettingsResponse.mockReset();
   recordThrowMock = vi.spyOn(gameApi, "recordThrow");
   undoLastThrowMock = vi.spyOn(gameApi, "undoLastThrow");
-  playSoundMock = vi.spyOn(soundPlayer, "playSound");
+  playedSounds.length = 0;
   vi.stubGlobal(
     "Audio",
     class {
@@ -240,7 +239,10 @@ beforeEach(() => {
       currentTime = 0;
       readyState = 1;
       error = null;
+      constructor(private readonly src: string) {}
       play() {
+        playedSounds.push(this.src);
+
         return Promise.resolve();
       }
       pause() {}
@@ -607,7 +609,7 @@ describe("GamePage throw sync", () => {
     tap("20");
     tap("Undo");
 
-    expect(playSoundMock).toHaveBeenCalledWith("undo");
+    expect(playedSounds).toContain("/sounds/undo-sound.mp3");
   });
 });
 

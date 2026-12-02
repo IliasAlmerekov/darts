@@ -62,7 +62,7 @@ describe("usePlayerStats", () => {
   });
 
   it("should start with loading true and no data", () => {
-    responseForStats.mockReturnValue(new Promise(() => {})); // never resolves
+    responseForStats.mockReturnValue(new Promise(() => {}));
 
     const { result } = renderHook(
       () => usePlayerStats({ limit: 10, offset: 0, sortParam: "name:asc" }),

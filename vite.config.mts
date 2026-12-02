@@ -39,6 +39,8 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: "jsdom",
       globals: true,
+      unstubGlobals: true,
+      restoreMocks: true,
       include: ["src/**/*.test.{ts,tsx}"],
       // Unit tests expect the default `/api` base, so a VITE_API_BASE_URL
       // from the shell or a .env file must not reach them.

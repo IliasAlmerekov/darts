@@ -14,14 +14,6 @@ interface Props {
   dragEnd?: boolean | undefined;
 }
 
-function handleMoveContextMenu(
-  event: React.MouseEvent<HTMLButtonElement>,
-  listener?: (event: React.MouseEvent<HTMLButtonElement>) => void,
-): void {
-  event.preventDefault();
-  listener?.(event);
-}
-
 function SelectedPlayerItem({ ...props }: Props): React.JSX.Element {
   const {
     attributes,
@@ -59,11 +51,10 @@ function SelectedPlayerItem({ ...props }: Props): React.JSX.Element {
           type="button"
           {...attributes}
           {...listeners}
-          onContextMenu={(event) =>
-            handleMoveContextMenu(event, (contextEvent) => {
-              listeners?.["onContextMenu"]?.(contextEvent);
-            })
-          }
+          onContextMenu={(event) => {
+            event.preventDefault();
+            listeners?.["onContextMenu"]?.(event);
+          }}
           className={styles.moveButton}
           aria-label="Move player"
         >

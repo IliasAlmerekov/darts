@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthenticatedUser } from "@/shared/api/auth";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/shared/query/queryClient";
-import { authQueries } from "@/shared/query/auth.queries";
 import { createFetchStub } from "@/test/fetchStub";
 import { StartPageSkeleton, LoginSuccessSkeleton, UniversalSkeleton } from "@/shared/ui/skeletons";
 import ProtectedRoutes from "./ProtectedRoutes";
@@ -37,9 +36,10 @@ function renderProtectedRoutes(initialPath: string): ReturnType<typeof render> {
 }
 
 describe("ProtectedRoutes", () => {
+  let fetchStub: ReturnType<typeof createFetchStub>;
   beforeEach(() => {
     queryClient.clear();
-    const fetchStub = createFetchStub();
+    fetchStub = createFetchStub();
     fetchStub.respond("GET", "/api/login/success", () => new Promise(() => {}));
     vi.stubGlobal("fetch", fetchStub.fetch);
   });
@@ -65,20 +65,19 @@ describe("ProtectedRoutes", () => {
     expect(actual.container.innerHTML).toBe(expected.container.innerHTML);
   });
 
-  it("should redirect to / when not loading and user is not authenticated", () => {
-    queryClient.setQueryData(authQueries.me().queryKey, null);
+  it("should redirect to / when not loading and user is not authenticated", async () => {
+    fetchStub.respond("GET", "/api/login/success", { status: 401 });
 
     renderProtectedRoutes("/game/42");
 
-    expect(screen.getByText("Login page")).toBeDefined();
+    expect(await screen.findByText("Login page")).toBeDefined();
     expect(screen.queryByTestId("outlet-content")).toBeNull();
   });
 
-  it("should redirect player users to the Player profile when they lack admin permissions", () => {
-    queryClient.setQueryData(
-      authQueries.me().queryKey,
-      buildAuthenticatedUser({ roles: ["ROLE_PLAYER"] }),
-    );
+  it("should redirect player users to the Player profile when they lack admin permissions", async () => {
+    fetchStub.respond("GET", "/api/login/success", {
+      body: buildAuthenticatedUser({ roles: ["ROLE_PLAYER"] }),
+    });
 
     render(
       <QueryClientProvider client={queryClient}>
@@ -97,16 +96,15 @@ describe("ProtectedRoutes", () => {
       </QueryClientProvider>,
     );
 
-    expect(screen.getByText("Player profile")).toBeDefined();
+    expect(await screen.findByText("Player profile")).toBeDefined();
     expect(screen.queryByText("Waiting room")).toBeNull();
     expect(screen.queryByTestId("outlet-content")).toBeNull();
   });
 
-  it("should redirect admin users to /start when they lack player permissions", () => {
-    queryClient.setQueryData(
-      authQueries.me().queryKey,
-      buildAuthenticatedUser({ roles: ["ROLE_ADMIN"] }),
-    );
+  it("should redirect admin users to /start when they lack player permissions", async () => {
+    fetchStub.respond("GET", "/api/login/success", {
+      body: buildAuthenticatedUser({ roles: ["ROLE_ADMIN"] }),
+    });
 
     render(
       <QueryClientProvider client={queryClient}>
@@ -124,31 +122,29 @@ describe("ProtectedRoutes", () => {
       </QueryClientProvider>,
     );
 
-    expect(screen.getByTestId("start-page")).toBeDefined();
+    expect(await screen.findByTestId("start-page")).toBeDefined();
     expect(screen.queryByTestId("outlet-content")).toBeNull();
   });
 
-  it("should redirect users without a known role to the login page", () => {
-    queryClient.setQueryData(
-      authQueries.me().queryKey,
-      buildAuthenticatedUser({ roles: ["ROLE_USER"] }),
-    );
+  it("should redirect users without a known role to the login page", async () => {
+    fetchStub.respond("GET", "/api/login/success", {
+      body: buildAuthenticatedUser({ roles: ["ROLE_USER"] }),
+    });
 
     renderProtectedRoutes("/game/42");
 
-    expect(screen.getByText("Login page")).toBeDefined();
+    expect(await screen.findByText("Login page")).toBeDefined();
     expect(screen.queryByTestId("outlet-content")).toBeNull();
   });
 
-  it("should render Outlet when user has the required role", () => {
-    queryClient.setQueryData(
-      authQueries.me().queryKey,
-      buildAuthenticatedUser({ roles: ["ROLE_ADMIN"] }),
-    );
+  it("should render Outlet when user has the required role", async () => {
+    fetchStub.respond("GET", "/api/login/success", {
+      body: buildAuthenticatedUser({ roles: ["ROLE_ADMIN"] }),
+    });
 
     renderProtectedRoutes("/game/42");
 
-    expect(screen.getByTestId("outlet-content")).toBeDefined();
+    expect(await screen.findByTestId("outlet-content")).toBeDefined();
     expect(screen.queryByText("Login page")).toBeNull();
   });
 });
