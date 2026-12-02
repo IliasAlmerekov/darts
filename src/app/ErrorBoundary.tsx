@@ -54,8 +54,12 @@ export default function ErrorBoundary(): React.JSX.Element {
 
   useEffect(() => {
     // A 404 is an expected answer, not a crash.
-    if (isNotFound) return;
-    if (lastLoggedErrorRef.current?.error === routeError) return;
+    if (isNotFound) {
+      return;
+    }
+    if (lastLoggedErrorRef.current?.error === routeError) {
+      return;
+    }
     lastLoggedErrorRef.current = { error: routeError };
 
     const normalized = normalizeRouteError(routeError);

@@ -35,7 +35,9 @@ export async function runSummaryAction(
   try {
     if (action === "undo") {
       await undoLastThrow(finishedGameId);
-      if (isCurrent()) playSound("undo");
+      if (isCurrent()) {
+        playSound("undo");
+      }
       releaseFinishedGame(finishedGameId);
       return { kind: "navigate", path: ROUTES.game(finishedGameId) };
     }
@@ -49,8 +51,11 @@ export async function runSummaryAction(
       return { kind: "navigate", path: ROUTES.game(rematch.gameId) };
     }
     const rematch = await createRematchGame(finishedGameId);
-    if (isCurrent()) enterRematchLobby(finishedGameId, rematch.gameId);
-    else releaseFinishedGame(finishedGameId);
+    if (isCurrent()) {
+      enterRematchLobby(finishedGameId, rematch.gameId);
+    } else {
+      releaseFinishedGame(finishedGameId);
+    }
     return { kind: "navigate", path: ROUTES.start(rematch.gameId) };
   } catch (error) {
     const failure = error instanceof RematchNotStartedError ? error.cause : error;

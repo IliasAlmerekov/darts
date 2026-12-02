@@ -6,7 +6,7 @@ interface UseGameSummaryNavigationOptions {
   gameId: number | null;
   /** From the game session: the game is finished and every tap is acknowledged. */
   isFinished: boolean;
-  navigate: (to: string, options?: { state?: { finishedGameId: number } }) => void;
+  navigate: (to: string, options?: { state?: { finishedGameId: number } }) => void | Promise<void>;
 }
 
 export function useInteractionSoundUnlock(): void {
@@ -32,7 +32,7 @@ export function useGameSummaryNavigation({
 }: UseGameSummaryNavigationOptions): void {
   useEffect(() => {
     if (isFinished && gameId !== null) {
-      navigate(ROUTES.summary(gameId), { state: { finishedGameId: gameId } });
+      void navigate(ROUTES.summary(gameId), { state: { finishedGameId: gameId } });
     }
   }, [gameId, isFinished, navigate]);
 }

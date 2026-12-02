@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import type { useNavigate } from "react-router-dom";
 import {
   abortGame,
   createRematchGame,
@@ -187,7 +187,7 @@ export function useGameExitFlow({
         invitationLink: rematch.invitationLink,
       });
 
-      navigate(ROUTES.start(rematch.gameId));
+      void navigate(ROUTES.start(rematch.gameId));
     } catch (error) {
       const isFinished =
         isApiErrorCode(error, "GAME_ABORT_NOT_ALLOWED") &&
@@ -200,7 +200,7 @@ export function useGameExitFlow({
 
       if (isFinished) {
         // The last throw finished the game while the overlay was open.
-        navigate(ROUTES.summary(gameId), { state: { finishedGameId: gameId } });
+        void navigate(ROUTES.summary(gameId), { state: { finishedGameId: gameId } });
         return;
       }
 

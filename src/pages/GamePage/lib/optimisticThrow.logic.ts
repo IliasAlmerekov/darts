@@ -313,7 +313,9 @@ export function applyOptimisticUndo(
     activePlayer.isBust = false;
 
     players.forEach((player) => {
-      if (player.score > 0) player.placement = null;
+      if (player.score > 0) {
+        player.placement = null;
+      }
     });
     const winnerReopened = players.some(
       (player) => player.id === currentGameData.winnerId && player.score > 0,
@@ -363,7 +365,9 @@ export function applyOptimisticUndo(
   }
 
   players.forEach((candidate) => {
-    if (candidate.score > 0) candidate.placement = null;
+    if (candidate.score > 0) {
+      candidate.placement = null;
+    }
   });
   const winnerReopened = players.some(
     (candidate) => candidate.id === currentGameData.winnerId && candidate.score > 0,

@@ -41,9 +41,15 @@ function formatThrowLabel(
   isDouble: boolean | undefined,
   isTriple: boolean | undefined,
 ): string | undefined {
-  if (value === undefined) return undefined;
-  if (isDouble) return `D${value}`;
-  if (isTriple) return `T${value}`;
+  if (value === undefined) {
+    return undefined;
+  }
+  if (isDouble) {
+    return `D${value}`;
+  }
+  if (isTriple) {
+    return `T${value}`;
+  }
   return String(value);
 }
 
@@ -65,9 +71,15 @@ function readRoundThrows(round: PlayerRound | undefined): Triple<RoundThrow> {
 }
 
 function findLastShownIndex(labels: Triple<string | undefined>): SlotIndex | undefined {
-  if (labels[2] !== undefined) return 2;
-  if (labels[1] !== undefined) return 1;
-  if (labels[0] !== undefined) return 0;
+  if (labels[2] !== undefined) {
+    return 2;
+  }
+  if (labels[1] !== undefined) {
+    return 1;
+  }
+  if (labels[0] !== undefined) {
+    return 0;
+  }
   return undefined;
 }
 
@@ -91,7 +103,9 @@ export function getPlayerThrowsDisplay({
   // A started round never borrows from the previous one. An empty round shows the previous
   // round's throws only for a player who is waiting for their turn.
   const labels = mapTriple(current, (currentThrow, index) => {
-    if (hasCurrentThrows) return currentThrow.label;
+    if (hasCurrentThrows) {
+      return currentThrow.label;
+    }
     return isActive ? undefined : previous[index].label;
   });
 
@@ -111,8 +125,11 @@ export function getPlayerThrowsDisplay({
 
   // A waiting player's bust round shows the bust icon in every slot after the bust throw.
   let firstBustIconIndex: SlotIndex | undefined;
-  if (!isActive && bustFlags[0]) firstBustIconIndex = 1;
-  else if (!isActive && bustFlags[1]) firstBustIconIndex = 2;
+  if (!isActive && bustFlags[0]) {
+    firstBustIconIndex = 1;
+  } else if (!isActive && bustFlags[1]) {
+    firstBustIconIndex = 2;
+  }
 
   const suggestion =
     isActive && score !== undefined && throwCount !== undefined && mode

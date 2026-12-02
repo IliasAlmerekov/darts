@@ -20,6 +20,6 @@ export function useAuthRedirect(from: string): void {
       return;
     }
 
-    navigate(resolveAuthDestination(user, from));
+    void navigate(resolveAuthDestination(user, from));
   }, [user, from, navigate]);
 }

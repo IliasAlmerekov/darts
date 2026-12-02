@@ -54,8 +54,12 @@ async function take<T extends GameThrowsResponse | GameSummaryResponse>(
   name: string,
 ): Promise<T> {
   const step = steps.shift();
-  if (step === undefined) throw new Error(`No scripted ${name} response`);
-  if (step instanceof Error) throw step;
+  if (step === undefined) {
+    throw new Error(`No scripted ${name} response`);
+  }
+  if (step instanceof Error) {
+    throw step;
+  }
   return typeof step === "function" ? step() : step;
 }
 

@@ -23,7 +23,7 @@ export default function StartPageSkeleton(): React.JSX.Element {
             <div className={clsx(styles.skeleton, styles.skeletonCount)}></div>
           </div>
           <div className={styles.selectedPlayerListScroll}>
-            {[...Array(5)].map((_, index) => (
+            {Array.from({ length: 5 }, (_, index) => (
               <div key={index} className={clsx(styles.skeleton, styles.skeletonPlayerItem)}></div>
             ))}
           </div>

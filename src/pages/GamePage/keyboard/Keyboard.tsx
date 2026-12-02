@@ -19,7 +19,9 @@ function KeyboardComponent({ onThrow, disabled }: KeyboardProps): React.JSX.Elem
   ];
 
   const handleButtonClick = (btn: number | "Double" | "Triple"): void => {
-    if (disabled) return;
+    if (disabled) {
+      return;
+    }
     unlockSounds();
 
     if (btn === "Double") {

@@ -122,7 +122,7 @@ function NavigationBar({ className, tabletGame = null }: NavigationBarProps): Re
 
     // Keep a short window for the sliding indicator to be perceptible.
     navigationTimerRef.current = window.setTimeout(() => {
-      navigate(path);
+      void navigate(path);
     }, 110);
   };
 

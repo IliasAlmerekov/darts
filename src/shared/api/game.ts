@@ -3,11 +3,10 @@ import * as v from "valibot";
 import { apiClient } from "./client";
 import { GAME_ENDPOINT } from "./endpoints";
 import { ApiError } from "./errors";
+import type { gameStatusSchema, playerThrowSchema } from "./schemas";
 import {
-  gameStatusSchema,
   gameThrowsResponseSchema,
   integerSchema,
-  playerThrowSchema,
   successMessageResponseSchema,
   type SuccessMessageResponse,
 } from "./schemas";

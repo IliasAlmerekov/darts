@@ -29,9 +29,15 @@ function renderSuggestion(label: string): React.ReactNode {
 }
 
 function renderSlotContent(slot: ThrowSlot): React.ReactNode {
-  if (slot.kind === "value") return slot.label;
-  if (slot.kind === "suggestion") return renderSuggestion(slot.label);
-  if (slot.kind === "bust-icon") return BUST_ICON;
+  if (slot.kind === "value") {
+    return slot.label;
+  }
+  if (slot.kind === "suggestion") {
+    return renderSuggestion(slot.label);
+  }
+  if (slot.kind === "bust-icon") {
+    return BUST_ICON;
+  }
   return null;
 }
 

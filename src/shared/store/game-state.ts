@@ -11,7 +11,9 @@ export const $gameData: ReadableAtom<GameThrowsResponse | null> = gameDataAtom;
 
 export function acceptGame(game: GameThrowsResponse | null): void {
   gameDataAtom.set(game);
-  if (game === null) return;
+  if (game === null) {
+    return;
+  }
   const settingsKey = gameQueries.settings(game.id).queryKey;
   void queryClient.cancelQueries({ queryKey: settingsKey });
   queryClient.setQueryData(settingsKey, game.settings);
@@ -25,7 +27,9 @@ export function acceptGameSettings(gameId: number, settings: GameSettings): void
   void queryClient.cancelQueries({ queryKey });
   queryClient.setQueryData(queryKey, settings);
   const current = gameDataAtom.get();
-  if (current?.id === gameId) gameDataAtom.set({ ...current, settings });
+  if (current?.id === gameId) {
+    gameDataAtom.set({ ...current, settings });
+  }
 }
 
 export function resetGameStore(): void {

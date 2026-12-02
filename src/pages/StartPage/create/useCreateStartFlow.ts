@@ -62,7 +62,7 @@ export function useCreateStartFlow({
       const settings = await getGameSettings(gameId);
 
       await startLobbyGame(gameId, settings);
-      navigate(ROUTES.game(gameId));
+      void navigate(ROUTES.game(gameId));
     } catch (error) {
       setPageError(toUserErrorMessage(error, "Could not start game. Please try again."));
     } finally {
@@ -92,7 +92,7 @@ export function useCreateStartFlow({
       setCurrentGameId(response.gameId);
       // The new room is the tablet game now, so the next route reads it again.
       void client.invalidateQueries({ queryKey: gameQueries.tablet().queryKey });
-      navigate(ROUTES.start(response.gameId));
+      void navigate(ROUTES.start(response.gameId));
     } catch (error) {
       setPageError(toUserErrorMessage(error, "Could not create a new game. Please try again."));
     } finally {

@@ -88,7 +88,9 @@ export function useGameSettings(): UseGameSettingsResult {
       const { queryKey } = gameQueries.settings(gameId);
       const previous = queryClient.getQueryData(queryKey);
       const pendingGameIds = pendingSaveGameIdsRef.current;
-      if (previous === undefined || pendingGameIds.has(gameId)) return;
+      if (previous === undefined || pendingGameIds.has(gameId)) {
+        return;
+      }
 
       const syncPendingSaves = (): void => setPendingSaveGameIds(new Set(pendingGameIds));
       pendingGameIds.add(gameId);
@@ -124,7 +126,9 @@ export function useGameSettings(): UseGameSettingsResult {
 
   const selectGameMode = useCallback(
     (id: string | number): void => {
-      if (!isGameMode(id)) return;
+      if (!isGameMode(id)) {
+        return;
+      }
 
       if (routeGameId === null) {
         setPreCreateGameSettings({ ...$preCreateGameSettings.get(), ...toGameModeFlags(id) });
@@ -143,7 +147,9 @@ export function useGameSettings(): UseGameSettingsResult {
 
   const selectPoints = useCallback(
     (id: string | number): void => {
-      if (!isStartScore(id)) return;
+      if (!isStartScore(id)) {
+        return;
+      }
 
       if (routeGameId === null) {
         setPreCreateGameSettings({ ...$preCreateGameSettings.get(), startScore: id });
@@ -171,7 +177,9 @@ export function useGameSettings(): UseGameSettingsResult {
         ? toUserErrorMessage(loadError, "Please try again.")
         : null,
     retryLoad: () => {
-      if (routeGameId !== null) void refetch();
+      if (routeGameId !== null) {
+        void refetch();
+      }
     },
     saveErrorMessage: saveError?.message ?? null,
     selectGameMode,

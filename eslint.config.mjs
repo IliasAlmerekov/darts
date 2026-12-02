@@ -103,7 +103,8 @@ export default [
         "error",
         { "ts-expect-error": true, "ts-ignore": true, "ts-nocheck": true },
       ],
-      "@typescript-eslint/consistent-type-imports": "error",
+      // vi.mock factories type importOriginal with typeof import("..."), as Vitest documents.
+      "@typescript-eslint/consistent-type-imports": ["error", { disallowTypeAnnotations: false }],
       "@typescript-eslint/no-confusing-non-null-assertion": "error",
       "@typescript-eslint/no-floating-promises": "error",
       "@typescript-eslint/no-implied-eval": "error",
@@ -122,7 +123,11 @@ export default [
       "@typescript-eslint/no-unsafe-member-access": "error",
       "@typescript-eslint/no-unsafe-return": "error",
       "@typescript-eslint/no-unsafe-type-assertion": "error",
-      "@typescript-eslint/only-throw-error": "error",
+      // React Router loaders throw a Response (notFound, redirect) on purpose.
+      "@typescript-eslint/only-throw-error": [
+        "error",
+        { allow: [{ from: "lib", name: "Response" }] },
+      ],
       "@typescript-eslint/prefer-promise-reject-errors": "error",
       "@typescript-eslint/require-array-sort-compare": "error",
       "@typescript-eslint/return-await": ["error", "error-handling-correctness-only"],

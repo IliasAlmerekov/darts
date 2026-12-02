@@ -112,7 +112,9 @@ export function useGuestFlow({
       const result = await addGuest(trimmedUsername);
       switch (result.status) {
         case "added":
-          if (isCurrentGame(gameId)) closeGuestOverlay();
+          if (isCurrentGame(gameId)) {
+            closeGuestOverlay();
+          }
           return;
         case "stale":
           // The route moved to another game while the request ran: its answer is not for this page.

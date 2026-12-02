@@ -1,5 +1,6 @@
 import clsx from "clsx";
-import { Link, To } from "react-router-dom";
+import type { To } from "react-router-dom";
+import { Link } from "react-router-dom";
 import styles from "./Button.module.css";
 
 interface ButtonProps {
@@ -66,7 +67,7 @@ function Button({
     );
   }
   return (
-    <button className={buttonClasses} onClick={handleClick} disabled={disabled}>
+    <button type="button" className={buttonClasses} onClick={handleClick} disabled={disabled}>
       {buttonContent}
     </button>
   );

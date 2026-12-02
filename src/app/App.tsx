@@ -73,7 +73,7 @@ function UnauthorizedNavigationBridge(): null {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       clearClientSession();
-      navigate(ROUTES.login, { state: { from: window.location.pathname }, replace: true });
+      void navigate(ROUTES.login, { state: { from: window.location.pathname }, replace: true });
     });
 
     return () => {

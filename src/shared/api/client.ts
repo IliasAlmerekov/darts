@@ -80,7 +80,7 @@ function buildUrl(endpoint: string, query?: QueryParams): string {
 
   if (query) {
     for (const [key, value] of Object.entries(query)) {
-      if (value != null) {
+      if (value !== null && value !== undefined) {
         url.searchParams.set(key, String(value));
       }
     }
@@ -89,13 +89,12 @@ function buildUrl(endpoint: string, query?: QueryParams): string {
   return url.toString();
 }
 
+function isRawBody(body: unknown): body is string | FormData | Blob {
+  return typeof body === "string" || body instanceof FormData || body instanceof Blob;
+}
+
 function isJsonBody(body: unknown): boolean {
-  return (
-    body != null &&
-    typeof body !== "string" &&
-    !(body instanceof FormData) &&
-    !(body instanceof Blob)
-  );
+  return body !== null && body !== undefined && !isRawBody(body);
 }
 
 function getErrorMessage(data: unknown, fallback: string): string {
@@ -129,11 +128,18 @@ async function parseResponseData(response: Response): Promise<unknown> {
 // abort reason, and also settles a stalled body that never reacts to the abort.
 function readResponseData(response: Response, signal: AbortSignal): Promise<unknown> {
   const abortRejection = new Promise<never>((_resolve, reject) => {
+    // The abort reason passes through as is: request() tells its own timeout by TIMEOUT_REASON.
     if (signal.aborted) {
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- see above
       reject(signal.reason);
       return;
     }
-    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    signal.addEventListener(
+      "abort",
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- see above
+      () => reject(signal.reason),
+      { once: true },
+    );
   });
 
   return Promise.race([parseResponseData(response), abortRejection]);
@@ -213,8 +219,8 @@ async function request<TSchema extends ResponseSchema>(
     signal: controller.signal,
   };
 
-  if (body != null && method !== "GET") {
-    fetchConfig.body = isJsonBody(body) ? JSON.stringify(body) : (body as BodyInit); // safe: BodyInit accepts any serializable value
+  if (body !== null && body !== undefined && method !== "GET") {
+    fetchConfig.body = isRawBody(body) ? body : JSON.stringify(body);
   }
 
   const url = buildUrl(endpoint, query);

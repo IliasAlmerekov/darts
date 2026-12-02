@@ -433,13 +433,16 @@ export function createGameSession(options: Options): GameSessionController {
   let finishError: string | null = null;
   let disposed = false;
   function notify(): void {
-    if (!disposed) listeners.forEach((listener) => listener());
+    if (!disposed) {
+      listeners.forEach((listener) => listener());
+    }
   }
   function commit(next: GameSession): void {
     const previous = state;
     state = next;
-    if (next.confirmed !== previous.confirmed || next.pending !== previous.pending)
+    if (next.confirmed !== previous.confirmed || next.pending !== previous.pending) {
       onGameChange(getShownGame(next));
+    }
     if (
       getGameSessionView(next).shouldShowFinishOverlay &&
       !getGameSessionView(previous).shouldShowFinishOverlay
@@ -474,17 +477,26 @@ export function createGameSession(options: Options): GameSessionController {
     }
     try {
       const game = await transport.loadGame(gameId, controller.signal);
-      if (disposed) return;
-      if (game.id !== gameId) throw new Error("Game response does not match the requested game");
+      if (disposed) {
+        return;
+      }
+      if (game.id !== gameId) {
+        throw new Error("Game response does not match the requested game");
+      }
       commit(applyReloadedGame(state, game));
     } catch (caught) {
-      if (disposed) return;
+      if (disposed) {
+        return;
+      }
       if (first) {
         const fetchError =
           caught instanceof Error ? caught : new Error("Failed to fetch game data");
         log.error("game.fetch.failed", { context: { gameId }, error: fetchError });
-        if (state.confirmed !== null) commit(markFirstLoadFailed(state));
-        else error = fetchError;
+        if (state.confirmed !== null) {
+          commit(markFirstLoadFailed(state));
+        } else {
+          error = fetchError;
+        }
       } else {
         log.error("game.sync.reload.failed", { context: { gameId }, error: caught });
         commit(markSessionOffline(state));
@@ -508,11 +520,15 @@ export function createGameSession(options: Options): GameSessionController {
         let applied: GameSession | null;
         if (next.op.kind === "throw") {
           const ack = await transport.recordThrow(gameId, toThrowRequest(next.op));
-          if (disposed) return;
+          if (disposed) {
+            return;
+          }
           applied = applyThrowAck(state, ack);
         } else {
           const ack = await transport.undoLastThrow(gameId);
-          if (disposed) return;
+          if (disposed) {
+            return;
+          }
           applied = applyUndoResponse(state, ack);
         }
         if (applied === null) {
@@ -522,7 +538,9 @@ export function createGameSession(options: Options): GameSessionController {
         }
         commit(applied);
       } catch (caught) {
-        if (disposed) return;
+        if (disposed) {
+          return;
+        }
         log.error("game.sync.failed", { context: { gameId, op: next.op.kind }, error: caught });
         recover();
         return;
@@ -530,7 +548,9 @@ export function createGameSession(options: Options): GameSessionController {
     }
   }
   function throwDart(value: string | number): void {
-    if (disposed || !getView().canThrow) return;
+    if (disposed || !getView().canThrow) {
+      return;
+    }
     try {
       const next = enqueueThrow(state, value);
       if (next !== null) {
@@ -548,18 +568,24 @@ export function createGameSession(options: Options): GameSessionController {
     }
   }
   function undo(): void {
-    if (disposed || !getView().canUndo) return;
+    if (disposed || !getView().canUndo) {
+      return;
+    }
     commit(enqueueUndo(state));
     playSound("undo");
     void sendNext();
   }
   function continueGame(): void {
-    if (disposed || finishPending) return;
+    if (disposed || finishPending) {
+      return;
+    }
     finishError = null;
     commit(closeFinishOverlay(state));
   }
   function undoFromOverlay(): void {
-    if (disposed || finishPending) return;
+    if (disposed || finishPending) {
+      return;
+    }
     finishError = null;
     const previous = state;
     const next = undoOverlay(state);
@@ -570,17 +596,23 @@ export function createGameSession(options: Options): GameSessionController {
     }
   }
   async function finishGame(): Promise<void> {
-    if (disposed || finishPending || !getGameSessionView(state).canFinishGame) return;
+    if (disposed || finishPending || !getGameSessionView(state).canFinishGame) {
+      return;
+    }
     finishPending = true;
     finishError = null;
     notify();
     try {
       const summary = await transport.finishGame(gameId, controller.signal);
-      if (disposed) return;
+      if (disposed) {
+        return;
+      }
       onFinished(summary);
       commit(markGameFinished(state));
     } catch (caught) {
-      if (disposed) return;
+      if (disposed) {
+        return;
+      }
       finishPending = false;
       log.error("game.finish.failed", { context: { gameId }, error: caught });
       finishError = toUserErrorMessage(caught, "Could not finish the game. Please try again.");
@@ -588,13 +620,17 @@ export function createGameSession(options: Options): GameSessionController {
     }
   }
   function retry(): void {
-    if (disposed) return;
+    if (disposed) {
+      return;
+    }
     const first = state.recovery !== "offline";
     commit(retrySession(state));
     void load(first);
   }
   function updateSettings(settings: GameSettings): void {
-    if (disposed) return;
+    if (disposed) {
+      return;
+    }
     commit(applySessionSettings(state, settings));
   }
   void load(true);

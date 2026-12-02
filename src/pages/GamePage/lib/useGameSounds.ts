@@ -44,7 +44,9 @@ function getLastThrow(player: GameThrowsResponse["players"][number]): ThrowLike 
 
 function createThrowKey(game: GameThrowsResponse, playerId: number): string | null {
   const player = game.players.find((p) => p.id === playerId);
-  if (!player) return null;
+  if (!player) {
+    return null;
+  }
 
   const count = getPlayerThrowCount(player);
   const lastThrow = getLastThrow(player);
@@ -109,7 +111,9 @@ export function useGameSounds(gameData: GameThrowsResponse | null): void {
     const bustingPlayerId =
       gameData.players.find((nextPlayer) => {
         const prevPlayer = previousGame.players.find((p) => p.id === nextPlayer.id);
-        if (!prevPlayer) return false;
+        if (!prevPlayer) {
+          return false;
+        }
         return !prevPlayer.isBust && nextPlayer.isBust;
       })?.id ?? null;
 
@@ -127,7 +131,9 @@ export function useGameSounds(gameData: GameThrowsResponse | null): void {
     const increasedPlayerId =
       gameData.players.find((nextPlayer) => {
         const prevPlayer = previousGame.players.find((p) => p.id === nextPlayer.id);
-        if (!prevPlayer) return false;
+        if (!prevPlayer) {
+          return false;
+        }
         return getPlayerThrowCount(nextPlayer) > getPlayerThrowCount(prevPlayer);
       })?.id ?? null;
 

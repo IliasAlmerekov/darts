@@ -85,7 +85,9 @@ export function PaginationLink({
           return;
         }
 
-        if (isModifiedEvent(e)) return;
+        if (isModifiedEvent(e)) {
+          return;
+        }
         if (onClick) {
           e.preventDefault();
           onClick(e);
