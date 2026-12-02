@@ -142,8 +142,11 @@ Stylelint is configured in `.stylelintrc.json` with `stylelint-config-standard`.
 
 ## Verification
 
-Stylelint catches syntax and standard CSS issues. These checks cover project-specific
-styling boundaries; a clean run of all five prints nothing.
+Stylelint catches syntax and standard CSS issues. `npm run eslint` checks the styling
+boundaries in TypeScript through the local rules in `eslint/conventions.mjs`: global CSS imports outside `src/index.tsx` and
+`src/app/App.tsx`, global string classes in `className`, and CSS Modules imported from
+another folder, except a page section importing its page's module. Two checks stay manual;
+a clean run of both prints nothing.
 
 **1. No non-module CSS files besides `index.css`**:
 
@@ -151,29 +154,7 @@ styling boundaries; a clean run of all five prints nothing.
 rg --files src -g '*.css' -g '!*.module.css' -g '!src/app/styles/index.css'
 ```
 
-**2. No non-module CSS imports outside app bootstrap**:
-
-```bash
-rg -n '^import .*\.css' src --glob '*.{ts,tsx}' --glob '!src/index.tsx' --glob '!src/app/App.tsx' | rg -v '\.module\.css'
-```
-
-**3. No global string classes in JSX**:
-
-```bash
-rg -n "className=\{?[\"'][A-Za-z]" src --glob '*.tsx'
-```
-
-**4. No CSS Module imported from another folder**, except page sections importing their
-page's module:
-
-```bash
-rg -n 'from "(@/|\.\./)[^"]*\.module\.css"' src/pages src/shared \
-  | rg -v '^src/pages/[^/]+/components/[^/:]+:[0-9]+:import styles from "\.\./[A-Za-z]+\.module\.css";$'
-```
-
-`src/app/` files import their own modules through `@/app/...`, so the check skips `src/app/`.
-
-**5. No `:global` in CSS Modules**:
+**2. No `:global` in CSS Modules**:
 
 ```bash
 rg -n ':global' src --glob '*.module.css'

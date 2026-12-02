@@ -211,30 +211,13 @@ Rules:
 
 ## Verification
 
-ESLint enforces the dependency rule. The checks below cover what ESLint does not.
+`npm run eslint` enforces the dependency rule, deep imports into `shared/api`, `shared/ui`
+and `shared/types` from production code, and `*.test-support` imports outside test files,
+through `no-restricted-imports` and the local rules in `eslint/conventions.mjs`. One check is still manual.
 
-**1. Structural integrity** -- only the documented top-level entries exist:
+**Structural integrity** -- only the documented top-level entries exist:
 
 ```bash
 ls src/
 # expected: app  assets  index.tsx  pages  shared  test  vite-env.d.ts
 ```
-
-**2. Forbidden deep imports** -- API internals, `shared/ui` component files, and
-`shared/types` files reached from production code:
-
-```bash
-rg -n -g '!**/*.test.{ts,tsx}' -g '!src/shared/api/**' \
-  -e 'from "@/shared/api/(client|errors|types|endpoints|schemas|throws|rematch)"' \
-  -e 'from "@/shared/ui/[^/"]+/' \
-  -e 'from "@/(shared/)?types/' \
-  src
-```
-
-**3. Test-support imports outside test files:**
-
-```bash
-rg -n 'from "[^"]*\.test-support"' src -g '!**/*.test.{ts,tsx}'
-```
-
-A clean run of (2) and (3) prints nothing.

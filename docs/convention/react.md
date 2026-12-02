@@ -109,23 +109,7 @@ The router itself is in `architecture.md`. The components under `src/app/`:
 
 ## Verification
 
-ESLint (`react`, `react-hooks`, `jsx-a11y`) and TypeScript catch most rules. A clean run of
-each command prints nothing.
-
-**1. `useLayoutEffect` outside the wrapper file:**
-
-```bash
-rg -n '\buseLayoutEffect\b' src --glob '!src/shared/lib/useIsomorphicLayoutEffect.ts' --glob '!**/*.test.{ts,tsx}'
-```
-
-**2. Index keys outside the skeleton exception:**
-
-```bash
-rg -n 'key=\{(index|i|idx)\}' src --glob '!src/shared/ui/skeletons/**'
-```
-
-**3. Hook return shapes named `...Return` or declared with `type`:**
-
-```bash
-rg -n '\b(interface|type) \w*Return\b|\btype Use\w+Result\b' src
-```
+`npm run eslint` and TypeScript check these rules. Beyond the `react`, `react-hooks` and
+`jsx-a11y` presets, the local rules in `eslint/conventions.mjs` reject `useLayoutEffect` outside its wrapper and hook return
+shapes named `...Return` or declared with `type`, and `react/no-array-index-key` rejects index
+keys outside `src/shared/ui/skeletons/`.

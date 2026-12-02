@@ -17,7 +17,10 @@ question open, inspect the backend controllers using the sibling path resolved t
 Before changing code, read every file in `docs/convention/` that the table maps to your
 change. The conventions win over current code: fix the code, keep the rule. A domain the
 table lacks follows the neighbouring code; ask the user only when the code has no precedent.
-Collect the relevant `## Verification` checks and run their union once.
+Collect the relevant `## Verification` checks and run their union once. A new rule that a
+code pattern can express becomes a rule in `eslint/conventions.mjs`, with a reported and an
+allowed case in `src/test/architecture/convention-rules.test.ts`; `## Verification` keeps the
+checks that lint cannot express.
 
 | File              | Read when you...                                                                    |
 | ----------------- | ----------------------------------------------------------------------------------- |

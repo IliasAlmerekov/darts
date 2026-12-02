@@ -133,22 +133,6 @@ Rules:
 
 ## Verification
 
-A clean run of each command prints nothing.
-
-**1. No raw console calls in production source:**
-
-```bash
-rg -n '\bconsole\.\w+' src --glob '*.{ts,tsx}' --glob '!**/*.test.{ts,tsx}'
-```
-
-**2. No deep imports from the HTTP error internals:**
-
-```bash
-rg -n -F '@/shared/api/errors' src --glob '*.{ts,tsx}' --glob '!**/*.test.{ts,tsx}'
-```
-
-**3. No `ApiError` subclasses outside the API hierarchy:**
-
-```bash
-rg -n 'extends ApiError' src --glob '*.{ts,tsx}' --glob '!src/shared/api/errors.ts' --glob '!**/*.test.{ts,tsx}'
-```
+`npm run eslint` checks these rules: `no-console` rejects console calls, and the local rules in `eslint/conventions.mjs`
+reject deep imports from `@/shared/api/errors` and `ApiError` subclasses outside
+`src/shared/api/errors.ts`.

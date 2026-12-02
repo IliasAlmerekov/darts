@@ -141,12 +141,6 @@ Promote component state to a store only when two unrelated pages need it.
 
 ## Verification
 
-ESLint and TypeScript catch most violations because `ReadableAtom` removes `.set` from
-the public type. This check covers the case where someone bypasses that typing with an
-`as` cast -- `.set()` on a `$`-atom outside `src/shared/store/`:
-
-```bash
-rg -n '\$[A-Za-z_]\w*\.set\(' src --glob '!src/shared/store/**'
-```
-
-A clean run prints nothing.
+TypeScript removes `.set` from the public type of a `ReadableAtom`. For a value cast past
+that type, the local rules in `eslint/conventions.mjs` reject `.set()` on a `$`-atom outside `src/shared/store/`, so
+`npm run eslint` reports it.
