@@ -27,9 +27,13 @@ vi.mock("@/shared/services/browser/clientLogger", () => ({
 
 // Vite inlines small SVGs as data URLs; file names keep the icon assertions readable.
 vi.mock("@/assets/icons/user-blue.svg", () => ({ default: "user-blue.svg" }));
+
 vi.mock("@/assets/icons/gamepad.svg", () => ({ default: "gamepad.svg" }));
+
 vi.mock("@/assets/icons/trophy.svg", () => ({ default: "trophy.svg" }));
+
 vi.mock("@/assets/icons/bar-chart.svg", () => ({ default: "bar-chart.svg" }));
+
 vi.mock("@/assets/icons/target.svg", () => ({ default: "target.svg" }));
 
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -63,11 +67,13 @@ function renderPage(search = ""): Router {
     ],
     { initialEntries: [`${ROUTES.playerProfile}${search}`] },
   );
+
   render(
     <QueryClientProvider client={createQueryClient()}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+
   return router;
 }
 
@@ -116,6 +122,7 @@ function pointTitles(chart: HTMLElement): string[] {
 function avatarImages(): HTMLElement[] {
   const card = screen.getByRole("region", { name: "Player stats" });
   const name = within(card).getByRole("heading", { level: 2 });
+
   return within(card)
     .getAllByRole("presentation")
     .filter((image) => image.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -147,15 +154,19 @@ function dotsInField(field: HitDot["field"]): Element[] {
     const x = Number(dot.getAttribute("cx"));
     const y = Number(dot.getAttribute("cy"));
     const radius = Math.hypot(x, y);
+
     if (field === "BULLSEYE") {
       return radius < 6.4;
     }
+
     if (field === "BULL") {
       return radius >= 6.4 && radius < 16;
     }
+
     const angle = ((Math.atan2(x, -y) * 180) / Math.PI + 369) % 360;
     const segment = BOARD_ORDER[Math.floor(angle / 18)];
     const ring = radius >= 162 && radius <= 170 ? "D" : radius >= 99 && radius <= 107 ? "T" : "S";
+
     return radius >= 16 && radius <= 170 && `${ring}${segment}` === field;
   });
 }
@@ -225,9 +236,11 @@ describe("PlayerProfilePage", () => {
   it("shows the user icon in the circle when the avatar fails to load", () => {
     renderPage();
     const [avatar] = avatarImages();
+
     if (avatar === undefined) {
       throw new Error("avatar image missing");
     }
+
     expect(avatar.getAttribute("src")).toBe("/api/player/42/avatar");
 
     fireEvent.error(avatar);
@@ -253,15 +266,18 @@ describe("PlayerProfilePage", () => {
     renderPage("?tab=history");
 
     const history = await screen.findByRole("list", { name: "Recent games" });
+
     const games = within(history)
       .getAllByRole("listitem")
       .filter((item) => item.parentElement === history);
 
     expect(games).toHaveLength(2);
     const [firstGame, secondGame] = games;
+
     if (firstGame === undefined || secondGame === undefined) {
       return;
     }
+
     expect(within(firstGame).getByRole("paragraph").textContent).toBe(
       "20 Oct 2026, 18:42 · 2nd of 2 · Ø AVG 45.25",
     );
@@ -298,6 +314,7 @@ describe("PlayerProfilePage", () => {
     renderPage("?tab=history");
 
     const history = await screen.findByRole("list", { name: "Recent games" });
+
     for (const label of ["2. Alice (you)", "1. Alice (you)", "2. Guest"]) {
       const [entry] = within(history).getAllByText(label);
       expect(entry?.tagName).toBe("LI");
@@ -440,6 +457,7 @@ describe("PlayerProfilePage", () => {
       ["T19", 20],
       ["S5", 10],
     ]);
+
     vi.mocked(getPlayerProfile).mockResolvedValue(
       buildProfile({
         stats: buildPlayerProfileStats({
@@ -458,9 +476,11 @@ describe("PlayerProfilePage", () => {
       await screen.findByRole("group", { name: "Dartboard heatmap of all games" }),
     ).toBeTruthy();
     expect(hitDots()).toHaveLength(100);
+
     for (const field of BOARD_FIELDS) {
       expect(dotsInField(field), field).toHaveLength(hits.get(field) ?? 0);
     }
+
     expect(block("Hit distribution").querySelectorAll("[filter]")).toHaveLength(0);
   });
 
@@ -470,6 +490,7 @@ describe("PlayerProfilePage", () => {
       field,
       hits: field.startsWith("T") ? 2 : field.startsWith("D") ? 3 : 0,
     }));
+
     vi.mocked(getPlayerProfile).mockResolvedValue(
       buildProfile({ stats: buildPlayerProfileStats({ hitDistribution }) }),
     );
@@ -482,6 +503,7 @@ describe("PlayerProfilePage", () => {
       const radius = Math.hypot(Number(dot.getAttribute("cx")), Number(dot.getAttribute("cy")));
       // The dot's centre keeps 2.3 mm from the ring's edges; the drawn dot may reach past them.
       const edge = 2.3;
+
       return radius - edge >= inner - 1e-9 && radius + edge <= outer + 1e-9;
     };
 
@@ -516,18 +538,22 @@ describe("PlayerProfilePage", () => {
       "S5",
       "BULLSEYE",
     ]);
+
     // The fill follows the step: T20 is Very high, S5 Medium, D16 Low.
     const classOf = (field: string): string | null =>
       heatFields()
         .find((element) => element.getAttribute("data-field") === field)
         ?.getAttribute("class") ?? null;
+
     expect(classOf("T20")).not.toBe(classOf("S5"));
     expect(classOf("S5")).not.toBe(classOf("D16"));
+
     // The board keeps all 82 of its own fields under the blue layers: 4 per segment and the
     // two centre fields, so the board still reads as a dartboard.
     const boardPaths = screen
       .getByRole("group", { name: "Dartboard heatmap of all games" })
       .querySelectorAll("path:not([data-field])");
+
     expect(boardPaths).toHaveLength(82);
     // ...each in its own colour: dark and light singles, red and green rings.
     const colours = new Set(Array.from(boardPaths, (path) => path.getAttribute("class")));
@@ -757,6 +783,7 @@ describe("PlayerProfilePage", () => {
       ...screen.getByRole("region", { name: "Player stats" }).querySelectorAll("img"),
       ...screen.getByRole("tabpanel", { name: "Overview" }).querySelectorAll("img"),
     ];
+
     expect(new Set(profileImages.map((image) => image.getAttribute("src")))).toEqual(
       new Set([
         "/api/player/42/avatar",

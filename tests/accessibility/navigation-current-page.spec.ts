@@ -17,8 +17,10 @@ const tabUntilFocused = async (page: Page, target: Locator): Promise<void> => {
     if (await target.evaluate((element) => element === document.activeElement)) {
       return;
     }
+
     await page.keyboard.press("Tab");
   }
+
   await expect(target).toBeFocused();
 };
 

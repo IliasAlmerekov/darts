@@ -77,6 +77,7 @@ function createAudioMock(options?: {
 
 async function loadSoundPlayerModule() {
   vi.resetModules();
+
   return import("./soundPlayer");
 }
 
@@ -236,9 +237,11 @@ describe("soundPlayer", () => {
 
   it("keeps sound on when the device storage cannot be read", async () => {
     vi.stubGlobal("Audio", createAudioMock({ readyState: 1 }));
+
     const getItem = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new DOMException("denied", "SecurityError");
     });
+
     const { isSoundEnabled } = await loadSoundPlayerModule();
 
     expect(isSoundEnabled()).toBe(true);
@@ -260,9 +263,11 @@ describe("soundPlayer", () => {
 
   it("logs an unexpected storage read failure and keeps sound on", async () => {
     vi.stubGlobal("Audio", createAudioMock({ readyState: 1 }));
+
     const getItem = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new Error("storage broken");
     });
+
     const { isSoundEnabled } = await loadSoundPlayerModule();
     getItem.mockRestore();
 
@@ -275,6 +280,7 @@ describe("soundPlayer", () => {
   it("keeps sound off until a reload and logs when the choice cannot be saved", async () => {
     vi.stubGlobal("Audio", createAudioMock({ readyState: 1 }));
     const { isSoundEnabled, setSoundEnabled } = await loadSoundPlayerModule();
+
     const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("quota exceeded");
     });
@@ -290,8 +296,10 @@ describe("soundPlayer", () => {
 
   it("tells subscribers when sound is turned on or off, here or in another tab", async () => {
     vi.stubGlobal("Audio", createAudioMock({ readyState: 1 }));
+
     const { isSoundEnabled, setSoundEnabled, subscribeSoundEnabled } =
       await loadSoundPlayerModule();
+
     const seen: boolean[] = [];
     const unsubscribe = subscribeSoundEnabled(() => seen.push(isSoundEnabled()));
 
@@ -343,9 +351,11 @@ describe("soundPlayer", () => {
 
     playSound("win");
     const failed = audioInstances.find((audio) => audio.src === "/sounds/win-sound.mp3");
+
     if (failed === undefined) {
       throw new Error("win audio missing");
     }
+
     // The tablet was offline, so the browser could not fetch the file (MEDIA_ERR_SRC_NOT_SUPPORTED).
     failed.error = { code: 4 };
 
@@ -368,6 +378,7 @@ describe("soundPlayer", () => {
   it("waits for metadata once per element, however often a sound that has not loaded is replayed", async () => {
     vi.stubGlobal("Audio", createAudioMock());
     const { playSound } = await loadSoundPlayerModule();
+
     const metadataWaits = (audio: AudioInstance | undefined) =>
       audio?.addEventListener.mock.calls.filter(([type]) => type === "loadedmetadata") ?? [];
 
@@ -375,6 +386,7 @@ describe("soundPlayer", () => {
     for (let i = 0; i < 7; i += 1) {
       playSound("throw");
     }
+
     const first = audioInstances[1];
     expect(metadataWaits(first)).toHaveLength(1);
 
@@ -382,10 +394,13 @@ describe("soundPlayer", () => {
     if (first === undefined) {
       throw new Error("throw audio missing");
     }
+
     const onMetadata = metadataWaits(first)[0]?.[1];
+
     if (onMetadata === undefined) {
       throw new Error("metadata listener missing");
     }
+
     first.readyState = 1;
     onMetadata();
     expect(first.currentTime).toBe(2.3);
@@ -405,9 +420,11 @@ describe("soundPlayer", () => {
 
     playSound("error");
     const first = audioInstances[1];
+
     if (first) {
       first.currentTime = 1.5;
     }
+
     playSound("error");
     playSound("error");
     playSound("error");

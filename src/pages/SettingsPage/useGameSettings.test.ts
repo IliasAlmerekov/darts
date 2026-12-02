@@ -28,6 +28,7 @@ import { useGameSettings } from "./useGameSettings";
 
 const getGameSettingsMock = vi.fn();
 const saveGameSettingsMock = vi.fn();
+
 interface RouteParams {
   id?: string;
 }
@@ -69,10 +70,12 @@ interface Deferred<T> {
 function deferred<T>(): Deferred<T> {
   let resolve: (value: T) => void = () => {};
   let reject: (cause: unknown) => void = () => {};
+
   const promise = new Promise<T>((res, rej) => {
     resolve = res;
     reject = rej;
   });
+
   return { promise, resolve, reject };
 }
 
@@ -87,6 +90,7 @@ async function renderLoadedHook(): Promise<
   await waitFor(() => {
     expect(hook.result.current.selectedPoints).not.toBeNull();
   });
+
   return hook;
 }
 

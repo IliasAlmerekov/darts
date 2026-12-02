@@ -9,9 +9,12 @@ import type { BoardField, HitDistribution, NumberField } from "./hitFrequency";
 const BOARD_ORDER = [
   20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5,
 ] as const;
+
 const HALF_SEGMENT = 9;
+
 // How far a dot's centre keeps from every edge of its board field.
 const DOT_EDGE = 2.3;
+
 // Ring radii in board millimetres.
 const RINGS = {
   // A disc: a dot may cover the centre point.
@@ -22,6 +25,7 @@ const RINGS = {
   outerSingle: [107, 162],
   double: [162, 170],
 } as const;
+
 // Floating-point slack only: a dot may touch an edge, never cross it.
 const EPSILON = 1e-9;
 
@@ -45,6 +49,7 @@ function polar(field: NumberField, { x, y }: { x: number; y: number }): Polar {
   // 0° points up (negative y), angles grow clockwise, as on the board.
   const angle = (Math.atan2(x, -y) * 180) / Math.PI;
   const offset = ((((angle - centre) % 360) + 540) % 360) - 180;
+
   return { radius: Math.hypot(x, y), offset };
 }
 
@@ -57,16 +62,21 @@ function ringOf(field: BoardField): readonly [number, number] {
   if (field === "BULLSEYE") {
     return RINGS.bullseye;
   }
+
   if (field === "BULL") {
     return RINGS.bull;
   }
+
   if (field.startsWith("T")) {
     return RINGS.treble;
   }
+
   if (field.startsWith("D")) {
     return RINGS.double;
   }
+
   const { x, y } = boardFieldSpot(field);
+
   return Math.hypot(x, y) < RINGS.treble[0] ? RINGS.innerSingle : RINGS.outerSingle;
 }
 
@@ -74,16 +84,20 @@ function ringOf(field: BoardField): readonly [number, number] {
 function fieldsOutside(dots: HitDot[]): BoardField[] {
   const outside = dots.filter((dot) => {
     const ring = ringOf(dot.field);
+
     if (dot.field === "BULL" || dot.field === "BULLSEYE") {
       return !dotFitsRing(Math.hypot(dot.x, dot.y), ring);
     }
+
     const { radius, offset } = polar(dot.field, dot);
     // The distance from the dot's centre to the nearer segment edge line.
     const toEdge = radius * Math.sin(((HALF_SEGMENT - Math.abs(offset)) * Math.PI) / 180);
+
     return (
       !dotFitsRing(radius, ring) || Math.abs(offset) >= HALF_SEGMENT || toEdge < DOT_EDGE - EPSILON
     );
   });
+
   return [...new Set(outside.map((dot) => dot.field))];
 }
 
@@ -93,11 +107,14 @@ function shareOnEdge(dots: HitDot[]): number {
     if (dot.field === "BULL" || dot.field === "BULLSEYE") {
       return false;
     }
+
     const [inner, outer] = ringOf(dot.field);
     const { radius, offset } = polar(dot.field, dot);
     const toEdge = radius * Math.sin(((HALF_SEGMENT - Math.abs(offset)) * Math.PI) / 180);
+
     return Math.min(radius - DOT_EDGE - inner, outer - radius - DOT_EDGE, toEdge - DOT_EDGE) < 0.01;
   });
+
   return onEdge.length / dots.length;
 }
 
@@ -168,9 +185,11 @@ describe("toHitDots", () => {
     (field) => {
       const spot = boardFieldSpot(field);
       const dots = toHitDots(board({ [field]: 500 }));
+
       const meanSquare =
         dots.reduce((sum, { x, y }) => sum + (x - spot.x) ** 2 + (y - spot.y) ** 2, 0) /
         dots.length;
+
       const rms = Math.sqrt(meanSquare);
 
       expect(rms).toBeGreaterThan(3);
@@ -183,10 +202,12 @@ describe("toHitDots", () => {
     (field) => {
       const spot = polar(field, boardFieldSpot(field));
       const dots = toHitDots(board({ [field]: 500 })).map((dot) => polar(field, dot));
+
       // The distance along the ring from the spot, in millimetres.
       const along = dots.map(
         ({ radius, offset }) => (radius * (offset - spot.offset) * Math.PI) / 180,
       );
+
       const rmsAlong = Math.sqrt(along.reduce((sum, value) => sum + value ** 2, 0) / along.length);
       const radii = dots.map(({ radius }) => radius);
 

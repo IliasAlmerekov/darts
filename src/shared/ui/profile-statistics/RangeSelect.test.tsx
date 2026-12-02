@@ -21,6 +21,7 @@ describe("RangeSelect", () => {
     const trigger = screen.getByRole("button", {
       name: "Games in the scoring trend: Last 10 games",
     });
+
     fireEvent.click(trigger);
 
     expect(await screen.findByRole("menuitem", { name: "Last 10 games" })).toBeTruthy();

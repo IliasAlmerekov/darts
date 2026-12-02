@@ -13,6 +13,7 @@ const navigateMock = vi.fn();
 
 vi.mock("react-router-dom", async (importOriginal) => {
   const original = await importOriginal<typeof import("react-router-dom")>();
+
   return {
     ...original,
     useNavigate: () => navigateMock,
@@ -73,6 +74,7 @@ function makeWrapper(
   path: string,
 ): ({ children }: { children: React.ReactNode }) => React.ReactElement {
   const queryClient = createQueryClient();
+
   return function Wrapper({ children }: { children: React.ReactNode }): React.ReactElement {
     return React.createElement(
       QueryClientProvider,

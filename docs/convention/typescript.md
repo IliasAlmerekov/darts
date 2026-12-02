@@ -99,3 +99,5 @@ and `Dispatch<SetStateAction>` in production code. The vendored anti-slop rules
 `typeof` narrowing, `unknown` and `object` parameters and returns, `Record<string, unknown>`,
 conditional empty-object spreads, `Reflect.get` and `Reflect.apply`, a filter and a map over
 the same array, and symbol names with `shape`. Each message names the fix.
+`require-readable-spacing` wants a blank line around functions, types, multi-line
+declarations, blocks and control statements; `eslint --fix` inserts it.

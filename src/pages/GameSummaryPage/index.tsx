@@ -21,6 +21,7 @@ function GameSummaryPage(): React.JSX.Element {
   } = useGameSummaryPage();
 
   const summaryActionButtonProps: Pick<React.ComponentProps<typeof Button>, "className"> = {};
+
   if (styles.summaryActionButton !== undefined) {
     summaryActionButtonProps.className = styles.summaryActionButton;
   }

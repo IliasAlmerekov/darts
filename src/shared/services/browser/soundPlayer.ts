@@ -59,6 +59,7 @@ function readSoundEnabled(): boolean {
     if (!isStorageSecurityError(error)) {
       clientLogger.error("sound-player.setting.read-failed", { error });
     }
+
     return true;
   }
 }
@@ -83,6 +84,7 @@ if (typeof window !== "undefined") {
 /** Calls `listener` after every sound on/off change; returns the unsubscribe function. */
 export function subscribeSoundEnabled(listener: () => void): () => void {
   soundEnabledListeners.add(listener);
+
   return () => {
     soundEnabledListeners.delete(listener);
   };
@@ -96,6 +98,7 @@ export function isSoundEnabled(): boolean {
 /** Turns game sounds on or off on this device and remembers the choice. */
 export function setSoundEnabled(enabled: boolean): void {
   updateSoundEnabled(enabled);
+
   try {
     window.localStorage.setItem(SOUND_ENABLED_STORAGE_KEY, String(enabled));
   } catch (error) {
@@ -125,6 +128,7 @@ const audiosAwaitingMetadata = new WeakSet<HTMLAudioElement>();
 
 function takePooledAudio(soundType: SoundType, config: SoundConfig): HTMLAudioElement {
   let pool = audioPools.get(soundType);
+
   if (pool === undefined) {
     pool = { elements: [], plays: 0 };
     audioPools.set(soundType, pool);
@@ -134,17 +138,20 @@ function takePooledAudio(soundType: SoundType, config: SoundConfig): HTMLAudioEl
   pool.plays += 1;
 
   const pooled = pool.elements[index];
+
   if (pooled !== undefined) {
     // A file that failed to load, say while the tablet was offline, leaves the element
     // rejecting every play() until load() fetches the file again.
     if (pooled.error !== null) {
       pooled.load();
     }
+
     return pooled;
   }
 
   const audio = new Audio(config.path);
   pool.elements[index] = audio;
+
   return audio;
 }
 
@@ -190,6 +197,7 @@ function configureAudioStartTime(
 
   if (audio.readyState >= HAVE_METADATA_READY_STATE) {
     applyStartTime(audio, startTime, soundType, config);
+
     return;
   }
 
@@ -221,6 +229,7 @@ export function unlockSounds(): void {
   if (isSoundUnlocked || !soundEnabled) {
     return;
   }
+
   isSoundUnlocked = true;
 
   const config = SOUND_CONFIGS.throw;
@@ -259,6 +268,7 @@ export function playSound(soundType: SoundType): void {
   unlockSounds();
 
   const config = SOUND_CONFIGS[soundType];
+
   if (!config) {
     return;
   }

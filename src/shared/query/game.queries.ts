@@ -29,6 +29,7 @@ export const gameQueries = {
               error,
             });
           }
+
           throw error;
         }
       },
@@ -50,6 +51,7 @@ export const gameQueries = {
           if (!signal.aborted) {
             clientLogger.error("tablet-game.fetch.failed", { error });
           }
+
           throw error;
         }
       },
@@ -64,6 +66,7 @@ export const gameQueries = {
       queryFn: async ({ signal }) => {
         try {
           const settings: GameSettings = await getGameSettings(gameId, signal);
+
           return settings;
         } catch (error: unknown) {
           if (!signal.aborted) {
@@ -72,6 +75,7 @@ export const gameQueries = {
               error,
             });
           }
+
           throw error;
         }
       },
@@ -89,6 +93,7 @@ export const gameQueries = {
       queryFn: async ({ signal }) => {
         try {
           const gameState = await getGameThrows(gameId, signal);
+
           return toRoster(gameState.players);
         } catch (error: unknown) {
           if (!signal.aborted) {
@@ -97,6 +102,7 @@ export const gameQueries = {
               error,
             });
           }
+
           throw error;
         }
       },

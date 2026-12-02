@@ -48,11 +48,13 @@ function renderPage(playerId = 7): Router {
     ],
     { initialEntries: [ROUTES.publicProfile(playerId)] },
   );
+
   render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+
   return router;
 }
 
@@ -68,6 +70,7 @@ function block(name: string): HTMLElement {
 function avatarImages(): HTMLElement[] {
   const card = screen.getByRole("region", { name: "Player stats" });
   const name = within(card).getByRole("heading", { level: 2 });
+
   return within(card)
     .getAllByRole("presentation")
     .filter((image) => image.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -193,6 +196,7 @@ describe("PublicProfilePage", () => {
     renderPage();
     await screen.findByRole("heading", { level: 2, name: "Anna" });
     const [avatar] = avatarImages();
+
     if (avatar === undefined) {
       throw new Error("avatar image missing");
     }

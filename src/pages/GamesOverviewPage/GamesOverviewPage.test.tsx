@@ -45,6 +45,7 @@ function renderPage(path = "/games"): ReturnType<typeof render> {
     ],
     { initialEntries: [path] },
   );
+
   return render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

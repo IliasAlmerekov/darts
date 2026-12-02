@@ -38,16 +38,21 @@ function SettingsOverlay({
   const titleId = useId();
   const initialGameMode = resolveGameMode(initialDoubleOut, initialTripleOut);
   const [gameMode, setGameMode] = useState<GameMode>(initialGameMode);
+
   const [prevInitialProps, setPrevInitialProps] = useState({
     initialDoubleOut,
     initialTripleOut,
     initialStartScore,
   });
+
   const overlayProps: Pick<React.ComponentProps<typeof Overlay>, "backdropClassName"> = {};
+
   if (styles.settingsOverlayBackground !== undefined) {
     overlayProps.backdropClassName = styles.settingsOverlayBackground;
   }
+
   const saveButtonProps: Pick<React.ComponentProps<typeof Button>, "className"> = {};
+
   if (styles.settingsOverlayBtn !== undefined) {
     saveButtonProps.className = styles.settingsOverlayBtn;
   }

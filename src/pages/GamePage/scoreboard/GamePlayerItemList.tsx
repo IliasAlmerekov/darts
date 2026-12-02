@@ -15,6 +15,7 @@ import styles from "./GamePlayerItem.module.css";
 function isOnScreen(element: HTMLElement): boolean {
   const { left, right, top, bottom } = element.getBoundingClientRect();
   const x = (left + right) / 2;
+
   return [top + 1, bottom - 1].every((y) => element.contains(document.elementFromPoint(x, y)));
 }
 
@@ -40,6 +41,7 @@ function GamePlayerItemListComponent({
   useIsomorphicLayoutEffect(() => {
     if (activePlayerId === null) {
       previousActivePlayerIdRef.current = activePlayerId;
+
       return;
     }
 
@@ -49,6 +51,7 @@ function GamePlayerItemListComponent({
     firstAnimationFrameId = window.requestAnimationFrame(() => {
       secondAnimationFrameId = window.requestAnimationFrame(() => {
         const activePlayerElement = activePlayerElementRef.current;
+
         if (activePlayerElement === null) {
           return;
         }

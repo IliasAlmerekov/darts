@@ -36,6 +36,7 @@ function isCompleteFinishedGame(game: FinishedGameProps): boolean {
   }
 
   const parsedDate = new Date(game.date);
+
   return !Number.isNaN(parsedDate.getTime());
 }
 
@@ -54,6 +55,7 @@ export const statsQueries = {
               error,
             });
           }
+
           throw error;
         }
       },
@@ -65,6 +67,7 @@ export const statsQueries = {
       staleTime: GAMES_OVERVIEW_STALE_TIME_MS,
       queryFn: async ({ signal }) => {
         let page: GameDataProps;
+
         try {
           page = await getGamesOverview(limit, offset, signal);
         } catch (error: unknown) {
@@ -74,10 +77,12 @@ export const statsQueries = {
               error,
             });
           }
+
           throw error;
         }
 
         const invalidGames = page.items.filter((game) => !isCompleteFinishedGame(game));
+
         if (invalidGames.length > 0) {
           clientLogger.error("statistics.games-overview.invalid-data", {
             context: { limit, offset, invalidGameIds: invalidGames.map((game) => game.id) },

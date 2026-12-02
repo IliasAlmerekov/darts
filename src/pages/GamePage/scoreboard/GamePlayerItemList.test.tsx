@@ -20,9 +20,11 @@ vi.mock("./GamePlayerItem.module.css", () => ({
         if (!v.is(v.string(), key)) {
           return undefined;
         }
+
         if (key === "throws") {
           rowRenders.count += 1;
         }
+
         return key;
       },
     },
@@ -138,6 +140,7 @@ describe("GamePlayerItemList", () => {
           round={1}
         />,
       );
+
       vi.runAllTimers();
       expect(scrollIntoViewMock).toHaveBeenCalledTimes(1);
 
@@ -150,6 +153,7 @@ describe("GamePlayerItemList", () => {
       document.body.append(cover);
       elementFromPointMock.mockImplementation((_x, y) => {
         const isTopHalf = y < 150;
+
         return isTopHalf === (hiddenEdge === "top") ? cover : activePlayer;
       });
 
@@ -218,6 +222,7 @@ describe("GamePlayerItemList", () => {
         round={2}
       />,
     );
+
     const rendersAfterMount = rowRenders.count;
 
     rerender(
@@ -231,9 +236,11 @@ describe("GamePlayerItemList", () => {
   });
   it("updates the accessible suggestion with the active score and suppresses it when finished", () => {
     const player = { ...createPlayer(1, "Player 1", true), score: 70 };
+
     const { rerender } = render(
       <GamePlayerItemList userMap={[player]} round={1} mode="double-out" />,
     );
+
     expect(screen.getByText("Checkout: T10, D20")).toBeTruthy();
     expect(screen.getByRole("group", { name: "Player 1" }).getAttribute("aria-describedby")).toBe(
       "checkout-score",
@@ -256,6 +263,7 @@ describe("GamePlayerItemList", () => {
       score: 170,
       rounds: [{ throw1: 20, throw2: 20, throw3: 20 }],
     };
+
     render(<GamePlayerItemList userMap={[player]} round={1} mode="double-out" />);
     expect(screen.getByText("Checkout: T20, T20, D25")).toBeTruthy();
   });
@@ -282,6 +290,7 @@ describe("GamePlayerItemList", () => {
         buildBackendPlayer({ id: 2, name: "Bob", score: 30 }),
       ],
     });
+
     const view = (game: typeof state) => (
       <GamePlayerItemList
         userMap={mapPlayersToUI(game.players, game.currentRound)}
@@ -289,31 +298,40 @@ describe("GamePlayerItemList", () => {
         mode="double-out"
       />
     );
+
     const { rerender } = render(view(state));
     expect(screen.getByText("Checkout: T10, D20")).toBeTruthy();
     const afterThrow = applyOptimisticThrow(state, { value: 20, isDouble: false, isTriple: false });
     expect(afterThrow).not.toBeNull();
+
     if (!afterThrow) {
       return;
     }
+
     rerender(view(afterThrow));
     expect(screen.getByText("Checkout: D25")).toBeTruthy();
+
     const afterBust = applyOptimisticThrow(afterThrow, {
       value: 20,
       isDouble: false,
       isTriple: true,
     });
+
     expect(afterBust).not.toBeNull();
+
     if (!afterBust) {
       return;
     }
+
     rerender(view(afterBust));
     expect(screen.getByText("Checkout: D15")).toBeTruthy();
     const afterUndo = applyOptimisticUndo(afterBust);
     expect(afterUndo).not.toBeNull();
+
     if (!afterUndo) {
       return;
     }
+
     rerender(view(afterUndo));
     expect(screen.getByText("Checkout: D25")).toBeTruthy();
   });

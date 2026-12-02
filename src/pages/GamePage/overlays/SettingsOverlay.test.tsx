@@ -19,6 +19,7 @@ function SelectedModeProbe(): null {
         .join(","),
     );
   });
+
   return null;
 }
 
@@ -62,6 +63,7 @@ describe("SettingsOverlay", () => {
 
   it("should keep the picked mode when a re-render leaves the initial props unchanged", () => {
     const onSave = vi.fn();
+
     const { rerender } = render(
       <SettingsOverlay
         isOpen
@@ -93,6 +95,7 @@ describe("SettingsOverlay", () => {
 
   it("should reset the picked mode when only the initial start score changes", () => {
     const onSave = vi.fn();
+
     const { rerender } = render(
       <>
         <SettingsOverlay
@@ -132,6 +135,7 @@ describe("SettingsOverlay", () => {
 
   it("should reset internal mode and show saving or error state when props change", () => {
     const onSave = vi.fn();
+
     const { rerender } = render(
       <SettingsOverlay
         isOpen

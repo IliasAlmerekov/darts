@@ -44,6 +44,7 @@ describe("useEventSource", () => {
 
   it("should expose an explicit connection error and reconnect after 1000ms when the stream fails", () => {
     const listeners = [{ event: "players", handler: vi.fn() }] as const;
+
     const { result } = renderHook(() =>
       useEventSource("/stream", listeners, { withCredentials: true }),
     );
@@ -96,10 +97,12 @@ describe("useEventSource", () => {
   it("should report a disconnected state from the first render with a new url", () => {
     const listeners = [{ event: "players", handler: vi.fn() }] as const;
     const renders: Array<{ url: string | null; result: ReturnType<typeof useEventSource> }> = [];
+
     const { rerender } = renderHook<ReturnType<typeof useEventSource>, StreamProps>(
       ({ url }) => {
         const result = useEventSource(url, listeners);
         renders.push({ url, result });
+
         return result;
       },
       { initialProps: { url: "/stream-a" } },
@@ -119,9 +122,11 @@ describe("useEventSource", () => {
 
     const newUrlRenders = renders.filter(({ url }) => url !== "/stream-a");
     expect(newUrlRenders.length).toBeGreaterThan(0);
+
     for (const { result } of newUrlRenders) {
       expect(result).toEqual({ error: null, isConnected: false });
     }
+
     expect(FakeEventSource.instances.map(({ url }) => url)).toEqual([
       "/stream-a",
       "/stream-a",
@@ -132,10 +137,12 @@ describe("useEventSource", () => {
   it("should report a disconnected state on every render after the url turns null and returns", () => {
     const listeners = [{ event: "players", handler: vi.fn() }] as const;
     const results: Array<ReturnType<typeof useEventSource>> = [];
+
     const { rerender } = renderHook<ReturnType<typeof useEventSource>, StreamProps>(
       ({ url }) => {
         const result = useEventSource(url, listeners);
         results.push(result);
+
         return result;
       },
       { initialProps: { url: "/stream" } },
@@ -158,6 +165,7 @@ describe("useEventSource", () => {
   it("should use the explicit credentials option and clean up listeners when unmounted", () => {
     const handler = vi.fn();
     const listeners = [{ event: "players", handler }] as const;
+
     const { unmount } = renderHook(() =>
       useEventSource("/secure-stream", listeners, { withCredentials: true }),
     );
@@ -222,6 +230,7 @@ describe("useEventSource", () => {
       const firstOnClosed = vi.fn();
       const secondOnClosed = vi.fn();
       const listeners = [{ event: "players", handler: vi.fn() }] as const;
+
       const { rerender } = renderHook(
         ({ onClosed }: { onClosed: () => void }) =>
           useEventSource("/stream", listeners, { onClosed }),
@@ -243,6 +252,7 @@ describe("useEventSource", () => {
 
     it("should not reconnect after a closed error when the url turns null before the retry", () => {
       const listeners = [{ event: "players", handler: vi.fn() }] as const;
+
       const { rerender } = renderHook<ReturnType<typeof useEventSource>, StreamProps>(
         ({ url }) => useEventSource(url, listeners, { onClosed: vi.fn() }),
         { initialProps: { url: "/stream" } },

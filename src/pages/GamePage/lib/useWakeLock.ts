@@ -9,6 +9,7 @@ export function useWakeLock(isEnabled: boolean): void {
 
     const releaseSentinel = async (): Promise<void> => {
       const sentinel = sentinelRef.current;
+
       if (!sentinel) {
         return;
       }
@@ -25,6 +26,7 @@ export function useWakeLock(isEnabled: boolean): void {
 
     if (!isEnabled) {
       void releaseSentinel();
+
       return;
     }
 
@@ -43,6 +45,7 @@ export function useWakeLock(isEnabled: boolean): void {
             clientLogger.warn("wake_lock_release_failed", { error });
             // Wake lock release failure is intentionally non-blocking for UX.
           }
+
           return;
         }
 

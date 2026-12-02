@@ -7,6 +7,7 @@ function getSafeAverage(player: PlayerProps): number {
 export function sortPlayerStatsByAverage(items: PlayerProps[]): PlayerProps[] {
   return [...items].sort((left, right) => {
     const byScore = getSafeAverage(right) - getSafeAverage(left);
+
     if (byScore !== 0) {
       return byScore;
     }

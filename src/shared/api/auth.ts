@@ -77,9 +77,13 @@ const loginResponseSchema = v.union([
 const registrationResponseSchema = authenticatedUserSchema;
 
 type LoginResponse = v.InferOutput<typeof loginResponseSchema>;
+
 export type RegistrationResponse = v.InferOutput<typeof registrationResponseSchema>;
+
 export type Role = v.InferOutput<typeof roleSchema>;
+
 export type AuthenticatedUser = v.InferOutput<typeof authenticatedUserSchema>;
+
 export type InvitationError = v.InferOutput<typeof invitationErrorSchema>;
 
 interface LoginCredentials {
@@ -126,14 +130,17 @@ export async function loginWithCredentials(
 ): Promise<AuthenticatedUser> {
   try {
     const response = await postLogin(credentials);
+
     if (response.type === "user" && !response.user.redirect.startsWith(API_REDIRECT_PREFIX)) {
       return response.user;
     }
 
     const sessionUser = await getAuthenticatedUser();
+
     if (sessionUser === null) {
       throw new LoginSessionMissingError();
     }
+
     return sessionUser;
   } catch (error) {
     if (error instanceof LoginSessionMissingError) {
@@ -143,11 +150,13 @@ export async function loginWithCredentials(
     clientLogger.error("auth.login.failed", {
       error,
     });
+
     if (error instanceof ApiError && error.status === 401) {
       throw error;
     }
 
     let sessionUser: AuthenticatedUser | null = null;
+
     try {
       sessionUser = await getAuthenticatedUser();
     } catch (sessionCheckError) {
@@ -155,9 +164,11 @@ export async function loginWithCredentials(
         error: sessionCheckError,
       });
     }
+
     if (sessionUser === null) {
       throw error;
     }
+
     return sessionUser;
   }
 }
@@ -193,6 +204,7 @@ export async function logout(onSuccess?: () => void): Promise<void> {
  */
 export async function registerUser(data: RegistrationData): Promise<RegistrationResponse> {
   let response: RegistrationResponse;
+
   try {
     response = await apiClient.post(
       REGISTER_ENDPOINT,
@@ -217,6 +229,7 @@ export async function registerUser(data: RegistrationData): Promise<Registration
     // The URL itself stays out of the log: it may carry a token.
     clientLogger.warn("auth.registration.unsafe_redirect");
   }
+
   return response;
 }
 

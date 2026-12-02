@@ -99,6 +99,7 @@ const monthYearFormat = new Intl.DateTimeFormat("en-US", {
 });
 
 const ordinalRules = new Intl.PluralRules("en-US", { type: "ordinal" });
+
 const ORDINAL_SUFFIXES: Partial<Record<Intl.LDMLPluralRule, string>> = {
   one: "st",
   two: "nd",
@@ -110,13 +111,17 @@ function formatFinishedAt(finishedAt: string | null | undefined): string | null 
   if (finishedAt === null || finishedAt === undefined) {
     return null;
   }
+
   const date = new Date(finishedAt);
+
   if (Number.isNaN(date.getTime())) {
     return null;
   }
+
   const parts = Object.fromEntries(
     dateTimeFormat.formatToParts(date).map((part) => [part.type, part.value]),
   );
+
   return `${parts.day} ${parts.month} ${parts.year}, ${parts.hour}:${parts.minute}`;
 }
 
@@ -130,15 +135,20 @@ function formatRegistrationMonth(registeredAt: string | null | undefined): strin
   if (registeredAt === null || registeredAt === undefined) {
     return null;
   }
+
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(registeredAt);
+
   if (match === null) {
     return null;
   }
+
   const [year, month, day] = [Number(match[1]), Number(match[2]) - 1, Number(match[3])];
   const date = new Date(Date.UTC(year, month, day));
+
   if (date.getUTCMonth() !== month || date.getUTCDate() !== day) {
     return null;
   }
+
   return monthYearFormat.format(Date.UTC(year, month));
 }
 
@@ -188,8 +198,10 @@ function toHistoryRow(game: PlayerProfileGame): ProfileHistoryRow {
         participant.placement === null || participant.placement === undefined
           ? MISSING_VALUE
           : `${participant.placement}.`;
+
       const name = participant.displayName ?? UNKNOWN_NAME;
       const playerId = participant.playerId ?? null;
+
       return {
         // A Guest has no player id; its position in the finished game never changes.
         key: playerId === null ? `guest-${index}` : `player-${playerId}`,
@@ -203,6 +215,7 @@ function toHistoryRow(game: PlayerProfileGame): ProfileHistoryRow {
 function toScoringTrendPoint(game: PlayerProfileGame): ScoringTrendPoint {
   const date = formatFinishedAt(game.finishedAt);
   const average = formatThreeDartAverage(game.roundAverage);
+
   return {
     gameId: game.gameId,
     roundAverage: game.roundAverage,

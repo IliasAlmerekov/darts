@@ -14,9 +14,11 @@ export function resolveGameMode(doubleOut: boolean, tripleOut: boolean): GameMod
   if (doubleOut) {
     return "double-out";
   }
+
   if (tripleOut) {
     return "triple-out";
   }
+
   return "single-out";
 }
 

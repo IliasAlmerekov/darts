@@ -24,6 +24,7 @@ export function readUsernameTaken(cause: unknown): UsernameTaken | null {
   }
 
   const parsed = v.safeParse(usernameTakenResponseSchema, cause.data);
+
   if (!parsed.success) {
     return null;
   }

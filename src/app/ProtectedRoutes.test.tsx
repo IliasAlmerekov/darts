@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 vi.mock("@/shared/hooks/useAuthenticatedUser");
+
 vi.mock("@/shared/ui/skeletons", () => ({
   StartPageSkeleton: () => <div data-testid="start-page-skeleton" />,
   LoginSuccessSkeleton: () => <div data-testid="login-success-skeleton" />,

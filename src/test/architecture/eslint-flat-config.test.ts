@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 const GLOBAL_IGNORES = ["commitlint.config.mjs", "dist/**", "eslint/anti-slop/**"];
 const TS_FILES = ["**/*.ts", "**/*.tsx"];
 const SHARED_FILES = ["src/shared/**/*.{ts,tsx}"];
+
 // lintText runs without a TypeScript program, so the rules that need type information go off.
 const UNTYPED_LINT = tseslint.configs.disableTypeChecked;
 
@@ -44,6 +45,7 @@ describe("eslint flat config global ignores", () => {
     const firstConfig = flatConfig[0];
 
     expect(firstConfig).toBeDefined();
+
     if (!firstConfig) {
       throw new Error("Expected first config item to be defined.");
     }
@@ -72,6 +74,7 @@ describe("eslint flat config global ignores", () => {
     const sharedOverride = flatConfig.find((item) => hasFiles(item, SHARED_FILES));
 
     expect(sharedOverride).toBeDefined();
+
     if (!sharedOverride) {
       throw new Error("Expected shared override config item to be defined.");
     }
@@ -124,6 +127,7 @@ describe("DTO mapper imports", () => {
     const [result] = await eslint.lintText('import { toRoster } from "@/lib/game/roster";', {
       filePath: "src/pages/StartPage/roster/useRoster.ts",
     });
+
     expect(result?.messages.some((message) => message.ruleId === "no-restricted-imports")).toBe(
       true,
     );
@@ -134,6 +138,7 @@ describe("DTO mapper imports", () => {
       'import { applyScoreboardDelta } from "@/lib/game/applyScoreboardDelta";',
       { filePath: "src/pages/GamePage/useGameSession.ts" },
     );
+
     expect(result?.messages.some((message) => message.ruleId === "no-restricted-imports")).toBe(
       true,
     );
@@ -184,6 +189,7 @@ describe("dynamic shared lib imports", () => {
     const [result] = await eslint.lintText('import("@/lib/guards/guards");', {
       filePath: "src/app/App.tsx",
     });
+
     expect(result?.messages.some((message) => message.ruleId === "no-restricted-syntax")).toBe(
       false,
     );
@@ -195,9 +201,11 @@ describe("Playwright URL restrictions", () => {
     const eslint = new ESLint({
       overrideConfig: UNTYPED_LINT,
     });
+
     const [result] = await eslint.lintText('const url = "https://example.com";', {
       filePath: "tests/routing/invalid-game-id.spec.ts",
     });
+
     expect(result?.messages.some((message) => message.ruleId === "no-restricted-syntax")).toBe(
       true,
     );

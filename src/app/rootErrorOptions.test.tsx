@@ -85,9 +85,11 @@ describe("createRootErrorOptions", () => {
 
   it("leaves a route render error to the route ErrorBoundary", async () => {
     const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
     const router = createMemoryRouter([
       { path: "/", element: <ThrowingComponent />, errorElement: <ErrorBoundary /> },
     ]);
+
     root = createRoot(container, createRootErrorOptions(createClientLogger(sink)));
 
     await act(async () => {
@@ -97,6 +99,7 @@ describe("createRootErrorOptions", () => {
     const routeCrashLogs = consoleErrorSpy.mock.calls.filter(
       ([message]) => message === "[client:error] route_error_boundary_crash",
     );
+
     expect(routeCrashLogs).toHaveLength(1);
     expect(sink.error).not.toHaveBeenCalled();
     expect(sink.warn).not.toHaveBeenCalled();

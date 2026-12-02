@@ -35,6 +35,7 @@ function renderContent(state: PublicProfileState): React.JSX.Element {
       );
     case "success": {
       const { profile } = state;
+
       return (
         <div className={styles.content}>
           <h1 className={styles.pageTitle}>{`${profile.displayName}'s profile`}</h1>

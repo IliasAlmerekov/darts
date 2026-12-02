@@ -7,6 +7,7 @@ import { NumberButton } from "./NumberButton";
 function touch(button: HTMLElement, from: [number, number], to: [number, number]): boolean {
   const start = { clientX: from[0], clientY: from[1] };
   fireEvent.touchStart(button, { touches: [start], targetTouches: [start] });
+
   return fireEvent.touchEnd(button, {
     changedTouches: [{ clientX: to[0], clientY: to[1] }],
     touches: [],
@@ -43,6 +44,7 @@ describe("NumberButton", () => {
     const second = { clientX: 30, clientY: 30 };
 
     fireEvent.touchStart(button, { touches: [first, second], targetTouches: [first, second] });
+
     const notCancelled = fireEvent.touchEnd(button, {
       changedTouches: [first],
       touches: [second],

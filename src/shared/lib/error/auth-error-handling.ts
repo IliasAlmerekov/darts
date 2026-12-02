@@ -94,6 +94,7 @@ function readErrorCode(error: ApiError): string | null {
 function readViolations(error: ApiError): Violation[] {
   return (readApiErrorPayload(error).violations ?? []).flatMap((item) => {
     const result = v.safeParse(violationSchema, item);
+
     return result.success ? [result.output] : [];
   });
 }
@@ -125,6 +126,7 @@ function mapViolations(violations: Violation[]): string[] {
 
   for (const { field, code } of violations) {
     const fieldMessages = VIOLATION_MESSAGES.get(field);
+
     if (fieldMessages) {
       messages.add(fieldMessages.byCode.get(code) ?? fieldMessages.fallback);
     }
@@ -164,6 +166,7 @@ export function mapAuthErrorMessage({ flow, error }: AuthErrorInput): string {
   }
 
   const mappedMessage = error instanceof ApiError ? mapErrorCode(error) : null;
+
   if (mappedMessage) {
     return mappedMessage;
   }

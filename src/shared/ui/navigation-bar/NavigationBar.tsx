@@ -62,6 +62,7 @@ function NavigationBar({ className, tabletGame = null }: NavigationBarProps): Re
 
   // matchPath ignores case and a trailing slash, as the router does when it renders the page.
   const isAt = (path: string): boolean => matchPath(path, location.pathname) !== null;
+
   const isWithin = (path: string): boolean =>
     matchPath({ path, end: false }, location.pathname) !== null;
 
@@ -77,16 +78,19 @@ function NavigationBar({ className, tabletGame = null }: NavigationBarProps): Re
   // aria-current follows the real route only; the visual highlight may show a preview or fallback.
   // "page" when the link targets exactly this URL, "true" when we are elsewhere in its section.
   const activeTabId = navItems.find((item) => getIsActive(item.id, item.path))?.id ?? null;
+
   // A route change (e.g. Back) during the preview wins over the pending navigation.
   if (preview !== null && preview.pathname !== location.pathname) {
     setPreview(null);
   }
+
   const displayedTabId = preview?.tabId ?? activeTabId ?? "statistics";
 
   const getAriaCurrent = (itemId: string, itemPath: string): "page" | "true" | undefined => {
     if (itemId !== activeTabId) {
       return undefined;
     }
+
     return isAt(itemPath) ? "page" : "true";
   };
 
@@ -111,11 +115,13 @@ function NavigationBar({ className, tabletGame = null }: NavigationBarProps): Re
     }
 
     event.preventDefault();
+
     if (isAt(path)) {
       return;
     }
 
     setPreview({ pathname: location.pathname, tabId: itemId });
+
     if (navigationTimerRef.current !== null) {
       window.clearTimeout(navigationTimerRef.current);
     }

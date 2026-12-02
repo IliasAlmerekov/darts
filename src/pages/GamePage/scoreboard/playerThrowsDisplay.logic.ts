@@ -44,12 +44,15 @@ function formatThrowLabel(
   if (value === undefined) {
     return undefined;
   }
+
   if (isDouble) {
     return `D${value}`;
   }
+
   if (isTriple) {
     return `T${value}`;
   }
+
   return String(value);
 }
 
@@ -74,12 +77,15 @@ function findLastShownIndex(labels: Triple<string | undefined>): SlotIndex | und
   if (labels[2] !== undefined) {
     return 2;
   }
+
   if (labels[1] !== undefined) {
     return 1;
   }
+
   if (labels[0] !== undefined) {
     return 0;
   }
+
   return undefined;
 }
 
@@ -106,6 +112,7 @@ export function getPlayerThrowsDisplay({
     if (hasCurrentThrows) {
       return currentThrow.label;
     }
+
     return isActive ? undefined : previous[index].label;
   });
 
@@ -118,6 +125,7 @@ export function getPlayerThrowsDisplay({
   // takes the bust styling then.
   const inferredBustIndex =
     isBust && !throwBustFlags.includes(true) ? findLastShownIndex(labels) : undefined;
+
   const bustFlags = mapTriple(
     throwBustFlags,
     (isThrowBust, index) => isThrowBust || index === inferredBustIndex,
@@ -125,6 +133,7 @@ export function getPlayerThrowsDisplay({
 
   // A waiting player's bust round shows the bust icon in every slot after the bust throw.
   let firstBustIconIndex: SlotIndex | undefined;
+
   if (!isActive && bustFlags[0]) {
     firstBustIconIndex = 1;
   } else if (!isActive && bustFlags[1]) {
@@ -138,15 +147,19 @@ export function getPlayerThrowsDisplay({
 
   return mapTriple(labels, (label, index): ThrowSlot => {
     const slotIsBust = bustFlags[index];
+
     if (firstBustIconIndex !== undefined && index >= firstBustIconIndex) {
       return { kind: "bust-icon", isBust: slotIsBust };
     }
+
     if (label === undefined) {
       const suggestedLabel = suggestion?.[index - (throwCount ?? 0)];
+
       return suggestedLabel
         ? { kind: "suggestion", label: suggestedLabel, isBust: false }
         : { kind: "empty", isBust: slotIsBust };
     }
+
     return { kind: "value", label, isBust: slotIsBust };
   });
 }

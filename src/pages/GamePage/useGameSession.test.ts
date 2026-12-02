@@ -41,9 +41,11 @@ interface Deferred<T> {
 
 function createDeferred<T>(): Deferred<T> {
   let resolve!: (value: T) => void;
+
   const promise = new Promise<T>((promiseResolve) => {
     resolve = promiseResolve;
   });
+
   return { promise, resolve };
 }
 
@@ -131,6 +133,7 @@ describe("useGameSession", () => {
     function buildCheckoutGame(): GameThrowsResponse {
       const game = buildGame(1, 20);
       game.players.push(buildBackendPlayer({ id: 3, name: "Cara", score: 301 }));
+
       return game;
     }
 
@@ -138,11 +141,14 @@ describe("useGameSession", () => {
       getGameThrowsMock.mockResolvedValueOnce(buildCheckoutGame());
       const ack = createDeferred<ThrowAckResponse>();
       recordThrowMock.mockReturnValueOnce(ack.promise);
+
       const rendered = renderHook(() => useGameSession(1), {
         wrapper: ({ children }) => React.createElement(QueryClientProvider, { client }, children),
       });
+
       await waitFor(() => expect(rendered.result.current.view.canThrow).toBe(true));
       act(() => rendered.result.current.commands.throwDart(20));
+
       return { ...rendered, ack };
     }
 
@@ -186,6 +192,7 @@ describe("useGameSession", () => {
       wrapper: QueryClientWrapper,
       initialProps: { gameId: 1 },
     });
+
     expect(result.current.view.game?.id).toBe(1);
 
     rerender({ gameId: 2 });

@@ -29,6 +29,7 @@ function GamePage(): React.JSX.Element {
   useWakeLock(view.game?.status === "started");
   useInteractionSoundUnlock();
   const [pageError, setPageError] = useState<string | null>(null);
+
   const {
     handleCloseSettings,
     handleOpenSettings,
@@ -41,6 +42,7 @@ function GamePage(): React.JSX.Element {
     gameId,
     updateGameSettings: commands.updateSettings,
   });
+
   const {
     handleCloseExitOverlay,
     handleExitGame,
@@ -48,6 +50,7 @@ function GamePage(): React.JSX.Element {
     isExitOverlayOpen,
     isExitPending,
   } = useGameExitFlow({ gameId, navigate, setPageError });
+
   useGameSummaryNavigation({ gameId, isFinished: view.isFinished, navigate });
   const clearPageError = useCallback(() => setPageError(null), []);
 
@@ -66,6 +69,7 @@ function GamePage(): React.JSX.Element {
 
   if (view.error && !view.game) {
     const message = toUserErrorMessage(view.error, "Could not load game data.");
+
     return (
       <div className={styles.gamePageHeader}>
         <ErrorState

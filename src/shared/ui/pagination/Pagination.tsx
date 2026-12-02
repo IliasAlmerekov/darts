@@ -4,6 +4,7 @@ import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-re
 import styles from "./Pagination.module.css";
 
 type Size = "icon" | "default";
+
 type Variant = "ghost" | "outline";
 
 function isModifiedEvent(e: React.MouseEvent<HTMLElement>): boolean {
@@ -82,12 +83,14 @@ export function PaginationLink({
         if (disabled) {
           e.preventDefault();
           e.stopPropagation();
+
           return;
         }
 
         if (isModifiedEvent(e)) {
           return;
         }
+
         if (onClick) {
           e.preventDefault();
           onClick(e);

@@ -65,9 +65,11 @@ export function useGameSettings(): UseGameSettingsResult {
   const routeGameId = parseRouteGameId(gameIdParam);
   const queryClient = useQueryClient();
   const preCreateGameSettings = useStore($preCreateGameSettings);
+
   const [pendingSaveGameIds, setPendingSaveGameIds] = useState<ReadonlySet<number>>(
     () => new Set(),
   );
+
   const [saveError, setSaveError] = useState<{ gameId: number; message: string } | null>(null);
   // The lock itself: one pending save per game locks that game only. The state above renders it.
   const pendingSaveGameIdsRef = useRef(new Set<number>());
@@ -91,6 +93,7 @@ export function useGameSettings(): UseGameSettingsResult {
       const { queryKey } = gameQueries.settings(gameId);
       const previous = queryClient.getQueryData(queryKey);
       const pendingGameIds = pendingSaveGameIdsRef.current;
+
       if (previous === undefined || pendingGameIds.has(gameId)) {
         return;
       }
@@ -114,6 +117,7 @@ export function useGameSettings(): UseGameSettingsResult {
         if (queryClient.getQueryState(queryKey)?.dataUpdateCount === optimisticWrite) {
           queryClient.setQueryData(queryKey, previous);
         }
+
         setSaveError({ gameId, message: toUserErrorMessage(error, SAVE_FAILURE[scope].message) });
         clientLogger.error(SAVE_FAILURE[scope].logEvent, {
           context: { gameId, ...logContext },
@@ -135,6 +139,7 @@ export function useGameSettings(): UseGameSettingsResult {
 
       if (routeGameId === null) {
         setPreCreateGameSettings({ ...$preCreateGameSettings.get(), ...toGameModeFlags(id) });
+
         return;
       }
 
@@ -156,6 +161,7 @@ export function useGameSettings(): UseGameSettingsResult {
 
       if (routeGameId === null) {
         setPreCreateGameSettings({ ...$preCreateGameSettings.get(), startScore: id });
+
         return;
       }
 

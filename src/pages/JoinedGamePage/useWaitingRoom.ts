@@ -29,6 +29,7 @@ export function useWaitingRoom(): UseWaitingRoomResult {
   const [lastGameId, setLastGameId] = useState(currentGameId);
   const { data, dataUpdatedAt, errorUpdateCount } = useQuery(playerQueries.currentGame());
   const seatLookup = useQuery(playerQueries.gameSeat(data?.kind === "none" ? lastGameId : null));
+
   const [failureBaseline, setFailureBaseline] = useState<FailureBaseline>({
     dataUpdatedAt,
     errorUpdateCount,
@@ -38,12 +39,14 @@ export function useWaitingRoom(): UseWaitingRoomResult {
   if (currentGameId !== null && currentGameId !== lastGameId) {
     setLastGameId(currentGameId);
   }
+
   if (dataUpdatedAt !== failureBaseline.dataUpdatedAt) {
     setFailureBaseline({ dataUpdatedAt, errorUpdateCount });
   }
 
   const failuresInARow = errorUpdateCount - failureBaseline.errorUpdateCount;
   let view: WaitingRoomView;
+
   if (data === undefined) {
     view = { kind: "loading" };
   } else if (data.kind === "none") {

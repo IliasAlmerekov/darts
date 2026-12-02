@@ -13,10 +13,13 @@ vi.mock("react-router-dom", () => ({
   useNavigate: () => navigate,
   useParams: () => ({ id: routeId }),
 }));
+
 vi.mock("./lib/summaryActions", () => ({ runSummaryAction: vi.fn(), enterRematchLobby: vi.fn() }));
+
 let routeId = "42";
 const navigate = vi.fn();
 const client = createQueryClient();
+
 function wrapper({ children }: { children: ReactNode }): ReactNode {
   return createElement(QueryClientProvider, { client }, children);
 }
@@ -36,6 +39,7 @@ describe("useGameSummaryPage", () => {
 
   it("keeps the lock while an action runs and after navigation", async () => {
     let finish: (value: { kind: "navigate"; path: string }) => void = () => {};
+
     vi.mocked(runSummaryAction).mockReturnValue(
       new Promise((resolve) => {
         finish = resolve;
@@ -124,12 +128,14 @@ describe("useGameSummaryPage", () => {
 
   it("ignores a leave result that arrives after the route changes", async () => {
     vi.useFakeTimers();
+
     let finish: (value: {
       kind: "leave";
       path: string;
       lobbyGameId: number;
       message: string;
     }) => void = () => {};
+
     vi.mocked(runSummaryAction).mockReturnValue(
       new Promise((resolve) => {
         finish = resolve;
@@ -174,12 +180,14 @@ describe("useGameSummaryPage", () => {
     { kind: "failed" as const, message: "old" },
   ])("lets the new route act when an old $kind result arrives", async (oldOutcome) => {
     let finish: (value: typeof oldOutcome) => void = () => {};
+
     vi.mocked(runSummaryAction).mockReturnValueOnce(
       new Promise((resolve) => {
         finish = resolve;
       }),
     );
     let finishNew: (value: { kind: "failed"; message: string }) => void = () => {};
+
     vi.mocked(runSummaryAction).mockReturnValueOnce(
       new Promise((resolve) => {
         finishNew = resolve;
@@ -216,6 +224,7 @@ describe("useGameSummaryPage", () => {
   it("does not let a result from an earlier visit unlock a later visit to the same game", async () => {
     let finishOld: (value: { kind: "failed"; message: string }) => void = () => {};
     let finishNew: (value: { kind: "failed"; message: string }) => void = () => {};
+
     vi.mocked(runSummaryAction)
       .mockReturnValueOnce(
         new Promise((resolve) => {
@@ -257,6 +266,7 @@ describe("useGameSummaryPage", () => {
 
   it("ignores an action result after unmount", async () => {
     let finish: (value: { kind: "navigate"; path: string }) => void = () => {};
+
     vi.mocked(runSummaryAction).mockReturnValueOnce(
       new Promise((resolve) => {
         finish = resolve;

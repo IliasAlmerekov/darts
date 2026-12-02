@@ -18,6 +18,7 @@ const getAuthenticatedUserMock = vi.fn();
 
 vi.mock("react-router-dom", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react-router-dom")>();
+
   return {
     ...actual,
     useNavigate: () => navigateMock,
@@ -37,11 +38,13 @@ const loggedInPlayer: AuthenticatedUser = {
   username: "Ton Eighty",
   redirect: "http://localhost:3000/playerprofile",
 };
+
 const joinedPlayer: AuthenticatedUser = {
   ...loggedInPlayer,
   redirect: "http://localhost:3000/joined",
   gameId: 42,
 };
+
 const admin: AuthenticatedUser = {
   success: true,
   roles: ["ROLE_ADMIN", "ROLE_PLAYER"],
@@ -193,6 +196,7 @@ describe("useLoginPage", () => {
         ...loggedInPlayer,
         invitationError: "GAME_ALREADY_STARTED",
       };
+
       loginWithCredentialsMock.mockResolvedValueOnce(rejectedInvitation);
 
       const state = await submitLogin();
@@ -205,6 +209,7 @@ describe("useLoginPage", () => {
       // A fresh cached user would let the check skip its request, so nothing would be in flight.
       queryClient.removeQueries({ queryKey: AUTH_KEY });
       let answerSessionCheck: (user: null) => void = () => {};
+
       getAuthenticatedUserMock.mockReturnValueOnce(
         new Promise((resolve) => {
           answerSessionCheck = resolve;

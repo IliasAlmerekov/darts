@@ -19,8 +19,10 @@ import type { BoardField, HitDistribution, NumberField } from "./hitFrequency";
  * drawn dot is larger and may reach past a thin ring; its centre always stays in the field.
  */
 const DOT_EDGE = 2.3;
+
 /** The spread of a number field's dots around its spot, in millimetres per axis. */
 const SPREAD = 6;
+
 /** Draws per dot before a dot that keeps leaving its board field falls back to a fixed point. */
 const MAX_DRAWS = 12;
 
@@ -39,12 +41,14 @@ export interface HitDot {
  */
 function uniforms(seed: string): [number, number] {
   const value = hash(seed);
+
   return [((value & 0xffff) + 1) / 0x10000, (value >>> 16) / 0x10000];
 }
 
 /** The radii a number field's dot centres may take, the painted dot inside its ring. */
 function dotRadii(field: NumberField, spot: Point): [number, number] {
   const ring = field.charAt(0);
+
   const [inner, outer] =
     ring === "T"
       ? [TREBLE_INNER, TREBLE_OUTER]
@@ -53,6 +57,7 @@ function dotRadii(field: NumberField, spot: Point): [number, number] {
         : Math.hypot(spot.x, spot.y) < TREBLE_INNER
           ? [OUTER_BULL_RADIUS, TREBLE_INNER]
           : [TREBLE_OUTER, DOUBLE_INNER];
+
   return [inner + DOT_EDGE, outer - DOT_EDGE];
 }
 
@@ -71,6 +76,7 @@ interface PolarPoint {
 function polarOf({ x, y }: Point, centre: number): PolarPoint {
   // 0° points up (negative y), angles grow clockwise, as on the board.
   const angle = (Math.atan2(x, -y) * 180) / Math.PI;
+
   return { radius: Math.hypot(x, y), offset: ((((angle - centre) % 360) + 540) % 360) - 180 };
 }
 
@@ -85,15 +91,18 @@ function ringDot(seed: string, spot: Point, centre: number, [low, high]: [number
   const radius = low + (high - low) * across;
   const limit = maxOffset(radius);
   const spotOffset = polarOf(spot, centre).offset;
+
   for (let draw = 0; draw < MAX_DRAWS; draw += 1) {
     // Box-Muller: the uniforms u1 and u2 give one normal offset along the ring.
     const [u1, u2] = uniforms(`${seed}:${draw}`);
     const along = SPREAD * Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
     const offset = spotOffset + (along / radius) * (180 / Math.PI);
+
     if (Math.abs(offset) <= limit) {
       return pointAt(radius, centre + offset);
     }
   }
+
   return pointAt(radius, centre + spotOffset);
 }
 
@@ -113,19 +122,24 @@ function singleDot(
     const [u1, u2] = uniforms(`${seed}:${draw}`);
     const distance = SPREAD * Math.sqrt(-2 * Math.log(u1));
     const direction = 2 * Math.PI * u2;
+
     const point = {
       x: spot.x + distance * Math.cos(direction),
       y: spot.y + distance * Math.sin(direction),
     };
+
     const { radius, offset } = polarOf(point, centre);
+
     if (radius >= low && radius <= high && Math.abs(offset) <= maxOffset(radius)) {
       return point;
     }
   }
+
   const spotOffset = polarOf(spot, centre).offset;
   const clear = DOT_EDGE / Math.sin(((SEGMENT_ANGLE / 2 - Math.abs(spotOffset)) * Math.PI) / 180);
   const inner = Math.max(low, clear);
   const [, across] = uniforms(seed);
+
   return pointAt(inner + (high - inner) * across, centre + spotOffset);
 }
 
@@ -135,6 +149,7 @@ function numberFieldDot(field: NumberField, index: number): Point {
   const radii = dotRadii(field, spot);
   const centre = segmentCentre(field);
   const seed = `${field}:${index}`;
+
   return field.startsWith("S")
     ? singleDot(seed, spot, centre, radii)
     : ringDot(seed, spot, centre, radii);
@@ -143,11 +158,14 @@ function numberFieldDot(field: NumberField, index: number): Point {
 /** A dot of Bull or Bullseye, spread evenly over its ring, the painted dot inside it. */
 function centreDot(field: "BULL" | "BULLSEYE", index: number): Point {
   const [area, direction] = uniforms(`${field}:${index}`);
+
   const [inner, outer] =
     field === "BULLSEYE"
       ? [0, BULL_RADIUS - DOT_EDGE]
       : [BULL_RADIUS + DOT_EDGE, OUTER_BULL_RADIUS - DOT_EDGE];
+
   const radius = Math.sqrt(inner ** 2 + (outer ** 2 - inner ** 2) * area);
+
   return pointAt(radius, 360 * direction);
 }
 

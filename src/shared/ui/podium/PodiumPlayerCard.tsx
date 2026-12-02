@@ -36,4 +36,5 @@ function PodiumPlayerCard({ ...props }: Props): React.JSX.Element {
     </div>
   );
 }
+
 export default PodiumPlayerCard;

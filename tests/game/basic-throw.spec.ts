@@ -469,6 +469,7 @@ test.describe("Basic Throw Mechanics and Validation", () => {
     const undoRequestPromise = page.waitForRequest((request) => {
       return request.url().endsWith("/api/game/1/throw/delta") && request.method() === "DELETE";
     });
+
     await undoButton(page).click();
     await undoRequestPromise;
 
@@ -670,6 +671,7 @@ test.describe("Basic Throw Mechanics and Validation", () => {
     const optionalSyncMessage = page.getByText(
       "Game state changed in another session. Synced latest game state.",
     );
+
     if (await optionalSyncMessage.count()) {
       await expect(optionalSyncMessage.first()).toBeVisible();
     }

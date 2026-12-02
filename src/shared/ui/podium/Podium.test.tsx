@@ -51,6 +51,7 @@ describe("Podium", () => {
       buildPlayer(2, "Bob", 11, "40.20"),
       buildPlayer(3, "Cara", 12, "39.90"),
     ];
+
     const { rerender } = render(<Podium userMap={players} />);
 
     const aliceCardBeforeReorder = screen.getByText("Alice").closest(`.${cardStyles.playerName}`);
@@ -89,6 +90,7 @@ describe("Podium", () => {
           .closest(`.${podiumStyles.podiumPlayerCard}`)
           ?.querySelector(`.${cardStyles.playerName}`)?.textContent,
     );
+
     expect(namesByRank).toEqual(["Bob", "Alice", "Cara"]);
   });
 
@@ -106,6 +108,7 @@ describe("Podium", () => {
     const cards = screen
       .getAllByRole("group", { name: "three-dart average" })
       .map((average) => average.closest(`.${podiumStyles.podiumPlayerCard}`));
+
     expect(cards.map((card) => card?.classList.contains(podiumStyles.hide ?? ""))).toEqual([
       false,
       false,

@@ -15,8 +15,10 @@ vi.mock("@/shared/api/client", async (original) => ({
   ...(await original<typeof import("@/shared/api/client")>()),
   apiClient: { post: vi.fn() },
 }));
+
 const game = buildGameThrowsResponse();
 const settings = buildGameSettingsResponse();
+
 describe("startLobbyGame", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -41,6 +43,7 @@ describe("startLobbyGame", () => {
   });
   it("keeps a different game loaded while the start request is pending", async () => {
     let finish: (value: never) => void = () => {};
+
     vi.mocked(apiClient.post).mockReturnValueOnce(
       new Promise((resolve) => {
         finish = resolve;

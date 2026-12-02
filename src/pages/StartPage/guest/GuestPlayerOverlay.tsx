@@ -19,6 +19,7 @@ const AddGuestButton = React.memo(function AddGuestButton({
     if (isAddDisabled) {
       return;
     }
+
     onAdd();
   }, [isAddDisabled, onAdd]);
 
@@ -61,6 +62,7 @@ function GuestPlayerOverlay({
   const errorId = error ? "guest-username-error" : undefined;
   const hasSuggestions = suggestions.length > 0;
   const overlayProps: Pick<React.ComponentProps<typeof Overlay>, "className"> = {};
+
   if (styles.guestOverlayBox !== undefined) {
     overlayProps.className = styles.guestOverlayBox;
   }

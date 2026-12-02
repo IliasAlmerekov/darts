@@ -29,6 +29,7 @@ export async function createGame(page: Page): Promise<number> {
   await expect(page.getByRole("button", { name: "Copy Invite Link" })).toBeVisible();
 
   const gameIdMatch = page.url().match(/\/start\/(\d+)$/);
+
   if (!gameIdMatch) {
     throw new Error(`Expected start page URL with game id, received "${page.url()}"`);
   }

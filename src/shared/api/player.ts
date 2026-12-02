@@ -216,6 +216,7 @@ const playerProfileResponseSchema = v.object({
 });
 
 export type PlayerProfileResponse = v.InferOutput<typeof playerProfileResponseSchema>;
+
 export type PlayerProfileGame = PlayerProfileResponse["recentGames"][number];
 
 /**
@@ -260,6 +261,7 @@ export async function getCurrentGame(signal?: AbortSignal): Promise<CurrentGame>
     signal,
     validate: currentGameResponseSchema,
   });
+
   return toCurrentGame(response);
 }
 

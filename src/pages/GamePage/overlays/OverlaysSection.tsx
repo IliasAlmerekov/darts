@@ -53,10 +53,13 @@ export const OverlaysSection = React.memo(function OverlaysSection({
   const finishOverlayTitleId = React.useId();
   const exitOverlayTitleId = React.useId();
   const finishOverlayProps: Pick<React.ComponentProps<typeof Overlay>, "backdropClassName"> = {};
+
   if (styles.centeredOverlayBackground !== undefined) {
     finishOverlayProps.backdropClassName = styles.centeredOverlayBackground;
   }
+
   const exitOverlayProps: Pick<React.ComponentProps<typeof Overlay>, "className"> = {};
+
   if (styles.overlayBox !== undefined) {
     exitOverlayProps.className = styles.overlayBox;
   }

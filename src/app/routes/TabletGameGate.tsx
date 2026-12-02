@@ -16,6 +16,7 @@ interface TabletGameGateProps {
  */
 export default function TabletGameGate({ children }: TabletGameGateProps): React.JSX.Element {
   const revalidator = useRevalidator();
+
   const { data, error } = useQuery({
     ...gameQueries.tablet(),
     // The route loader has just read it. Retry is the user's call.

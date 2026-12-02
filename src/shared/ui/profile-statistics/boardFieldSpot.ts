@@ -4,7 +4,9 @@ import type { NumberField } from "./hitFrequency";
 export const BOARD_ORDER = [
   20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5,
 ] as const;
+
 export const SEGMENT_ANGLE = 360 / BOARD_ORDER.length;
+
 // Ring radii in millimetres of a regulation board.
 export const BULL_RADIUS = 6.4;
 export const OUTER_BULL_RADIUS = 16;
@@ -16,6 +18,7 @@ export const DOUBLE_OUTER = 170;
 // A spot sits 3° to 4° off its segment's centre line, to either side.
 const MIN_OFFSET = 3;
 const MAX_OFFSET = 4;
+
 // Single spots stay 4 mm inside the single field and the segment's angle: at 4° off the
 // centre line that takes 46 mm from the centre to clear the segment edge.
 const SPOT_MARGIN = 4;
@@ -29,15 +32,18 @@ const OUTER_SINGLE = [TREBLE_OUTER + SPOT_MARGIN, DOUBLE_INNER - SPOT_MARGIN] as
  */
 export function hash(text: string): number {
   let value = 0x811c9dc5;
+
   for (let index = 0; index < text.length; index += 1) {
     value ^= text.charCodeAt(index);
     value = Math.imul(value, 0x01000193);
   }
+
   value ^= value >>> 16;
   value = Math.imul(value, 0x85ebca6b);
   value ^= value >>> 13;
   value = Math.imul(value, 0xc2b2ae35);
   value ^= value >>> 16;
+
   return value >>> 0;
 }
 
@@ -62,12 +68,14 @@ export interface Point {
  */
 export function pointAt(radius: number, degrees: number): Point {
   const radians = ((degrees - 90) * Math.PI) / 180;
+
   return { x: radius * Math.cos(radians), y: radius * Math.sin(radians) };
 }
 
 /** The angle of a board field's segment centre line, in degrees clockwise from the top. */
 export function segmentCentre(field: NumberField): number {
   const segment = field.slice(1);
+
   return BOARD_ORDER.findIndex((number) => String(number) === segment) * SEGMENT_ANGLE;
 }
 
@@ -84,13 +92,16 @@ export function segmentCentre(field: NumberField): number {
 export function boardFieldSpot(field: NumberField): { x: number; y: number } {
   const value = hash(field);
   const ring = field.charAt(0);
+
   const radius =
     ring === "T"
       ? (TREBLE_INNER + TREBLE_OUTER) / 2
       : ring === "D"
         ? (DOUBLE_INNER + DOUBLE_OUTER) / 2
         : between(value & 1 ? OUTER_SINGLE : INNER_SINGLE, share(value, 8));
+
   const side = value & 2 ? 1 : -1;
   const offset = side * between([MIN_OFFSET, MAX_OFFSET], share(value, 16));
+
   return pointAt(radius, segmentCentre(field) + offset);
 }

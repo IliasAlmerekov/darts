@@ -7,11 +7,14 @@ const pendingReorders = new Map<number, (seats: Seat[]) => void>();
 
 export function mergeRosterOrder(order: Seat[], members: Seat[]): Seat[] {
   const incoming = new Map(members.map((seat) => [seat.id, seat]));
+
   const kept = order.flatMap((seat) => {
     const updated = incoming.get(seat.id);
     incoming.delete(seat.id);
+
     return updated ? [updated] : [];
   });
+
   return [...kept, ...incoming.values()].map((seat, position) => ({ ...seat, position }));
 }
 
@@ -21,6 +24,7 @@ export async function readRoster(gameId: number, signal: AbortSignal): Promise<S
 
 export function holdRosterOrder(gameId: number, reconcile: (seats: Seat[]) => void): () => void {
   pendingReorders.set(gameId, reconcile);
+
   return () => {
     if (pendingReorders.get(gameId) === reconcile) {
       pendingReorders.delete(gameId);
@@ -30,6 +34,7 @@ export function holdRosterOrder(gameId: number, reconcile: (seats: Seat[]) => vo
 
 export function writeServerRoster(gameId: number, seats: Seat[]): void {
   const reconcile = pendingReorders.get(gameId);
+
   if (reconcile) {
     reconcile(seats);
   } else {

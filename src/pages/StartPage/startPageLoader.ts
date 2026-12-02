@@ -27,6 +27,7 @@ export async function startPageLoader({
 }: LoaderFunctionArgs): Promise<Response | null> {
   const gameId = routeGameIdOrNotFound(params.id);
   const tabletGame = await fetchTabletGame(request);
+
   if (tabletGame === null) {
     return null;
   }
@@ -35,6 +36,7 @@ export async function startPageLoader({
   setServerCurrentGameId(tabletGame.game?.id ?? null);
 
   const target = resolveTabletGameRoute("start", gameId, tabletGame.game);
+
   if (target !== null) {
     return redirectToTabletGame(target);
   }
@@ -49,20 +51,25 @@ export async function startPageLoader({
     // A mounted start page observes the list and its stream keeps it current (a revalidation
     // after the stream closed lands here), so only an unobserved list is dropped.
     const { queryKey } = gameQueries.roster(gameId);
+
     if (!queryClient.getQueryCache().find({ queryKey })?.getObserversCount()) {
       queryClient.removeQueries({ queryKey });
     }
+
     return null;
   }
 
   let gameData;
+
   try {
     gameData = await getGameThrows(gameId, request.signal);
   } catch (error) {
     if (isAbortError(error)) {
       throw error;
     }
+
     clientLogger.error("room.restore.failed", { context: { gameId }, error });
+
     return null;
   }
 
@@ -70,10 +77,12 @@ export async function startPageLoader({
   if (gameData.status === "started") {
     return replace(ROUTES.game(gameId));
   }
+
   if (gameData.status !== "lobby") {
     clientLogger.warn("room.restore.access_denied", {
       context: { gameId, status: gameData.status },
     });
+
     return null;
   }
 
@@ -89,6 +98,7 @@ export async function startPageLoader({
     if (isAbortError(error)) {
       throw error;
     }
+
     clientLogger.warn("room.restore.invitation_load_failed", { error });
   }
 

@@ -55,6 +55,7 @@ function sortParamFromMethod(method: SortMethod): PlayerStatsParams["sortParam"]
   if (method === "alphabetically") {
     return "name:asc";
   }
+
   return "average:desc";
 }
 
@@ -63,6 +64,7 @@ export default function StatisticsPage(): React.JSX.Element {
   const [offset, setOffset] = useState(0);
 
   const sortParam = sortParamFromMethod(sortMethod);
+
   const { stats, total, loading, error, retry } = usePlayerStats({
     limit: LIMIT,
     offset,

@@ -30,10 +30,12 @@ function QRCode({ invitationLink, gameId, isLobbyFull, children }: QRCodeProps):
         tempInput.select();
         const copied = document.execCommand("copy");
         document.body.removeChild(tempInput);
+
         if (!copied) {
           throw new Error("Copy command failed");
         }
       }
+
       setCopyFeedback("copied");
     } catch {
       setCopyFeedback("failed");

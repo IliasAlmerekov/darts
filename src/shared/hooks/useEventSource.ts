@@ -84,6 +84,7 @@ export const useEventSource = (
       source.onopen = () => {
         if (isDisposed) {
           source.close();
+
           return;
         }
 

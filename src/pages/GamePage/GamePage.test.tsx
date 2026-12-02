@@ -111,6 +111,7 @@ afterAll(() => {
 
   if (originalEventSource !== undefined) {
     vi.stubGlobal("EventSource", originalEventSource);
+
     return;
   }
 

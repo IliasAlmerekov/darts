@@ -51,6 +51,7 @@ export function buildFinishedGameStandings(
       (a, b) => (a.placement ?? Number.MAX_SAFE_INTEGER) - (b.placement ?? Number.MAX_SAFE_INTEGER),
     )
     .map(toStandingsEntry);
+
   const podium = standings.slice(0, PODIUM_SIZE);
 
   return {

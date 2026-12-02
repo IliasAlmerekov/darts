@@ -45,15 +45,18 @@ describe("ErrorBoundary", () => {
     errorHandler = (event) => {
       event.preventDefault();
     };
+
     window.addEventListener("error", errorHandler);
   });
 
   afterEach(() => {
     consoleErrorSpy.mockRestore();
     vi.restoreAllMocks();
+
     if (errorHandler) {
       window.removeEventListener("error", errorHandler);
     }
+
     errorHandler = null;
   });
 

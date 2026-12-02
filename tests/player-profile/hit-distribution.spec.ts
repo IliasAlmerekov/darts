@@ -52,6 +52,7 @@ test.describe("Player profile hit distribution", () => {
       const cardBox = await card.boundingBox();
       expect(headingBox).not.toBeNull();
       expect(cardBox).not.toBeNull();
+
       if (headingBox !== null && cardBox !== null) {
         expect(cardBox.y).toBeGreaterThanOrEqual(headingBox.y + headingBox.height);
       }
@@ -86,11 +87,14 @@ test.describe("Player profile hit distribution", () => {
       const topFields = page
         .getByRole("region", { name: "Hit distribution" })
         .getByRole("region", { name: "Most hit fields" });
+
       await expect(topFields).toBeVisible();
       await expect(topFields.getByRole("listitem")).toHaveCount(5);
+
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
+
       expect(overflow).toBeLessThanOrEqual(0);
 
       await page.getByRole("button", { name: "Sector 20" }).click();
@@ -100,6 +104,7 @@ test.describe("Player profile hit distribution", () => {
       await expect(async () => {
         const box = await card.boundingBox();
         expect(box).not.toBeNull();
+
         if (box !== null) {
           expect(box.x).toBeGreaterThanOrEqual(0);
           expect(box.y).toBeGreaterThanOrEqual(0);

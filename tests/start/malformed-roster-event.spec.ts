@@ -24,9 +24,11 @@ test.describe("Lobby roster stream", () => {
     // Each event gets a connection of its own; the next one comes on the reconnect after the
     // mocked body ends. The last valid roster waits until the malformed events are checked.
     let releaseFinalRoster!: () => void;
+
     const finalRosterReleased = new Promise<void>((resolve) => {
       releaseFinalRoster = resolve;
     });
+
     const streamEvents = [
       playersEvent({
         players: [
@@ -42,13 +44,16 @@ test.describe("Lobby roster stream", () => {
         count: 1,
       }),
     ];
+
     let streamRequests = 0;
     await page.route(isRoomStreamUrl, async (route) => {
       const index = Math.min(streamRequests, streamEvents.length - 1);
       streamRequests += 1;
+
       if (index === streamEvents.length - 1) {
         await finalRosterReleased;
       }
+
       await fulfillRoomStream(route, streamEvents[index]);
     });
 

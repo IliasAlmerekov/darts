@@ -71,9 +71,11 @@ describe("tabletGameLoader", () => {
     );
 
     expect(result).toBeInstanceOf(Response);
+
     if (!(result instanceof Response)) {
       return;
     }
+
     expect(result.headers.get("Location")).toBe("/settings/7");
   });
 });

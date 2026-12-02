@@ -27,6 +27,7 @@ import GuestPlayerOverlay from "./guest/GuestPlayerOverlay";
 
 function toAbsoluteInvitationLink(invitationLink: string): string {
   const normalizedInvitationLink = invitationLink.trim();
+
   if (!normalizedInvitationLink) {
     return invitationLink;
   }
@@ -47,6 +48,7 @@ function StartPage(): React.JSX.Element {
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
+
   const { invitation, gameId, pageError, clearPageError, roster, guest, create } = useStartPage();
   const { remove: removePlayer } = roster;
 
@@ -54,8 +56,10 @@ function StartPage(): React.JSX.Element {
     if (!over) {
       return;
     }
+
     const playerId = Number(active.id);
     const overPlayerId = Number(over.id);
+
     if (Number.isFinite(playerId) && Number.isFinite(overPlayerId)) {
       roster.reorder(playerId, overPlayerId);
     }

@@ -28,7 +28,9 @@ function renderOnJoinedPage(): ReturnType<typeof createMemoryRouter> {
     ],
     { initialEntries: [ROUTES.login, ROUTES.joined], initialIndex: 1 },
   );
+
   render(<RouterProvider router={router} />);
+
   return router;
 }
 
@@ -41,10 +43,12 @@ interface Deferred {
 function deferred(): Deferred {
   let resolve: () => void = () => undefined;
   let reject: (cause: unknown) => void = () => undefined;
+
   const promise = new Promise<void>((res, rej) => {
     resolve = res;
     reject = rej;
   });
+
   return { promise, resolve, reject };
 }
 

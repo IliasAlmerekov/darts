@@ -19,6 +19,7 @@ function takeRedirectRead(pathname: string): TabletGameResponse | null {
   const redirect = lastRedirect;
   lastRedirect = null;
   const state = queryClient.getQueryState(gameQueries.tablet().queryKey);
+
   if (
     redirect?.pathname !== pathname ||
     state?.data === undefined ||
@@ -27,6 +28,7 @@ function takeRedirectRead(pathname: string): TabletGameResponse | null {
   ) {
     return null;
   }
+
   return state.data;
 }
 
@@ -40,19 +42,24 @@ let replacedReadCancel: Promise<void> = Promise.resolve();
  */
 export async function fetchTabletGame(request: Request): Promise<TabletGameResponse | null> {
   const redirectRead = takeRedirectRead(new URL(request.url).pathname);
+
   if (redirectRead !== null) {
     return redirectRead;
   }
 
   await replacedReadCancel;
+
   // A navigation replaced during the wait has no listener to fire, so it reads nothing.
   if (request.signal.aborted) {
     return null;
   }
+
   const cancelOnAbort = (): void => {
     replacedReadCancel = queryClient.cancelQueries({ queryKey: gameQueries.tablet().queryKey });
   };
+
   request.signal.addEventListener("abort", cancelOnAbort, { once: true });
+
   try {
     return await queryClient.fetchQuery(gameQueries.tablet());
   } catch {
@@ -67,6 +74,7 @@ export function redirectToTabletGame(target: string): Response {
   const state = queryClient.getQueryState(gameQueries.tablet().queryKey);
   lastRedirect =
     state === undefined ? null : { pathname: target, dataUpdatedAt: state.dataUpdatedAt };
+
   return replace(target);
 }
 
@@ -79,11 +87,13 @@ export function tabletGameLoader(kind: TabletGameRouteKind): LoaderFunction {
   return async ({ params, request }) => {
     const gameId = routeGameIdOrNotFound(params.id);
     const tabletGame = await fetchTabletGame(request);
+
     if (tabletGame === null) {
       return null;
     }
 
     const target = resolveTabletGameRoute(kind, gameId, tabletGame.game);
+
     return target === null ? null : redirectToTabletGame(target);
   };
 }

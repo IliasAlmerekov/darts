@@ -89,6 +89,7 @@ function readStat(
   if (stats !== null) {
     return stats[stat];
   }
+
   // The error message itself shows once, next to the card.
   return isPending ? "Loading…" : "–";
 }

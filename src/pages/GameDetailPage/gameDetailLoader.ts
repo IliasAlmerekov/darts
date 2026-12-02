@@ -12,11 +12,13 @@ import { queryClient } from "@/shared/query/queryClient";
  */
 export async function gameDetailLoader({ params }: LoaderFunctionArgs): Promise<null> {
   const gameId = routeGameIdOrNotFound(params.id);
+
   if (gameId === null) {
     // The route pattern always carries an id, so this only narrows the type.
     throw new Response(null, { status: 404, statusText: "Not Found" });
   }
 
   await queryClient.ensureQueryData(gameQueries.finished(gameId));
+
   return null;
 }

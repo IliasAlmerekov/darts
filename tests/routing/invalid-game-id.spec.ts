@@ -3,6 +3,7 @@ import { mockAdminSession } from "../shared/auth-route-mocks";
 
 const ROUTES_WITH_GAME_ID = ["start", "game", "settings", "summary", "details"] as const;
 const INVALID_IDS = ["abc", "0", "-5", "1e3"];
+
 // Only these routes render inside the admin layout, which reads the tablet game for its nav links.
 const ADMIN_LAYOUT_ROUTES = new Set(["start", "settings", "details"]);
 
@@ -14,6 +15,7 @@ test.describe("Invalid game id", () => {
         const apiPaths: string[] = [];
         page.on("request", (request) => {
           const { pathname } = new URL(request.url());
+
           if (pathname.startsWith("/api/")) {
             apiPaths.push(pathname);
           }
@@ -23,6 +25,7 @@ test.describe("Invalid game id", () => {
 
         await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
         expect(apiPaths.filter((path) => path.startsWith("/api/game/"))).toEqual([]);
+
         if (!ADMIN_LAYOUT_ROUTES.has(route)) {
           expect(apiPaths).not.toContain("/api/tablet/game");
         }

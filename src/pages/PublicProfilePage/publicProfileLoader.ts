@@ -14,14 +14,17 @@ export async function publicProfileLoader({ params }: LoaderFunctionArgs): Promi
   const playerId = routeIdOrNotFound(params.id);
 
   const user = await queryClient.ensureQueryData(authQueries.me()).catch(() => null);
+
   // ProtectedRoutes sends a visitor without a player session away, so they need no read.
   if (user === null || !user.roles.includes("ROLE_PLAYER")) {
     return null;
   }
+
   if (user.id === playerId) {
     throw replace(ROUTES.playerProfile);
   }
 
   await queryClient.ensureQueryData(playerQueries.publicProfile(playerId)).catch(() => undefined);
+
   return null;
 }

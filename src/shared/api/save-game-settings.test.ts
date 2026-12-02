@@ -14,6 +14,7 @@ describe("saveGameSettings", () => {
       players: [],
       status: "lobby",
     });
+
     const patchSpy = vi.spyOn(apiClient, "patch").mockResolvedValueOnce({
       id: 999,
       players: [],

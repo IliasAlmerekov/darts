@@ -22,6 +22,7 @@ function LocationProbe(): React.JSX.Element {
         .join(","),
     );
   }, [location.pathname]);
+
   return (
     <>
       <output data-testid="location">{location.pathname}</output>
@@ -55,6 +56,7 @@ function isHighlighted(name: string): boolean {
 
 function currentPageName(): string | null {
   const current = screen.getAllByRole("link").filter((link) => link.getAttribute("aria-current"));
+
   return current.length === 1 ? (current[0]?.textContent ?? null) : null;
 }
 

@@ -120,6 +120,7 @@ describe("parseThrowValue", () => {
       const capturedError = (() => {
         try {
           parseThrowValue("X20");
+
           return null;
         } catch (error) {
           return error;
@@ -148,6 +149,7 @@ describe("parseThrowValue", () => {
       const capturedError = (() => {
         try {
           parseThrowValue("Tabc");
+
           return null;
         } catch (error) {
           return error;

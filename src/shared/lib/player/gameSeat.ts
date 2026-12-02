@@ -11,5 +11,6 @@ export function toSeatOutcome(response: GameSeatResponse): SeatOutcome {
   if (response.status === "finished" || response.status === "aborted") {
     return "over";
   }
+
   return response.seated ? "seated" : "removed";
 }

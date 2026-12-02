@@ -28,6 +28,7 @@ function SettingsPage(): React.JSX.Element {
     selectGameMode,
     selectPoints,
   } = useGameSettings();
+
   const soundOn = useSyncExternalStore(subscribeSoundEnabled, isSoundEnabled);
 
   const selectSound = (id: string | number): void => {

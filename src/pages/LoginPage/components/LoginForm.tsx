@@ -31,6 +31,7 @@ export function LoginForm({
     const frameId = window.requestAnimationFrame(() => {
       setAnnouncedSuccess(success ?? null);
     });
+
     return () => window.cancelAnimationFrame(frameId);
   }, [success]);
 

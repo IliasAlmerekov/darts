@@ -7,8 +7,10 @@ import type { NumberField } from "./hitFrequency";
 const BOARD_ORDER = [
   20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5,
 ] as const;
+
 const HALF_SEGMENT = 9;
 const DOT_RADIUS = 4;
+
 // Ring radii in board millimetres.
 const RINGS = {
   innerSingle: [16, 99],
@@ -16,6 +18,7 @@ const RINGS = {
   outerSingle: [107, 162],
   double: [162, 170],
 } as const;
+
 // Floating-point slack only: a dot may touch a ring edge, never cross it.
 const EPSILON = 1e-9;
 
@@ -36,6 +39,7 @@ function polar(field: NumberField): Polar {
   // 0° points up (negative y), angles grow clockwise, as on the board.
   const angle = (Math.atan2(x, -y) * 180) / Math.PI;
   const offset = ((((angle - centre) % 360) + 540) % 360) - 180;
+
   return { radius: Math.hypot(x, y), offset };
 }
 

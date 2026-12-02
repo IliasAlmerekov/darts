@@ -13,7 +13,9 @@ vi.mock("@/shared/api/client", async (original) => ({
   ...(await original<typeof import("@/shared/api/client")>()),
   apiClient: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
 }));
+
 vi.mock("@/shared/services/browser/soundPlayer", () => ({ playSound: vi.fn() }));
+
 const settings = {
   gameId: 42,
   startScore: 501,
@@ -21,7 +23,9 @@ const settings = {
   tripleOut: false,
   status: "finished",
 };
+
 const rematch = { success: true, gameId: 77, invitationLink: "/invite/77" };
+
 const started = {
   id: 77,
   status: "started",
@@ -30,6 +34,7 @@ const started = {
   players: [],
   settings: { startScore: 501, doubleOut: false, tripleOut: false },
 };
+
 const undo = {
   success: true,
   gameId: 42,
@@ -37,8 +42,10 @@ const undo = {
   scoreboardDelta: { changedPlayers: [], status: "started", currentRound: 1 },
   serverTs: "now",
 };
+
 const originalInvitation = { gameId: 42, invitationLink: "/invite/42" };
 const tablet = { game: { id: 50, status: "started" as const }, lastFinishedGameId: 42 };
+
 const rows: {
   action: SummaryAction;
   result: "success" | "conflict" | "error" | "start-failure";
@@ -62,7 +69,9 @@ describe("summary actions", () => {
       result === "conflict"
         ? new ApiError("Conflict", { status: 409, data: { error: "GAME_NOT_NEWEST" } })
         : new ApiError("Server error", { status: 500 });
+
     vi.mocked(apiClient.get).mockImplementation(respondWith(settings));
+
     if (action === "undo") {
       if (result === "success") {
         vi.mocked(apiClient.delete).mockImplementationOnce(respondWith(undo));
@@ -73,13 +82,16 @@ describe("summary actions", () => {
       vi.mocked(apiClient.post).mockRejectedValueOnce(error);
     } else {
       vi.mocked(apiClient.post).mockImplementationOnce(respondWith(rematch));
+
       if (result === "start-failure") {
         vi.mocked(apiClient.post).mockRejectedValueOnce(error);
       } else {
         vi.mocked(apiClient.post).mockImplementationOnce(respondWith(started));
       }
     }
+
     const outcome = await runSummaryAction(action, 42);
+
     if (result === "success") {
       expect(outcome).toEqual({
         kind: "navigate",
@@ -102,6 +114,7 @@ describe("summary actions", () => {
     } else {
       expect(outcome).toEqual({ kind: "failed", message: "Server error. Please try again later." });
     }
+
     expect(queryClient.getQueryData(gameQueries.finished(42).queryKey)).toEqual(
       result === "success" ? undefined : [],
     );
@@ -130,6 +143,7 @@ describe("summary actions", () => {
     "preserves the new room when a stale %s completes",
     async (action) => {
       let resolveRequest: (value: never) => void = () => {};
+
       vi.mocked(apiClient.get).mockImplementation(respondWith(settings));
       vi.mocked(apiClient.post).mockReturnValueOnce(
         new Promise((resolve) => {

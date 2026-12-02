@@ -340,9 +340,11 @@ describe("StatisticsPage", () => {
       "/api/player/2/avatar",
     ]);
     const [aliceAvatar, bobAvatar] = avatars;
+
     if (aliceAvatar === undefined || bobAvatar === undefined) {
       throw new Error("avatar missing");
     }
+
     const alice = screen.getByText("Alice");
     expect(
       aliceAvatar.compareDocumentPosition(alice) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -363,9 +365,11 @@ describe("StatisticsPage", () => {
 
     renderPage();
     const [aliceAvatar] = screen.getAllByRole("presentation");
+
     if (aliceAvatar === undefined) {
       throw new Error("avatar missing");
     }
+
     const circle = aliceAvatar.parentElement;
 
     fireEvent.error(aliceAvatar);

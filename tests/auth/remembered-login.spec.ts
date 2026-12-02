@@ -32,9 +32,11 @@ test.describe("Remembered login", () => {
     await expect(page).toHaveURL("/joined");
     await expect(page.getByRole("heading", { name: /Joined game/ })).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Email *" })).toHaveCount(0);
+
     const storedGameId = await page.evaluate(() =>
       window.sessionStorage.getItem("darts_current_game_id"),
     );
+
     expect(storedGameId).toBe(String(REMEMBERED_PLAYER_JOINED_RESPONSE.gameId));
   });
 

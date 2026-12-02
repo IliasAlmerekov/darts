@@ -12,6 +12,7 @@ export function toCurrentGame(response: CurrentGameResponse): CurrentGame {
   if (response.gameId === null) {
     return { kind: "none" };
   }
+
   return response.status === "started"
     ? { kind: "started", gameId: response.gameId }
     : { kind: "lobby", gameId: response.gameId };

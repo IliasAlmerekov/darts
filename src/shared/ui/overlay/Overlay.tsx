@@ -25,27 +25,34 @@ function Overlay({
 }: OverlayProps): React.JSX.Element {
   const containerClass = className ?? styles.overlayBox ?? "";
   const backgroundClass = backdropClassName ?? styles.overlayBackground ?? "";
+
   const dialogProps: React.ComponentProps<typeof Dialog> = {
     className: containerClass,
     backdropClassName: backgroundClass,
     children,
   };
+
   if (isOpen !== undefined) {
     dialogProps.isOpen = isOpen;
   }
+
   if (onClose !== undefined) {
     dialogProps.onClose = onClose;
   }
+
   if (src !== undefined) {
     dialogProps.closeIconSrc = src;
   }
+
   if (ariaLabel !== undefined) {
     dialogProps.ariaLabel = ariaLabel;
   }
+
   if (ariaLabelledBy !== undefined) {
     dialogProps.ariaLabelledBy = ariaLabelledBy;
   }
 
   return <Dialog {...dialogProps} />;
 }
+
 export default Overlay;

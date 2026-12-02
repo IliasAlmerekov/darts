@@ -56,12 +56,14 @@ test.describe("Player profile", () => {
       redirect: "/playerprofile",
     });
     await mockPlayerProfile(page);
+
     // T20 with 50 hits and S1 with 5: few enough hits for dots, T20 is the Very high step
     // and draws at full strength, S1 is Very low (5 / 50).
     const hitDistribution = PLAYER_PROFILE.stats.hitDistribution.map(({ field }) => ({
       field,
       hits: field === "T20" ? 50 : field === "S1" ? 5 : 0,
     }));
+
     await page.route("**/api/player/profile", (route) =>
       route.fulfill({
         json: {
@@ -85,11 +87,14 @@ test.describe("Player profile", () => {
     const dots = page
       .getByRole("region", { name: "Hit distribution" })
       .locator('svg g[aria-hidden="true"] > circle');
+
     await expect(dots).toHaveCount(55);
+
     const opacities = (): Promise<number[]> =>
       dots.evaluateAll((circles) =>
         circles.map((circle) => Number(getComputedStyle(circle).fillOpacity)),
       );
+
     await expect.poll(async () => Math.max(...(await opacities()))).toBe(1);
     await expect
       .poll(async () => Math.min(...(await opacities())))
@@ -114,9 +119,11 @@ test.describe("Player profile", () => {
     expect(tabs).not.toBeNull();
     expect(card).not.toBeNull();
     expect(panel).not.toBeNull();
+
     if (tabs === null || card === null || panel === null) {
       return;
     }
+
     expect(card.y).toBeGreaterThanOrEqual(tabs.y + tabs.height);
     expect(panel.y).toBeGreaterThanOrEqual(card.y + card.height);
     expect(Math.abs(panel.x - card.x)).toBeLessThan(1);

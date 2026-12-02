@@ -343,8 +343,8 @@ export default [
     },
   },
   {
-    // Vendored anti-slop rules (eslint/anti-slop/README.md). require-readable-spacing,
-    // no-module-mocking and no-chained-type-assertions come in later steps of #535.
+    // Vendored anti-slop rules (eslint/anti-slop/README.md). no-module-mocking and
+    // no-chained-type-assertions come in later steps of #535.
     files: ["**/*.ts", "**/*.tsx"],
     plugins: { "anti-slop": antiSlop },
     rules: {
@@ -362,6 +362,7 @@ export default [
       "anti-slop/no-unknown-type-aliases": "error",
       "anti-slop/no-unsafe-dictionary-type": "error",
       "anti-slop/no-widen-then-assert": "error",
+      "anti-slop/require-readable-spacing": "error",
       "anti-slop/require-safety-comment-for-type-assertion": "error",
     },
   },

@@ -21,6 +21,7 @@ test.describe("Not found page", () => {
       const hasHorizontalScroll = await page.evaluate(
         () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
       );
+
       expect(hasHorizontalScroll).toBe(false);
     });
   }

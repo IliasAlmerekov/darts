@@ -65,6 +65,7 @@ function AppShell(): React.JSX.Element {
 
 function StatisticsPrefetch(): null {
   useStatisticsPrefetch();
+
   return null;
 }
 

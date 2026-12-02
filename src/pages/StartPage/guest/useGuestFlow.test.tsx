@@ -31,9 +31,11 @@ async function typeAndAdd(
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
+
   const promise = new Promise<T>((res) => {
     resolve = res;
   });
+
   return { promise, resolve };
 }
 
@@ -111,6 +113,7 @@ describe("useGuestFlow", () => {
       status: 409,
       data: { success: false, error: "GAME_SEATS_NOT_EDITABLE" },
     });
+
     addGuest.mockResolvedValueOnce({ status: "seats-not-editable", error });
     const { result } = renderGuestFlow();
 
@@ -128,6 +131,7 @@ describe("useGuestFlow", () => {
       status: 409,
       data: { success: false, error: "GAME_ROOM_FULL", message: "Room is full." },
     });
+
     addGuest.mockResolvedValueOnce({ status: "lobby-full", error });
     const { result } = renderGuestFlow();
 

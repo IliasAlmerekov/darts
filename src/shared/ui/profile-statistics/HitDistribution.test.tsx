@@ -24,15 +24,19 @@ function dotsInField(field: HitDot["field"]): Element[] {
     const x = Number(dot.getAttribute("cx"));
     const y = Number(dot.getAttribute("cy"));
     const radius = Math.hypot(x, y);
+
     if (field === "BULLSEYE") {
       return radius < 6.4;
     }
+
     if (field === "BULL") {
       return radius >= 6.4 && radius < 16;
     }
+
     const angle = ((Math.atan2(x, -y) * 180) / Math.PI + 369) % 360;
     const segment = BOARD_ORDER[Math.floor(angle / 18)];
     const ring = radius >= 162 && radius <= 170 ? "D" : radius >= 99 && radius <= 107 ? "T" : "S";
+
     return radius >= 16 && radius <= 170 && `${ring}${segment}` === field;
   });
 }
@@ -60,6 +64,7 @@ describe("HitDistribution", () => {
     expect(dots).toHaveLength(112);
     expect(dots.every((dot) => dot.getAttribute("r") === "6")).toBe(true);
     expect(dots.every((dot) => dot.getAttribute("stroke-width") === "1.5")).toBe(true);
+
     const expectedClasses: Partial<Record<HitDot["field"], string | undefined>> = {
       T20: styles.heatVeryHigh,
       D16: styles.heatHigh,
@@ -67,12 +72,15 @@ describe("HitDistribution", () => {
       S5: styles.heatLow,
       BULL: styles.heatLow,
     };
+
     for (const field of BOARD_FIELDS) {
       if (!(field in expectedClasses)) {
         continue;
       }
+
       const fieldDots = dotsInField(field);
       expect(fieldDots, field).toHaveLength(hits[field] ?? 0);
+
       for (const dot of fieldDots) {
         expect(dot.classList, field).toContain(expectedClasses[field]);
       }

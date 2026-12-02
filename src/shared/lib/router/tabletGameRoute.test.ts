@@ -31,6 +31,7 @@ describe("routeGameIdOrNotFound", () => {
 
   it.each(["-5", "0", "abc", "1e3", "1.5", ""])("should throw a 404 response for %j", (param) => {
     let thrown: unknown;
+
     try {
       routeGameIdOrNotFound(param);
     } catch (error) {
@@ -38,9 +39,11 @@ describe("routeGameIdOrNotFound", () => {
     }
 
     expect(thrown).toBeInstanceOf(Response);
+
     if (!(thrown instanceof Response)) {
       return;
     }
+
     expect(thrown.status).toBe(404);
   });
 });

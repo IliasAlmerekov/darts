@@ -38,11 +38,13 @@ export function NumberButton({
     const start = touchStartRef.current;
     touchStartRef.current = null;
     const touch = event.changedTouches[0];
+
     // A second finger still on this button is a pinch: leave it to the browser. So is a
     // touchend WebKit no longer lets us cancel: its click still comes and acts through onClick.
     if (event.targetTouches.length > 0 || touch === undefined || !event.cancelable) {
       return;
     }
+
     event.preventDefault();
 
     // A finger that moved past the slop was scrolling. A native click skips that touch too.
@@ -50,6 +52,7 @@ export function NumberButton({
       start !== null &&
       Math.abs(touch.clientX - start.x) <= TAP_SLOP_PX &&
       Math.abs(touch.clientY - start.y) <= TAP_SLOP_PX;
+
     if (isTap && !disabled) {
       handleClick?.();
     }

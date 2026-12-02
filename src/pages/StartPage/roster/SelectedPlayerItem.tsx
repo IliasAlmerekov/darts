@@ -78,4 +78,5 @@ function SelectedPlayerItem({ ...props }: Props): React.JSX.Element {
     </div>
   );
 }
+
 export default React.memo(SelectedPlayerItem);

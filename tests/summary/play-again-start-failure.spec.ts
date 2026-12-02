@@ -14,10 +14,12 @@ test.describe("Play Again when the rematch lobby cannot be started", () => {
   }) => {
     await mockLobbyApi(page);
     await loginAsAdmin(page);
+
     const answerTabletGame = await mockTabletGame(page, {
       game: null,
       lastFinishedGameId: FINISHED_GAME_ID,
     });
+
     await mockFinishedGame(page, FINISHED_GAME_ID);
     await page.route(`**/api/room/${FINISHED_GAME_ID}/rematch`, async (route) => {
       answerTabletGame({ ...lobbyTabletGame(LOBBY_GAME_ID), lastFinishedGameId: FINISHED_GAME_ID });

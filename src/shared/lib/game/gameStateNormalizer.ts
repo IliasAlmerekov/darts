@@ -2,11 +2,13 @@ import type { GameThrowsResponse } from "@/shared/api/game";
 
 export function deriveActivePlayerId(data: GameThrowsResponse): number | null {
   const activePlayers = data.players.filter((player) => player.isActive === true);
+
   if (activePlayers.length === 1 && activePlayers[0]?.id !== data.activePlayerId) {
     return activePlayers[0]?.id ?? null;
   }
 
   const hasValidActivePlayerId = data.players.some((player) => player.id === data.activePlayerId);
+
   if (hasValidActivePlayerId) {
     return data.activePlayerId;
   }
@@ -18,14 +20,17 @@ export function deriveActivePlayerId(data: GameThrowsResponse): number | null {
   const playersWithCurrentThrows = data.players.filter((player) => {
     const currentRoundThrowCount = player.currentRoundThrows?.length ?? 0;
     const syncedThrowCount = Math.max(currentRoundThrowCount, player.throwsInCurrentRound ?? 0);
+
     return syncedThrowCount > 0;
   });
+
   if (playersWithCurrentThrows.length === 1) {
     return playersWithCurrentThrows[0]?.id ?? null;
   }
 
   if (data.status === "started") {
     const playersStillInGame = data.players.filter((player) => player.score > 0);
+
     if (playersStillInGame.length === 1) {
       return playersStillInGame[0]?.id ?? null;
     }
@@ -45,6 +50,7 @@ export function normalizeActiveFlags(
   const areFlagsAlreadyNormalized = players.every(
     (player) => player.isActive === (player.id === activePlayerId),
   );
+
   if (areFlagsAlreadyNormalized) {
     return players;
   }
@@ -65,16 +71,19 @@ export function deriveWinnerId(data: GameThrowsResponse): number | null {
   }
 
   const firstPlacedPlayers = data.players.filter((player) => player.placement === 1);
+
   if (firstPlacedPlayers.length === 1) {
     return firstPlacedPlayers[0]?.id ?? null;
   }
 
   const aliveByScore = data.players.filter((player) => player.score > 0);
+
   if (aliveByScore.length === 1) {
     return aliveByScore[0]?.id ?? null;
   }
 
   const activePlayers = data.players.filter((player) => player.isActive === true);
+
   if (activePlayers.length === 1) {
     return activePlayers[0]?.id ?? null;
   }

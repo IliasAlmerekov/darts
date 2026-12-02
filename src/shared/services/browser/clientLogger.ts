@@ -85,6 +85,7 @@ function createClientLogValueSchema(): v.GenericSchema<unknown, ClientLogValue> 
     }
 
     visited.add(input);
+
     return nodeSchema;
   });
 
@@ -143,6 +144,7 @@ function emitClientLog(
 
   if (Object.keys(entry).length === 0) {
     sink[level](`[client:${level}] ${event}`);
+
     return;
   }
 

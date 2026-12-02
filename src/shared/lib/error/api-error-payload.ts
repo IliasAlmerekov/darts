@@ -15,5 +15,6 @@ export type ApiErrorPayload = v.InferOutput<typeof apiErrorPayloadSchema>;
 /** The backend's error body of `error`; a body that is no object reads as an empty payload. */
 export function readApiErrorPayload(error: ApiError): ApiErrorPayload {
   const result = v.safeParse(apiErrorPayloadSchema, error.data);
+
   return result.success ? result.output : {};
 }

@@ -13,6 +13,7 @@ const PLAYER_PASSWORD = "Secret123!";
 
 async function hasRememberMeCookie(context: BrowserContext): Promise<boolean> {
   const cookies = await context.cookies();
+
   return cookies.some((cookie) => cookie.name === "REMEMBERME");
 }
 
@@ -24,9 +25,11 @@ interface RoomInvitation {
 /** The test admin opens a room and returns its invitation. */
 async function openRoomInvitation(adminRequest: APIRequestContext): Promise<RoomInvitation> {
   const { email, password } = getAuthTestCredentials();
+
   const login = await adminRequest.post("/api/login", {
     form: { _username: email, _password: password, _csrf_token: "csrf-token" },
   });
+
   expect(login.ok()).toBe(true);
 
   const room = await adminRequest.post("/api/room/create", { data: {} });
@@ -36,6 +39,7 @@ async function openRoomInvitation(adminRequest: APIRequestContext): Promise<Room
   const invite = await adminRequest.post(`/api/invite/create/${gameId}`);
   expect(invite.ok()).toBe(true);
   const { invitationLink } = v.parse(v.object({ invitationLink: v.string() }), await invite.json());
+
   return { gameId, invitationLink };
 }
 
@@ -50,9 +54,11 @@ test.describe("Player logout", () => {
     // A fresh player per run. `request` keeps its own cookies, so the browser starts logged out.
     const suffix = `${Date.now()}`;
     const email = `pw-logout-${suffix}@example.com`;
+
     const registration = await request.post("/api/register", {
       data: { username: `pwlogout${suffix}`, email, plainPassword: PLAYER_PASSWORD },
     });
+
     expect(registration.ok()).toBe(true);
     const { id: playerId } = v.parse(v.object({ id: v.number() }), await registration.json());
 
@@ -62,6 +68,7 @@ test.describe("Player logout", () => {
     const { gameId, invitationLink } = await openRoomInvitation(adminRequest);
 
     let removal: APIResponse;
+
     try {
       await logOutFromWaitingRoom(page, context, { email, gameId, invitationLink });
     } finally {
@@ -69,6 +76,7 @@ test.describe("Player logout", () => {
       removal = await adminRequest.delete(`/api/room/${gameId}`, { params: { playerId } });
       await adminRequest.dispose();
     }
+
     expect(removal.ok()).toBe(true);
   });
 });

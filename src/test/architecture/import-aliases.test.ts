@@ -10,12 +10,14 @@ const ROOT = process.cwd();
 function walkSrc(dir: string, result: string[] = []): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const fullPath = path.join(dir, entry.name);
+
     if (entry.isDirectory()) {
       walkSrc(fullPath, result);
     } else if (entry.isFile() && /\.(ts|tsx)$/.test(entry.name)) {
       result.push(fullPath);
     }
   }
+
   return result;
 }
 
@@ -77,6 +79,7 @@ describe("import aliases — TICKET-10: удаление alias @/store", () => {
 
       const violators = files.filter((file) => {
         const content = fs.readFileSync(file, "utf-8");
+
         return staticImportRe.test(content) || dynamicImportRe.test(content);
       });
 

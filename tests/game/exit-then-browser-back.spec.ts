@@ -52,9 +52,11 @@ test.describe("Leaving the game with the browser Back button while End Game runs
     await mockGameState(page, GAME_ID, startedGame);
 
     let releaseAbort: () => void = () => {};
+
     const abortReleased = new Promise<void>((resolve) => {
       releaseAbort = resolve;
     });
+
     let abortRequested = false;
     await page.route(`**/api/game/${GAME_ID}/abort`, async (route) => {
       abortRequested = true;
@@ -83,6 +85,7 @@ test.describe("Leaving the game with the browser Back button while End Game runs
         const readJson = Response.prototype.json;
         Response.prototype.json = function json(this: Response) {
           const body = readJson.call(this);
+
           if (this.url.endsWith(abortPath)) {
             void body.then(() =>
               setTimeout(() => {
@@ -90,15 +93,18 @@ test.describe("Leaving the game with the browser Back button while End Game runs
               }, 0),
             );
           }
+
           return body;
         };
 
         const callFetch = window.fetch;
         window.fetch = function countedFetch(input, init) {
           const url = input instanceof Request ? input.url : String(input);
+
           if (url.endsWith(rematchPath)) {
             window.__rematchFetches = (window.__rematchFetches ?? 0) + 1;
           }
+
           return callFetch.call(window, input, init);
         };
       },

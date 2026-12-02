@@ -63,6 +63,7 @@ function redirectLocation(result: Response | null): string | null {
   if (!(result instanceof Response)) {
     return null;
   }
+
   return result.headers.get("Location");
 }
 
@@ -166,11 +167,13 @@ describe("startPageLoader — invitation already loaded", () => {
     const { queryKey } = gameQueries.roster(42);
     const players = [{ id: 1, name: "Alice", position: 0 }];
     queryClient.setQueryData(queryKey, players);
+
     const observer = new QueryObserver(queryClient, {
       queryKey,
       queryFn: () => Promise.resolve(players),
       staleTime: Infinity,
     });
+
     const unsubscribe = observer.subscribe(() => {});
 
     await startPageLoader(makeArgs("42"));

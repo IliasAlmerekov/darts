@@ -19,6 +19,7 @@ describe("stylelint npm scripts", () => {
       packageJsonSchema,
       JSON.parse(readFileSync(resolve(process.cwd(), "package.json"), "utf8")),
     );
+
     scripts = new Map(Object.entries(packageJson.scripts));
   });
 

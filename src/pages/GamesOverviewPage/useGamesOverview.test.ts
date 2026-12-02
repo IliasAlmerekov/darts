@@ -37,6 +37,7 @@ const ALICE_GAME = buildFinishedGame({
   playersCount: 4,
   date: "2024-01-15T00:00:00Z",
 });
+
 const BOB_GAME = buildFinishedGame({
   id: 2,
   winnerRounds: 8,
@@ -44,6 +45,7 @@ const BOB_GAME = buildFinishedGame({
   playersCount: 3,
   date: "2024-01-10T00:00:00Z",
 });
+
 const GAMES = [ALICE_GAME, BOB_GAME];
 
 const INCOMPLETE_GAME = { id: 3, winnerRounds: 12, winnerName: null, playersCount: 4, date: null };
@@ -60,9 +62,11 @@ function renderOverviewHook() {
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
+
   const promise = new Promise<T>((res) => {
     resolve = res;
   });
+
   return { promise, resolve };
 }
 

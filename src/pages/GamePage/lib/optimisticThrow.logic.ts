@@ -5,12 +5,14 @@ import type { GameThrowsResponse, PlayerThrow } from "@/shared/api/game";
 
 function getThrowPoints(throwData: ParsedThrow): number {
   const multiplier = throwData.isTriple ? 3 : throwData.isDouble ? 2 : 1;
+
   return throwData.value * multiplier;
 }
 
 function getSpentPointsInCurrentRound(currentRoundThrows: readonly PlayerThrow[]): number {
   return currentRoundThrows.reduce((sum, currentThrow) => {
     const multiplier = currentThrow.isTriple ? 3 : currentThrow.isDouble ? 2 : 1;
+
     return sum + currentThrow.value * multiplier;
   }, 0);
 }
@@ -40,6 +42,7 @@ function getNextActivePlayer(
   for (let offset = 1; offset <= players.length; offset += 1) {
     const candidateIndex = (currentIndex + offset) % players.length;
     const candidate = players[candidateIndex];
+
     if (candidate && candidate.score > 0) {
       return {
         nextIndex: candidateIndex,
@@ -68,6 +71,7 @@ function getNextPlacement(players: GameThrowsResponse["players"]): number {
   );
 
   let next = 1;
+
   while (occupied.has(next)) {
     next += 1;
   }
@@ -81,6 +85,7 @@ export function applyOptimisticThrow(
   expectedActivePlayerId?: number,
 ): GameThrowsResponse | null {
   const players = clonePlayers(currentGameData.players);
+
   if (
     expectedActivePlayerId !== undefined &&
     currentGameData.activePlayerId !== expectedActivePlayerId
@@ -91,22 +96,27 @@ export function applyOptimisticThrow(
   const activePlayerIndex = players.findIndex(
     (player) => player.id === currentGameData.activePlayerId,
   );
+
   if (activePlayerIndex < 0) {
     return null;
   }
 
   const activePlayer = players[activePlayerIndex];
+
   if (!activePlayer) {
     return null;
   }
 
   const points = getThrowPoints(throwData);
   const projectedScore = activePlayer.score - points;
+
   const mode = resolveGameMode(
     currentGameData.settings.doubleOut,
     currentGameData.settings.tripleOut,
   );
+
   const ring = throwData.isTriple ? "triple" : throwData.isDouble ? "double" : "single";
+
   const isBust =
     projectedScore < 0 ||
     isDeadScore(projectedScore, mode) ||
@@ -126,6 +136,7 @@ export function applyOptimisticThrow(
 
   const currentRoundThrows =
     activePlayer.throwsInCurrentRound > 0 ? [...(activePlayer.currentRoundThrows ?? [])] : [];
+
   const updatedRoundThrows = [...currentRoundThrows, throwRecord];
   const finalizedRound = { round: currentGameData.currentRound, throws: updatedRoundThrows };
 
@@ -141,14 +152,17 @@ export function applyOptimisticThrow(
     activePlayer.throwsInCurrentRound = 0;
 
     const { nextIndex, wrapped } = getNextActivePlayer(players, activePlayerIndex);
+
     if (nextIndex === null) {
       setActivePlayer(players, activePlayerIndex);
       updatedState.activePlayerId = activePlayer.id;
       updatedState.currentThrowCount = 0;
+
       return updatedState;
     }
 
     const nextPlayer = players[nextIndex];
+
     if (!nextPlayer) {
       return updatedState;
     }
@@ -158,6 +172,7 @@ export function applyOptimisticThrow(
     setActivePlayer(players, nextIndex);
     updatedState.activePlayerId = nextPlayer.id;
     updatedState.currentThrowCount = 0;
+
     if (wrapped) {
       updatedState.currentRound = currentGameData.currentRound + 1;
     }
@@ -179,6 +194,7 @@ export function applyOptimisticThrow(
     setActivePlayer(players, activePlayerIndex);
     updatedState.activePlayerId = activePlayer.id;
     updatedState.currentThrowCount = updatedRoundThrows.length;
+
     return updatedState;
   }
 
@@ -187,16 +203,19 @@ export function applyOptimisticThrow(
   activePlayer.throwsInCurrentRound = 0;
 
   const { nextIndex, wrapped } = getNextActivePlayer(players, activePlayerIndex);
+
   if (nextIndex === null) {
     setActivePlayer(players, activePlayerIndex);
     updatedState.activePlayerId = activePlayer.id;
     updatedState.currentThrowCount = 0;
     updatedState.status = "finished";
     updatedState.winnerId = activePlayer.id;
+
     return updatedState;
   }
 
   const nextPlayer = players[nextIndex];
+
   if (!nextPlayer) {
     return updatedState;
   }
@@ -206,6 +225,7 @@ export function applyOptimisticThrow(
   setActivePlayer(players, nextIndex);
   updatedState.activePlayerId = nextPlayer.id;
   updatedState.currentThrowCount = 0;
+
   if (wrapped) {
     updatedState.currentRound = currentGameData.currentRound + 1;
   }
@@ -226,8 +246,10 @@ function getUndoTargetFromCompletedRound(
     currentGameData.activePlayerId !== null
       ? players.findIndex((player) => player.id === currentGameData.activePlayerId)
       : -1;
+
   const activePlayer = activePlayerIndex >= 0 ? players[activePlayerIndex] : undefined;
   const activePlayerLastRoundIndex = activePlayer ? activePlayer.roundHistory.length - 1 : -1;
+
   const activePlayerLastRound =
     activePlayerLastRoundIndex >= 0
       ? activePlayer?.roundHistory[activePlayerLastRoundIndex]
@@ -262,6 +284,7 @@ function getUndoTargetFromCompletedRound(
     const candidate = players[candidateIndex];
     const roundIndex = candidate ? candidate.roundHistory.length - 1 : -1;
     const lastRound = roundIndex >= 0 ? candidate?.roundHistory[roundIndex] : undefined;
+
     const expectedRound =
       candidateIndex < activePlayerIndex
         ? currentGameData.currentRound
@@ -270,6 +293,7 @@ function getUndoTargetFromCompletedRound(
     if (!candidate || !lastRound || lastRound.throws.length === 0) {
       continue;
     }
+
     if (lastRound.round !== expectedRound) {
       continue;
     }
@@ -290,6 +314,7 @@ export function applyOptimisticUndo(
 ): GameThrowsResponse | null {
   const players = clonePlayers(currentGameData.players);
   const activePlayer = players.find((player) => player.id === currentGameData.activePlayerId);
+
   const activePlayerIndex = activePlayer
     ? players.findIndex((player) => player.id === activePlayer.id)
     : -1;
@@ -297,6 +322,7 @@ export function applyOptimisticUndo(
   if (activePlayer && activePlayer.currentRoundThrows.length > 0) {
     const previousThrows = [...activePlayer.currentRoundThrows];
     const removedThrow = previousThrows.pop();
+
     if (!removedThrow) {
       return null;
     }
@@ -309,7 +335,9 @@ export function applyOptimisticUndo(
       if (round.round !== currentGameData.currentRound) {
         return [round];
       }
+
       const throws = round.throws.slice(0, -1);
+
       return throws.length > 0 ? [{ ...round, throws }] : [];
     });
     activePlayer.currentRoundThrows = previousThrows;
@@ -322,6 +350,7 @@ export function applyOptimisticUndo(
         player.placement = null;
       }
     });
+
     const winnerReopened = players.some(
       (player) => player.id === currentGameData.winnerId && player.score > 0,
     );
@@ -340,12 +369,14 @@ export function applyOptimisticUndo(
   }
 
   const completedRoundTarget = getUndoTargetFromCompletedRound(currentGameData, players);
+
   if (!completedRoundTarget) {
     return null;
   }
 
   const { player, playerIndex, roundIndex, roundNumber } = completedRoundTarget;
   const roundToRestore = player.roundHistory[roundIndex];
+
   if (!roundToRestore) {
     return null;
   }
@@ -353,6 +384,7 @@ export function applyOptimisticUndo(
   const remainingRoundHistory = player.roundHistory.slice(0, roundIndex);
   const restoredThrows = [...roundToRestore.throws];
   const removedThrow = restoredThrows.pop();
+
   if (!removedThrow) {
     return null;
   }
@@ -374,9 +406,11 @@ export function applyOptimisticUndo(
       candidate.placement = null;
     }
   });
+
   const winnerReopened = players.some(
     (candidate) => candidate.id === currentGameData.winnerId && candidate.score > 0,
   );
+
   setActivePlayer(players, playerIndex);
 
   return {

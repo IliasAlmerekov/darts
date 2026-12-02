@@ -129,6 +129,7 @@ describe("game/rematch api", () => {
       tripleOut: false,
       status: "finished",
     };
+
     const serverError = (): ApiError => new ApiError("Server error", { status: 500 });
 
     it("should reject with the settings error and request no lobby when the settings read fails", async () => {

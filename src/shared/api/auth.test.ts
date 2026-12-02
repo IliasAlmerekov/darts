@@ -234,7 +234,9 @@ const loggedInExample = {
   username: "alice",
   redirect: "http://localhost:5173/joined",
 };
+
 const loginSuccessExample = { ...loggedInExample, gameId: 42 };
+
 // The session user `/api/login/success` answers after the controller fallback. Its own game id
 // shows that the result comes from the session check, not from the login answer.
 const sessionUserExample = { ...loggedInExample, gameId: 7 };
@@ -357,6 +359,7 @@ describe("loginWithCredentials", () => {
       error: "LOGIN_INVALID_CREDENTIALS",
       message: "Invalid credentials.",
     });
+
     vi.spyOn(apiClient, "post").mockRejectedValueOnce(invalidCredentials);
 
     await expect(loginWithCredentials(credentials)).rejects.toBe(invalidCredentials);
@@ -482,6 +485,7 @@ describe("registerUser", () => {
       redirect: "http://localhost:5173/start",
       invitationError: "GAME_ALREADY_STARTED",
     };
+
     vi.spyOn(apiClient, "post").mockImplementationOnce(respondWith(response));
 
     await expect(

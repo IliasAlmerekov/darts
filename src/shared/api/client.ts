@@ -3,12 +3,15 @@ import { ApiError, ForbiddenError, NetworkError, TimeoutError, UnauthorizedError
 import type { ApiRequestConfig, JsonValue, QueryParams, RequestBody } from "./types";
 
 const DEFAULT_TIMEOUT_MS = 30_000;
+
 // A private symbol, so a caller that aborts its own signal with "timeout" is not
 // mistaken for the client's deadline.
 const TIMEOUT_REASON = Symbol("apiClient timeout");
 
 const ENV_API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+
 type AuthRedirectHandler = () => void;
+
 interface ApiResponse<T> {
   data: T;
   response: Response;
@@ -28,6 +31,7 @@ function resolveApiBaseUrl(): string {
   }
 
   const normalizedBaseUrl = ENV_API_BASE_URL.trim().replace(/\/+$/, "");
+
   return normalizedBaseUrl.endsWith("/api") ? normalizedBaseUrl : `${normalizedBaseUrl}/api`;
 }
 
@@ -135,8 +139,10 @@ function readResponseData(response: Response, signal: AbortSignal): Promise<Json
     if (signal.aborted) {
       // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- see above
       reject(signal.reason);
+
       return;
     }
+
     signal.addEventListener(
       "abort",
       // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- see above
@@ -158,11 +164,13 @@ function readRetryAfterSeconds(response: Response): number | undefined {
   }
 
   const value = response.headers.get("Retry-After")?.trim() ?? "";
+
   if (!/^\d+$/.test(value)) {
     return undefined;
   }
 
   const seconds = parseInt(value, 10);
+
   // A long digit string parses to an imprecise number or Infinity.
   return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : undefined;
 }
@@ -238,6 +246,7 @@ async function request<TSchema extends ResponseSchema>(
       if (controller.signal.reason === TIMEOUT_REASON) {
         throw new TimeoutError(`Request timed out after ${timeoutDuration}ms`, url);
       }
+
       // Browsers reject an aborted fetch with the signal's reason; mocks and older
       // engines reject with a fresh AbortError. Anything else is a network failure.
       if (
@@ -247,6 +256,7 @@ async function request<TSchema extends ResponseSchema>(
         throw error;
       }
     }
+
     throw new NetworkError("Network request failed", error);
   } finally {
     clearTimeout(timeoutId);
@@ -257,6 +267,7 @@ async function request<TSchema extends ResponseSchema>(
     if (!skipAuthRedirect) {
       triggerUnauthorizedHandler();
     }
+
     throw new UnauthorizedError("Unauthorized", data, response.url);
   }
 
