@@ -1,7 +1,7 @@
 # Publishing and review bots
 
 Read this when publishing a PR or following up on its reviews. Publish only when authorized.
-CodeRabbit uses `.coderabbit.yaml`; Greptile uses `.greptile/rules.md` and `files.json`.
+CodeRabbit runs with its default settings; Greptile uses `.greptile/rules.md` and `files.json`.
 Both follow [review.md](review.md).
 
 1. After `gh pr create`, request CodeRabbit with `@coderabbitai review`. Greptile normally
