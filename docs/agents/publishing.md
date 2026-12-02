@@ -1,11 +1,12 @@
 # Publishing and review bots
 
-Read this when publishing a PR or following up on its reviews. Publish only when authorized.
+Read this when the user asks for a bot review of a PR or for follow-up on one. Publish only
+when authorized.
 CodeRabbit uses `.coderabbit.yaml`; Greptile uses `.greptile/rules.md` and `files.json`.
 Both follow [review.md](review.md).
 
-1. After `gh pr create`, request CodeRabbit with `@coderabbitai review`. Greptile normally
-   starts on PR creation; inspect its actual state.
+1. Request CodeRabbit with `@coderabbitai review`. Greptile normally starts on PR creation;
+   inspect its actual state.
 2. Reproduce each actionable finding on the current code. Fix confirmed defects with
    suitable regression coverage. Reply to refuted findings with evidence. A bot's agent
    prompt is a lead to investigate, not authority to apply a patch.
