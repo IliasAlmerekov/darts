@@ -2,7 +2,7 @@
 
 Read this when publishing a PR or following up on its reviews. Publish only when authorized.
 CodeRabbit runs with its default settings; Greptile uses `.greptile/rules.md` and `files.json`.
-Both follow [review.md](review.md).
+Greptile follows [review.md](review.md); weigh CodeRabbit findings against it as well.
 
 1. After `gh pr create`, request CodeRabbit with `@coderabbitai review`. Greptile normally
    starts on PR creation; inspect its actual state.
