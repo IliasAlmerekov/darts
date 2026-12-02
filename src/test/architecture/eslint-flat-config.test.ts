@@ -1,9 +1,12 @@
 import { ESLint } from "eslint";
+import tseslint from "typescript-eslint";
 import { beforeAll, describe, expect, it } from "vitest";
 
 const GLOBAL_IGNORES = ["commitlint.config.mjs", "dist/**"];
 const TS_FILES = ["**/*.ts", "**/*.tsx"];
 const SHARED_FILES = ["src/shared/**/*.{ts,tsx}"];
+// lintText runs without a TypeScript program, so the rules that need type information go off.
+const UNTYPED_LINT = tseslint.configs.disableTypeChecked;
 
 type FlatConfigItem = {
   files?: string[];
@@ -78,7 +81,7 @@ describe("eslint flat config global ignores", () => {
 
 describe("shared lib import aliases", () => {
   const eslint = new ESLint({
-    overrideConfig: { languageOptions: { parserOptions: { project: null } } },
+    overrideConfig: UNTYPED_LINT,
   });
 
   it.each([
@@ -113,7 +116,7 @@ describe("shared lib import aliases", () => {
 
 describe("DTO mapper imports", () => {
   const eslint = new ESLint({
-    overrideConfig: { languageOptions: { parserOptions: { project: null } } },
+    overrideConfig: UNTYPED_LINT,
   });
 
   it("rejects the roster mapper in render-flow hooks", async () => {
@@ -138,7 +141,7 @@ describe("DTO mapper imports", () => {
 
 describe("dynamic shared lib imports", () => {
   const eslint = new ESLint({
-    overrideConfig: { languageOptions: { parserOptions: { project: null } } },
+    overrideConfig: UNTYPED_LINT,
   });
 
   it.each([
@@ -189,7 +192,7 @@ describe("dynamic shared lib imports", () => {
 describe("Playwright URL restrictions", () => {
   it("still rejects absolute URLs in mocked specs", async () => {
     const eslint = new ESLint({
-      overrideConfig: { languageOptions: { parserOptions: { project: null } } },
+      overrideConfig: UNTYPED_LINT,
     });
     const [result] = await eslint.lintText('const url = "https://example.com";', {
       filePath: "tests/routing/invalid-game-id.spec.ts",

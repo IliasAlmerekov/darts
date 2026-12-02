@@ -85,6 +85,81 @@ export default [
     },
   },
   {
+    // Ported from @cloudflare/oxlint-config 0.2.0 and the bug-catching rules of its nkzw base.
+    // import/no-self-import and unicorn/prefer-set-has are left out: they need new plugins.
+    files: ["**/*.ts", "**/*.tsx"],
+    rules: {
+      curly: "error",
+      eqeqeq: "error",
+      "no-console": "error",
+      "no-eval": "error",
+      "no-promise-executor-return": "error",
+      "prefer-object-has-own": "error",
+      "preserve-caught-error": "error",
+      "react/button-has-type": "error",
+      "@typescript-eslint/await-thenable": "error",
+      // typescript.md forbids every @ts- directive, @ts-expect-error included.
+      "@typescript-eslint/ban-ts-comment": [
+        "error",
+        { "ts-expect-error": true, "ts-ignore": true, "ts-nocheck": true },
+      ],
+      "@typescript-eslint/consistent-type-imports": "error",
+      "@typescript-eslint/no-confusing-non-null-assertion": "error",
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-implied-eval": "error",
+      "@typescript-eslint/no-import-type-side-effects": "error",
+      // A JSX event handler may return a promise; the handler catches its own rejection.
+      "@typescript-eslint/no-misused-promises": [
+        "error",
+        { checksVoidReturn: { attributes: false } },
+      ],
+      "@typescript-eslint/no-misused-spread": "error",
+      "@typescript-eslint/no-non-null-assertion": "error",
+      "@typescript-eslint/no-unnecessary-type-assertion": "error",
+      "@typescript-eslint/no-unsafe-argument": "error",
+      "@typescript-eslint/no-unsafe-assignment": "error",
+      "@typescript-eslint/no-unsafe-call": "error",
+      "@typescript-eslint/no-unsafe-member-access": "error",
+      "@typescript-eslint/no-unsafe-return": "error",
+      "@typescript-eslint/no-unsafe-type-assertion": "error",
+      "@typescript-eslint/only-throw-error": "error",
+      "@typescript-eslint/prefer-promise-reject-errors": "error",
+      "@typescript-eslint/require-array-sort-compare": "error",
+      "@typescript-eslint/return-await": ["error", "error-handling-correctness-only"],
+      "@typescript-eslint/switch-exhaustiveness-check": [
+        "error",
+        { allowDefaultCaseForExhaustiveSwitch: true, considerDefaultExhaustiveForUnions: true },
+      ],
+      "@typescript-eslint/unbound-method": "error",
+      "@typescript-eslint/use-unknown-in-catch-callback-variable": "error",
+    },
+  },
+  {
+    // Cloudflare's test override, widened to the test-only helpers listed in testing.md:
+    // mocks and fixtures are built from loosely typed values.
+    files: [
+      "**/*.{test,spec}.{ts,tsx}",
+      "**/*.test-support.ts",
+      "src/test/**/*.{ts,tsx}",
+      "src/shared/api/test-utils.ts",
+      "tests/**/*.ts",
+    ],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "off",
+      "@typescript-eslint/no-non-null-assertion": "off",
+      "@typescript-eslint/no-unsafe-argument": "off",
+      "@typescript-eslint/no-unsafe-assignment": "off",
+      "@typescript-eslint/no-unsafe-member-access": "off",
+      "@typescript-eslint/only-throw-error": "off",
+      "@typescript-eslint/unbound-method": "off",
+      // Beyond Cloudflare: a vi.fn() mock returns any, so every vi.mock factory that forwards
+      // to one returns any.
+      "@typescript-eslint/no-unsafe-return": "off",
+      // typescript.md allows isolated assertions when a test builds a mock.
+      "@typescript-eslint/no-unsafe-type-assertion": "off",
+    },
+  },
+  {
     files: [
       "src/app/**/*.{ts,tsx}",
       "src/index.tsx",
