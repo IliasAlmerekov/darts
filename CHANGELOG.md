@@ -15,6 +15,10 @@ and this project does **not** yet follow [Semantic Versioning](https://semver.or
 - Lint: the manual `rg` checks of `docs/convention/` run as ESLint rules in `eslint/conventions.mjs`, each with a message that names the fix and its convention file. `src/test/architecture/convention-rules.test.ts` proves each rule reports a violation and allows the convention. A page's part folders may import the page's CSS Module, as `styling.md` already allowed for page sections (#528)
 - Lint: ESLint runs the type-aware rules of `@cloudflare/oxlint-config` (floating promises, `no-unsafe-*`, exhaustive `switch`, type-only imports, `eqeqeq`) and `curly`. Test files and test helpers keep the looser rules Cloudflare allows for mocks. `apiClient` accepts request headers only as a plain object, because it spreads them and a `Headers` instance would lose its entries (#527)
 
+### Fixed
+
+- Tests: the Public profile and tablet game gate render tests wait in `act()` until the router's loaders finish (`src/test/settleRouter.ts`), so a slow first render under a busy CPU no longer runs out the 1-second `findBy` timeout (#532)
+
 ### Removed
 
 - Code review: CodeRabbit no longer reviews this repo. `.coderabbit.yaml` is gone, and `docs/agents/publishing.md` and `docs/agents/review.md` drop the `@coderabbitai review` loop, leaving Greptile as the configured review bot (#534)

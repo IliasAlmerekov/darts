@@ -29,6 +29,7 @@ import {
 } from "@/shared/store";
 import { UniversalSkeleton } from "@/shared/ui/skeletons";
 import { buildGameThrowsResponse } from "@/shared/types/game.test-support";
+import { settleRouter } from "@/test/settleRouter";
 import ErrorBoundary from "@/app/ErrorBoundary";
 import AdminLayoutRoute from "./AdminLayoutRoute";
 import TabletGameGate from "./TabletGameGate";
@@ -58,6 +59,9 @@ function gated(name: string): React.JSX.Element {
     </TabletGameGate>
   );
 }
+
+// The router of the last renderAdminRoutes call, which expectPage waits on.
+let currentRouter: ReturnType<typeof createMemoryRouter> | null = null;
 
 // Mirrors the admin routes in App.tsx with stub pages.
 function renderAdminRoutes(entries: string[]): ReturnType<typeof createMemoryRouter> {
@@ -98,15 +102,21 @@ function renderAdminRoutes(entries: string[]): ReturnType<typeof createMemoryRou
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  currentRouter = router;
 
   return router;
 }
 
 async function expectPage(name: string): Promise<void> {
+  if (currentRouter !== null) {
+    await settleRouter(currentRouter);
+  }
+
   expect(await screen.findByRole("heading", { name })).toBeTruthy();
 }
 
 beforeEach(() => {
+  currentRouter = null;
   vi.resetAllMocks();
   queryClient.clear();
   resetGameStore();
