@@ -1,39 +1,32 @@
+import * as v from "valibot";
 import { ApiError } from "@/shared/api";
-import type { AddGuestErrorResponse } from "@/shared/api/room";
-import { isRecord } from "@/lib/guards/guards";
 
 export interface UsernameTaken {
   message: string;
   suggestions: string[];
 }
 
-function isAddGuestErrorResponse(data: unknown): data is AddGuestErrorResponse {
-  if (!isRecord(data)) {
-    return false;
-  }
-
-  return (
-    data.success === false &&
-    data.error === "USERNAME_TAKEN" &&
-    typeof data.message === "string" &&
-    (data.suggestions === undefined ||
-      (Array.isArray(data.suggestions) &&
-        data.suggestions.every((suggestion) => typeof suggestion === "string")))
-  );
-}
+/** The body of a 409 `USERNAME_TAKEN` answer to an add guest request. */
+const usernameTakenResponseSchema = v.object({
+  success: v.literal(false),
+  error: v.literal("USERNAME_TAKEN"),
+  message: v.string(),
+  suggestions: v.exactOptional(v.array(v.string())),
+});
 
 /**
  * Reads the server message and name suggestions from a 409 `USERNAME_TAKEN` answer to an add
  * guest request. Returns null for any other error or a payload of another shape.
  */
-export function readUsernameTaken(error: unknown): UsernameTaken | null {
-  if (
-    !(error instanceof ApiError) ||
-    error.status !== 409 ||
-    !isAddGuestErrorResponse(error.data)
-  ) {
+export function readUsernameTaken(cause: unknown): UsernameTaken | null {
+  if (!(cause instanceof ApiError) || cause.status !== 409) {
     return null;
   }
 
-  return { message: error.data.message, suggestions: error.data.suggestions ?? [] };
+  const parsed = v.safeParse(usernameTakenResponseSchema, cause.data);
+  if (!parsed.success) {
+    return null;
+  }
+
+  return { message: parsed.output.message, suggestions: parsed.output.suggestions ?? [] };
 }

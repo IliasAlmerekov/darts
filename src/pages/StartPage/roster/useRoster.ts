@@ -51,7 +51,7 @@ export function useRoster(
   {
     onStreamClosed,
     onError,
-  }: { onStreamClosed: () => void | Promise<unknown>; onError: (message: string) => void },
+  }: { onStreamClosed: () => void | Promise<void>; onError: (message: string) => void },
 ): UseRosterResult {
   const queryClient = useQueryClient();
   const isCurrentGame = useIsCurrentGame(gameId);
@@ -106,7 +106,7 @@ export function useRoster(
   const handlePlayers = useCallback(
     (event: MessageEvent<string>) => {
       try {
-        const roster = parsePlayersEvent(JSON.parse(event.data));
+        const roster = parsePlayersEvent(event.data);
         if (roster === "invalid") {
           clientLogger.error("room.players.sse-invalid-payload", {
             context: { raw: event.data },

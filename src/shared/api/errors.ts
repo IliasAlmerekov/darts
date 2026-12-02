@@ -1,3 +1,5 @@
+import type { JsonValue } from "./types";
+
 export class ApiError extends Error {
   status: number;
   data?: unknown;
@@ -27,22 +29,22 @@ export class ApiError extends Error {
 }
 
 export class UnauthorizedError extends ApiError {
-  constructor(message = "Unauthorized", data?: unknown, url?: string) {
+  constructor(message = "Unauthorized", data?: JsonValue, url?: string) {
     super(message, { status: 401, data, url });
     this.name = "UnauthorizedError";
   }
 }
 
 export class ForbiddenError extends ApiError {
-  constructor(message = "Access denied", data?: unknown, url?: string) {
+  constructor(message = "Access denied", data?: JsonValue, url?: string) {
     super(message, { status: 403, data, url });
     this.name = "ForbiddenError";
   }
 }
 
 export class NetworkError extends ApiError {
-  constructor(message = "Network request failed", originalError?: unknown) {
-    super(message, { status: 0, originalError });
+  constructor(message = "Network request failed", cause?: unknown) {
+    super(message, { status: 0, originalError: cause });
     this.name = "NetworkError";
   }
 }

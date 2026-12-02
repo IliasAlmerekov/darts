@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { clientLogger } from "./clientLogger";
 
 vi.mock("./clientLogger", () => ({
@@ -18,7 +18,7 @@ type AudioInstance = {
   play: ReturnType<typeof vi.fn>;
   pause: ReturnType<typeof vi.fn>;
   load: ReturnType<typeof vi.fn>;
-  addEventListener: ReturnType<typeof vi.fn>;
+  addEventListener: Mock<(type: string, listener: () => void) => void>;
 };
 
 type AudioConstructor = new (src?: string) => AudioInstance;
@@ -39,7 +39,7 @@ function createAudioMock(options?: {
     play: ReturnType<typeof vi.fn>;
     pause: ReturnType<typeof vi.fn>;
     load: ReturnType<typeof vi.fn>;
-    addEventListener: ReturnType<typeof vi.fn>;
+    addEventListener: Mock<(type: string, listener: () => void) => void>;
 
     constructor(src = "") {
       this.src = src;
@@ -68,7 +68,7 @@ function createAudioMock(options?: {
         this.error = null;
         this.readyState = 0;
       });
-      this.addEventListener = vi.fn();
+      this.addEventListener = vi.fn<(type: string, listener: () => void) => void>();
 
       audioInstances.push(this);
     }
@@ -122,7 +122,7 @@ describe("soundPlayer", () => {
     const addEventListenerCall = audioInstances[1]?.addEventListener.mock.calls[0];
     expect(addEventListenerCall?.[0]).toBe("loadedmetadata");
 
-    const listener = addEventListenerCall?.[1] as (() => void) | undefined;
+    const listener = addEventListenerCall?.[1];
     listener?.();
 
     expect(audioInstances[1]?.currentTime).toBe(2.3);
@@ -186,7 +186,7 @@ describe("soundPlayer", () => {
     playSound("undo");
 
     const addEventListenerCall = audioInstances[1]?.addEventListener.mock.calls[0];
-    const listener = addEventListenerCall?.[1] as (() => void) | undefined;
+    const listener = addEventListenerCall?.[1];
     listener?.();
 
     expect(clientLogger.warn).toHaveBeenCalledWith("sound-player.start-time.apply-failed", {
@@ -382,8 +382,8 @@ describe("soundPlayer", () => {
     if (first === undefined) {
       throw new Error("throw audio missing");
     }
-    const onMetadata = metadataWaits(first)[0]?.[1] as (() => void) | undefined;
-    if (typeof onMetadata !== "function") {
+    const onMetadata = metadataWaits(first)[0]?.[1];
+    if (onMetadata === undefined) {
       throw new Error("metadata listener missing");
     }
     first.readyState = 1;

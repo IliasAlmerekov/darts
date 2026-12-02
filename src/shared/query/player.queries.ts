@@ -26,11 +26,11 @@ const PUBLIC_PROFILE_STALE_TIME_MS = 30_000;
  * A lost connection is expected on a phone and the page shows it. An expired session goes
  * to the API client's 401 handling. Neither is logged.
  */
-function isExpectedFailure(error: unknown): boolean {
+function isExpectedFailure(cause: unknown): boolean {
   return (
-    error instanceof NetworkError ||
-    error instanceof TimeoutError ||
-    error instanceof UnauthorizedError
+    cause instanceof NetworkError ||
+    cause instanceof TimeoutError ||
+    cause instanceof UnauthorizedError
   );
 }
 

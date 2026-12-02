@@ -5,7 +5,7 @@ import { lobbyTabletGame, mockTabletGame } from "../shared/tablet-game-mocks";
 
 test.describe("Pre-create game settings", () => {
   test("sends selected settings when creating a room after editing /settings", async ({ page }) => {
-    let createRoomPayload: Record<string, unknown> | null = null;
+    let createRoomPayload: unknown;
 
     await mockLobbyApi(page);
     await loginAsAdmin(page);
@@ -18,7 +18,7 @@ test.describe("Pre-create game settings", () => {
 
     const answerTabletGame = await mockTabletGame(page);
     await page.route("**/api/room/create", async (route, request) => {
-      createRoomPayload = request.postDataJSON() as Record<string, unknown>;
+      createRoomPayload = request.postDataJSON();
       answerTabletGame(lobbyTabletGame(520));
       await route.fulfill({
         status: 200,

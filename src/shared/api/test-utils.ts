@@ -1,8 +1,9 @@
-import type * as v from "valibot";
+import * as v from "valibot";
 import { parseResponse } from "./client";
+import type { JsonValue } from "./types";
 
 type MockResponseOptions = {
-  body?: unknown;
+  body?: JsonValue | ReadableStream | undefined;
   headers?: HeadersInit;
   status?: number;
   url?: string;
@@ -14,17 +15,16 @@ export function createMockResponse({
   status = 200,
   url,
 }: MockResponseOptions = {}): Response {
-  const responseInit: ResponseInit = {
-    status,
-    ...(headers === undefined ? {} : { headers }),
-  };
+  const responseInit: ResponseInit = { status };
+
+  if (headers !== undefined) {
+    responseInit.headers = headers;
+  }
+
   const isStream = body instanceof ReadableStream;
+  const isText = v.is(v.string(), body);
   const responseBody =
-    body === undefined || body === null
-      ? null
-      : typeof body === "string" || isStream
-        ? body
-        : JSON.stringify(body);
+    body === undefined || body === null ? null : isText || isStream ? body : JSON.stringify(body);
   const response = new Response(responseBody, responseInit);
 
   if (url !== undefined) {
@@ -34,7 +34,7 @@ export function createMockResponse({
     });
   }
 
-  if (body !== undefined && typeof body !== "string" && !isStream) {
+  if (body !== undefined && !isText && !isStream) {
     Object.defineProperty(response, "json", {
       configurable: true,
       value: () => Promise.resolve(body),
@@ -50,26 +50,33 @@ export function createMockResponse({
  * `ApiValidationError`. A call with `returnResponse: true` resolves to `{ data, response }`;
  * `response` defaults to a 200 JSON response carrying `payload`.
  */
+// The last argument of every apiClient method: its config with the Valibot schema.
+const callConfigSchema = v.object({
+  validate: v.object({ kind: v.literal("schema") }),
+  returnResponse: v.optional(v.boolean()),
+});
+
 export function respondWith(
-  payload: unknown,
+  payload: JsonValue,
   response?: Response,
 ): (...args: unknown[]) => Promise<never> {
   return (...args) => {
     const config = args.at(-1);
 
-    if (typeof config !== "object" || config === null || !("validate" in config)) {
+    if (!v.is(callConfigSchema, config)) {
       return Promise.reject(new Error("respondWith: the call passed no validate schema"));
     }
 
-    const returnResponse = "returnResponse" in config && config.returnResponse === true;
+    const returnResponse = config.returnResponse === true;
 
     return Promise.resolve().then(() => {
-      // safe: apiClient's signature ties the parsed output to the schema the caller passed
-      const data: unknown = parseResponse(config.validate as v.GenericSchema, payload);
+      // SAFETY: callConfigSchema checked that `validate` is a Valibot schema (kind "schema").
+      const schema = config.validate as v.GenericSchema;
+      const data = parseResponse(schema, payload);
       const result = returnResponse
         ? { data, response: response ?? createMockResponse({ body: payload }) }
         : data;
-      // safe: the caller's apiClient signature already types this result
+      // SAFETY: the caller's apiClient signature ties this result to its schema's output.
       return result as never;
     });
   };

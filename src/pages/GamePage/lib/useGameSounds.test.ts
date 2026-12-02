@@ -60,6 +60,10 @@ function createPlayer(overrides: PlayerOverrides): GameThrowsResponse["players"]
   };
 }
 
+interface SoundsHookProps {
+  game: GameThrowsResponse | null;
+}
+
 describe("useGameSounds", () => {
   beforeEach(() => {
     playSoundMock.mockReset();
@@ -67,12 +71,9 @@ describe("useGameSounds", () => {
 
   it("should not play a sound when it is the first snapshot or data becomes null", () => {
     const initialGame = createGame();
-    const { rerender } = renderHook(
-      ({ game }: { game: GameThrowsResponse | null }) => useGameSounds(game),
-      {
-        initialProps: { game: null as GameThrowsResponse | null },
-      },
-    );
+    const { rerender } = renderHook<void, SoundsHookProps>(({ game }) => useGameSounds(game), {
+      initialProps: { game: null },
+    });
 
     rerender({ game: initialGame });
     rerender({ game: null });

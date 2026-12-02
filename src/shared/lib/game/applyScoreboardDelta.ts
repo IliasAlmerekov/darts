@@ -21,7 +21,7 @@ export function applyScoreboardDelta(
       position: playerDelta.position === undefined ? player.position : playerDelta.position,
       placement: playerDelta.placement === undefined ? player.placement : playerDelta.placement,
       isActive: playerDelta.isActive,
-      isBust: typeof playerDelta.isBust === "boolean" ? playerDelta.isBust : player.isBust,
+      isBust: playerDelta.isBust ?? player.isBust,
     };
   });
 

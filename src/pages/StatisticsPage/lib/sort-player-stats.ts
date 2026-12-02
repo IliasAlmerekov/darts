@@ -1,7 +1,7 @@
 import type { PlayerProps } from "@/types";
 
 function getSafeAverage(player: PlayerProps): number {
-  return typeof player.scoreAverage === "number" ? player.scoreAverage : 0;
+  return player.scoreAverage ?? 0;
 }
 
 export function sortPlayerStatsByAverage(items: PlayerProps[]): PlayerProps[] {

@@ -2,10 +2,11 @@ import { test, expect } from "../shared/test";
 import { createGame, loginAsAdmin } from "../shared/start-page-helpers";
 import { mockLobbyApi } from "../shared/lobby-route-mocks";
 import { fulfillRoomStream, isRoomStreamUrl } from "../shared/room-stream-mocks";
+import type { JsonValue } from "../shared/json-response";
 
 const INVALID_PAYLOAD_LOG = "room.players.sse-invalid-payload";
 
-function playersEvent(payload: unknown): string {
+function playersEvent(payload: JsonValue): string {
   return `event: players\ndata: ${JSON.stringify(payload)}\n\n`;
 }
 

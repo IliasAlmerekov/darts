@@ -3,7 +3,11 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import FinishedGamePlayerItemList from "./FinishedGamePlayerItemList";
 
-function buildUserMapItem(overrides?: Partial<{ name: string }>): { name: string } {
+interface UserMapItem {
+  name: string;
+}
+
+function buildUserMapItem(overrides?: Partial<UserMapItem>): UserMapItem {
   return {
     name: "Player",
     ...overrides,

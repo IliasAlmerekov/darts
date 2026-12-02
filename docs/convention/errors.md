@@ -89,8 +89,8 @@ Rules:
 
 - JSX renders the mapper's output, never `error.message` or `ApiError.data.message`.
 - Local validation strings may be assigned directly (`"Please create a game first."`).
-- A typed backend business payload may supply a user message only after a runtime guard
-  proves its shape (`isAddGuestErrorResponse` in `src/pages/StartPage/roster/usernameTaken.ts`).
+- A typed backend business payload may supply a user message only after a Valibot schema
+  proves its shape (`usernameTakenResponseSchema` in `src/pages/StartPage/roster/usernameTaken.ts`).
 - When a new backend phrase needs a safer message, extend the mapper in
   `src/shared/lib/error/*`.
 

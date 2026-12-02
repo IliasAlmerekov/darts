@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import * as v from "valibot";
 
 // --- TICKET-10 ---
 
@@ -17,6 +18,12 @@ function walkSrc(dir: string, result: string[] = []): string[] {
   }
   return result;
 }
+
+const tsconfigSchema = v.object({
+  compilerOptions: v.optional(
+    v.object({ paths: v.optional(v.record(v.string(), v.array(v.string()))) }),
+  ),
+});
 
 describe("import aliases — TICKET-10: удаление alias @/store", () => {
   describe("vite.config.mts", () => {
@@ -36,28 +43,26 @@ describe("import aliases — TICKET-10: удаление alias @/store", () => {
   });
 
   describe("tsconfig.json", () => {
-    let paths: Record<string, unknown>;
+    let paths: string[] = [];
 
     beforeAll(() => {
       const raw = fs.readFileSync(path.join(ROOT, "tsconfig.json"), "utf-8");
       // Strip single-line (// ...) and block (/* ... */) comments before parsing
       const stripped = raw.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*/g, "");
-      const tsconfig = JSON.parse(stripped) as {
-        compilerOptions?: { paths?: Record<string, unknown> };
-      };
-      paths = tsconfig.compilerOptions?.paths ?? {};
+      const tsconfig = v.parse(tsconfigSchema, JSON.parse(stripped));
+      paths = Object.keys(tsconfig.compilerOptions?.paths ?? {});
     });
 
     it("should not contain @/store/* in paths", () => {
-      expect(Object.keys(paths)).not.toContain("@/store/*");
+      expect(paths).not.toContain("@/store/*");
     });
 
     it("should not contain bare @/store in paths", () => {
-      expect(Object.keys(paths)).not.toContain("@/store");
+      expect(paths).not.toContain("@/store");
     });
 
     it("should still contain @/shared/* in paths", () => {
-      expect(Object.keys(paths)).toContain("@/shared/*");
+      expect(paths).toContain("@/shared/*");
     });
   });
 

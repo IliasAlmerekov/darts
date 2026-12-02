@@ -6,8 +6,8 @@ import { applySessionCheckCurrentGame } from "@/shared/query/postAuthCurrentGame
 
 const AUTHENTICATED_USER_TIMEOUT_MS = 5000;
 
-function isAbortError(error: unknown): boolean {
-  return error instanceof Error && error.name === "AbortError";
+function isAbortError(cause: unknown): boolean {
+  return cause instanceof Error && cause.name === "AbortError";
 }
 
 export const authQueries = {

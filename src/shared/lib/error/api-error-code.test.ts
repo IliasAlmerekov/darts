@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/shared/api";
+import type { JsonValue } from "@/shared/api/types";
 import { isApiErrorCode } from "./api-error-code";
 
-function conflict(data: unknown, status = 409): ApiError {
+function conflict(data: JsonValue, status = 409): ApiError {
   return new ApiError("Conflict", { status, data });
 }
 

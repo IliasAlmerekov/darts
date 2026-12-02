@@ -23,7 +23,11 @@ import { createQueryClient } from "@/shared/query/queryClient";
 import { useGameDetailPage } from "./useGameDetailPage";
 
 const getFinishedGameMock = vi.fn();
-let routeParams: { id?: string } = { id: "42" };
+interface RouteParams {
+  id?: string;
+}
+
+let routeParams: RouteParams = { id: "42" };
 let testQueryClient: QueryClient;
 
 function buildFinishedPlayer(

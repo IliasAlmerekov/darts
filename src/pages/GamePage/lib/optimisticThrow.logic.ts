@@ -28,10 +28,15 @@ function clonePlayers(players: GameThrowsResponse["players"]): GameThrowsRespons
   }));
 }
 
+interface NextActivePlayer {
+  nextIndex: number | null;
+  wrapped: boolean;
+}
+
 function getNextActivePlayer(
   players: GameThrowsResponse["players"],
   currentIndex: number,
-): { nextIndex: number | null; wrapped: boolean } {
+): NextActivePlayer {
   for (let offset = 1; offset <= players.length; offset += 1) {
     const candidateIndex = (currentIndex + offset) % players.length;
     const candidate = players[candidateIndex];
@@ -77,7 +82,7 @@ export function applyOptimisticThrow(
 ): GameThrowsResponse | null {
   const players = clonePlayers(currentGameData.players);
   if (
-    typeof expectedActivePlayerId === "number" &&
+    expectedActivePlayerId !== undefined &&
     currentGameData.activePlayerId !== expectedActivePlayerId
   ) {
     return null;
@@ -218,7 +223,7 @@ function getUndoTargetFromCompletedRound(
   roundNumber: number;
 } | null {
   const activePlayerIndex =
-    typeof currentGameData.activePlayerId === "number"
+    currentGameData.activePlayerId !== null
       ? players.findIndex((player) => player.id === currentGameData.activePlayerId)
       : -1;
   const activePlayer = activePlayerIndex >= 0 ? players[activePlayerIndex] : undefined;
@@ -239,7 +244,7 @@ function getUndoTargetFromCompletedRound(
       playerIndex: activePlayerIndex,
       roundIndex: activePlayerLastRoundIndex,
       roundNumber:
-        typeof activePlayerLastRound.round === "number" && activePlayerLastRound.round > 0
+        activePlayerLastRound.round !== undefined && activePlayerLastRound.round > 0
           ? activePlayerLastRound.round
           : currentGameData.currentRound,
     };

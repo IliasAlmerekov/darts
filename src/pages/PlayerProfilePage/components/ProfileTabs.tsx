@@ -31,7 +31,10 @@ const INDICATOR_CLASSES: Record<ProfileTab, string | undefined> = {
   history: styles.indicatorHistory,
 };
 
-const KEY_STEPS: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1 };
+const KEY_STEPS = new Map([
+  ["ArrowLeft", -1],
+  ["ArrowRight", 1],
+]);
 
 function tabId(idPrefix: string, tab: ProfileTab): string {
   return `${idPrefix}-tab-${tab}`;
@@ -79,7 +82,7 @@ export function ProfileTabList({
   const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>): void => {
     const currentIndex = PROFILE_TABS.indexOf(tab);
     let nextIndex: number | undefined;
-    const step = KEY_STEPS[event.key];
+    const step = KEY_STEPS.get(event.key);
     if (step !== undefined) {
       nextIndex = (currentIndex + step + PROFILE_TABS.length) % PROFILE_TABS.length;
     } else if (event.key === "Home") {

@@ -25,11 +25,11 @@ type RenderableFinishedGame = FinishedGameProps & {
 };
 
 function isRenderableFinishedGame(game: FinishedGameProps): game is RenderableFinishedGame {
-  if (typeof game.winnerName !== "string" || game.winnerName.trim().length === 0) {
+  if (game.winnerName === null || game.winnerName.trim().length === 0) {
     return false;
   }
 
-  if (typeof game.date !== "string") {
+  if (game.date === null) {
     return false;
   }
 

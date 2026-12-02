@@ -14,12 +14,10 @@ export function createRootErrorOptions(logger: ClientLogger): RootErrorOptions {
     onRecoverableError: (error, errorInfo): void => {
       // React 19 often wraps the original error and keeps it in `cause`.
       const cause = error instanceof Error ? error.cause : undefined;
+      const { componentStack } = errorInfo;
 
       logger.warn("root.render.recovered", {
-        context: {
-          ...(cause !== undefined ? { cause } : {}),
-          componentStack: errorInfo.componentStack,
-        },
+        context: cause === undefined ? { componentStack } : { cause, componentStack },
         error,
       });
     },

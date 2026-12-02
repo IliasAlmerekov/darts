@@ -145,6 +145,7 @@ describe("summary actions", () => {
       const nextGame = buildGameThrowsResponse({ id: 99 });
       setInvitation(nextInvitation);
       acceptGame(nextGame);
+      // SAFETY: the mocked apiClient.post resolves to what the action parses: a rematch response.
       resolveRequest(rematch as never);
       await pending;
       expect($currentGameId.get()).toBe(99);

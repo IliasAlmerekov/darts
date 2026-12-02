@@ -2,7 +2,7 @@
 import { FakeEventSource } from "@/test/FakeEventSource";
 
 vi.mock("react-router-dom", async (importOriginal) => {
-  const original = await importOriginal<Record<string, unknown>>();
+  const original = await importOriginal<typeof import("react-router-dom")>();
   return {
     ...original,
     useRevalidator: () => ({ revalidate: vi.fn(), state: "idle" }),
@@ -233,6 +233,7 @@ describe("StartPage", () => {
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal(
       "navigator",
+      // SAFETY: the object's prototype is the real navigator, so it has every Navigator member.
       Object.assign(Object.create(navigator) as Navigator, {
         clipboard: { writeText: writeTextMock },
       }),
@@ -261,6 +262,7 @@ describe("StartPage", () => {
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal(
       "navigator",
+      // SAFETY: the object's prototype is the real navigator, so it has every Navigator member.
       Object.assign(Object.create(navigator) as Navigator, {
         clipboard: { writeText: writeTextMock },
       }),

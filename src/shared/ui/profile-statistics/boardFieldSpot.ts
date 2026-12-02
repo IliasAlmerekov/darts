@@ -50,11 +50,17 @@ function between([low, high]: readonly [number, number], fraction: number): numb
   return low + (high - low) * fraction;
 }
 
+/** A point in board millimetres, with y pointing down. */
+export interface Point {
+  x: number;
+  y: number;
+}
+
 /**
  * A point `radius` millimetres from the centre and `degrees` clockwise from the top, in
  * board millimetres with y pointing down.
  */
-export function pointAt(radius: number, degrees: number): { x: number; y: number } {
+export function pointAt(radius: number, degrees: number): Point {
   const radians = ((degrees - 90) * Math.PI) / 180;
   return { x: radius * Math.cos(radians), y: radius * Math.sin(radians) };
 }

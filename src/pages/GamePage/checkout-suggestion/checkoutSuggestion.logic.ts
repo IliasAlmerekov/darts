@@ -17,9 +17,9 @@ const doubleOrder = [20, 16, 8, 18, 12, 10, 25];
 
 function routes(score: number, length: number, mode: GameMode): Segment[][] {
   if (length === 1) {
-    return segments
-      .filter((s) => s.points === score && allowsCheckoutWith(s.ring, mode))
-      .map((s) => [s]);
+    return segments.flatMap((s) =>
+      s.points === score && allowsCheckoutWith(s.ring, mode) ? [[s]] : [],
+    );
   }
   return segments.flatMap((s) => {
     const next = score - s.points;

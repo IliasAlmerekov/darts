@@ -39,8 +39,8 @@ const HAVE_METADATA_READY_STATE = 1;
 /** Device setting: a tablet keeps its own choice, so it lives in localStorage, not the game. */
 const SOUND_ENABLED_STORAGE_KEY = "darts.soundEnabled";
 
-function isStorageSecurityError(error: unknown): boolean {
-  return error instanceof DOMException && error.name === "SecurityError";
+function isStorageSecurityError(cause: unknown): boolean {
+  return cause instanceof DOMException && cause.name === "SecurityError";
 }
 
 function parseSoundEnabled(stored: string | null): boolean {
@@ -152,7 +152,7 @@ function logSoundWarning(
   event: string,
   soundType: SoundType,
   config: SoundConfig,
-  error: unknown,
+  cause: unknown,
 ): void {
   clientLogger.warn(event, {
     context: {
@@ -160,7 +160,7 @@ function logSoundWarning(
       path: config.path,
       startTime: config.startTime,
     },
-    error,
+    error: cause,
   });
 }
 
@@ -239,8 +239,8 @@ export function unlockSounds(): void {
           logSoundWarning("sound-player.unlock.rewind-failed", "throw", config, error);
         }
       })
-      .catch((error: unknown) => {
-        logSoundWarning("sound-player.unlock.playback-failed", "throw", config, error);
+      .catch((cause: unknown) => {
+        logSoundWarning("sound-player.unlock.playback-failed", "throw", config, cause);
       });
   } catch (error) {
     logSoundWarning("sound-player.unlock.initialization-failed", "throw", config, error);
@@ -269,8 +269,8 @@ export function playSound(soundType: SoundType): void {
 
     configureAudioStartTime(audio, soundType, config);
 
-    audio.play().catch((error: unknown) => {
-      logSoundWarning("sound-player.playback-failed", soundType, config, error);
+    audio.play().catch((cause: unknown) => {
+      logSoundWarning("sound-player.playback-failed", soundType, config, cause);
     });
   } catch (error) {
     logSoundWarning("sound-player.initialization-failed", soundType, config, error);

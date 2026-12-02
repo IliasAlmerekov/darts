@@ -122,7 +122,7 @@ function toFinishedPlayer(
   index: number,
   gameId: number,
 ): FinishedPlayerResponse {
-  if (typeof item.roundsPlayed !== "number") {
+  if (item.roundsPlayed === undefined || item.roundsPlayed === null) {
     clientLogger.warn("game.finished-player.rounds-played.missing", {
       context: { gameId, playerId: item.playerId ?? null, index },
     });
@@ -131,7 +131,7 @@ function toFinishedPlayer(
   return {
     playerId: item.playerId ?? index + 1,
     username:
-      typeof item.username === "string" && item.username.trim().length > 0
+      item.username !== undefined && item.username !== null && item.username.trim().length > 0
         ? item.username
         : `Player ${index + 1}`,
     position: item.position ?? index,
@@ -156,7 +156,7 @@ export async function getGameThrows(
   signal?: AbortSignal,
 ): Promise<GameThrowsResponse> {
   const game = await apiClient.get(GAME_ENDPOINT(gameId), {
-    ...(signal ? { signal } : {}),
+    signal,
     validate: gameThrowsResponseSchema,
   });
   return normalizeGameData(game);
@@ -167,7 +167,7 @@ export async function getGameThrows(
  */
 export async function getTabletGame(signal?: AbortSignal): Promise<TabletGameResponse> {
   return apiClient.get(TABLET_GAME_ENDPOINT, {
-    ...(signal ? { signal } : {}),
+    signal,
     validate: tabletGameResponseSchema,
   });
 }
@@ -202,7 +202,7 @@ export async function finishGame(
   signal?: AbortSignal,
 ): Promise<GameSummaryResponse> {
   const summary = await apiClient.post(FINISH_GAME_ENDPOINT(gameId), undefined, {
-    ...(signal ? { signal } : {}),
+    signal,
     validate: gameSummaryEnvelopeSchema,
   });
   return toGameSummary(summary, gameId);
@@ -216,7 +216,7 @@ export async function getFinishedGame(
   signal?: AbortSignal,
 ): Promise<GameSummaryResponse> {
   const summary = await apiClient.get(FINISHED_GAME_ENDPOINT(gameId), {
-    ...(signal ? { signal } : {}),
+    signal,
     validate: gameSummaryEnvelopeSchema,
   });
   return toGameSummary(summary, gameId);
@@ -253,7 +253,7 @@ export async function getGameSettings(
   signal?: AbortSignal,
 ): Promise<GameSettingsResponse> {
   return apiClient.get(GAME_SETTINGS_ENDPOINT(gameId), {
-    ...(signal ? { signal } : {}),
+    signal,
     validate: gameSettingsResponseSchema,
   });
 }
@@ -277,7 +277,7 @@ export async function saveGameSettings(
   payload: UpdateGameSettingsPayload,
   gameId?: number | null,
 ): Promise<GameSettingsResponse> {
-  if (typeof gameId !== "number" || !Number.isFinite(gameId)) {
+  if (gameId === undefined || gameId === null || !Number.isFinite(gameId)) {
     throw new ApiError("Cannot save game settings without an active gameId", {
       status: 400,
       data: payload,

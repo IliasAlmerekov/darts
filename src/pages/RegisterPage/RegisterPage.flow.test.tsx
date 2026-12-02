@@ -135,7 +135,7 @@ describe("RegisterPage form registration", () => {
   });
 
   it("disables the fields and the button while the registration request runs", async () => {
-    let finishRegistration: (reason: unknown) => void = () => undefined;
+    let finishRegistration: (cause: unknown) => void = () => undefined;
     vi.mocked(registerUser).mockReturnValueOnce(
       new Promise((_resolve, reject) => {
         finishRegistration = reject;

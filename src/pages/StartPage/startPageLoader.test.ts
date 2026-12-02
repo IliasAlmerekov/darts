@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeLoaderArgs } from "@/test/loaderArgs";
 import { gameQueries } from "@/shared/query/game.queries";
 import { queryClient } from "@/shared/query/queryClient";
+import * as v from "valibot";
+import type { Invitation } from "@/shared/store/game-session";
 import { startPageLoader } from "./startPageLoader";
 
 // ── store mocks ───────────────────────────────────────────────────────────────
@@ -12,7 +14,7 @@ import { startPageLoader } from "./startPageLoader";
 const acceptGameMock = vi.fn();
 const setInvitationMock = vi.fn();
 
-const $invitationGet = vi.fn(() => null as { gameId: number; invitationLink: string } | null);
+const $invitationGet = vi.fn((): Invitation | null => null);
 
 vi.mock("@/shared/store", () => ({
   $gameData: { get: () => null },
@@ -57,7 +59,7 @@ function tabletGame(game: { id: number; status: "lobby" | "started" } | null) {
   return { game, lastFinishedGameId: null };
 }
 
-function redirectLocation(result: unknown): string | null {
+function redirectLocation(result: Response | null): string | null {
   if (!(result instanceof Response)) {
     return null;
   }
@@ -193,8 +195,8 @@ describe("startPageLoader — fetch and store update", () => {
   it("passes the same AbortSignal to both getGameThrows and getInvitation", async () => {
     await startPageLoader(makeArgs("42"));
 
-    const throwsSignal = getGameThrowsMock.mock.calls[0]?.[1] as AbortSignal | undefined;
-    const invitationSignal = getInvitationMock.mock.calls[0]?.[1] as AbortSignal | undefined;
+    const throwsSignal = v.parse(v.instance(AbortSignal), getGameThrowsMock.mock.calls[0]?.[1]);
+    const invitationSignal = v.parse(v.instance(AbortSignal), getInvitationMock.mock.calls[0]?.[1]);
 
     expect(throwsSignal).toBeInstanceOf(AbortSignal);
     expect(invitationSignal).toBe(throwsSignal);
@@ -278,7 +280,7 @@ describe("startPageLoader — getGameThrows error handling", () => {
     // The navigation is cancelled after the tablet game read, while this request runs.
     const controller = new AbortController();
     controller.abort();
-    getGameThrowsMock.mockRejectedValue(controller.signal.reason as unknown);
+    getGameThrowsMock.mockRejectedValue(controller.signal.reason);
 
     await expect(startPageLoader(makeArgs("42"))).rejects.toMatchObject({
       name: "AbortError",
@@ -305,7 +307,7 @@ describe("startPageLoader — getInvitation error handling", () => {
     // The navigation is cancelled after the tablet game read, while this request runs.
     const controller = new AbortController();
     controller.abort();
-    getInvitationMock.mockRejectedValue(controller.signal.reason as unknown);
+    getInvitationMock.mockRejectedValue(controller.signal.reason);
 
     await expect(startPageLoader(makeArgs("42"))).rejects.toMatchObject({
       name: "AbortError",

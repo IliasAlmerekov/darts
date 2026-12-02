@@ -9,10 +9,13 @@ interface AdminLayoutProps {
 }
 
 export default function AdminLayout({ children, tabletGame }: AdminLayoutProps): React.JSX.Element {
-  const navigationBarProps = {
-    ...(styles.navigation !== undefined ? { className: styles.navigation } : {}),
-    ...(tabletGame !== undefined ? { tabletGame } : {}),
-  };
+  const navigationBarProps: React.ComponentProps<typeof NavigationBar> = {};
+  if (styles.navigation !== undefined) {
+    navigationBarProps.className = styles.navigation;
+  }
+  if (tabletGame !== undefined) {
+    navigationBarProps.tabletGame = tabletGame;
+  }
 
   return (
     <div className={styles.page}>

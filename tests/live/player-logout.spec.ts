@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import {
   test,
   expect,
@@ -30,11 +31,11 @@ async function openRoomInvitation(adminRequest: APIRequestContext): Promise<Room
 
   const room = await adminRequest.post("/api/room/create", { data: {} });
   expect(room.ok()).toBe(true);
-  const { gameId } = (await room.json()) as { gameId: number };
+  const { gameId } = v.parse(v.object({ gameId: v.number() }), await room.json());
 
   const invite = await adminRequest.post(`/api/invite/create/${gameId}`);
   expect(invite.ok()).toBe(true);
-  const { invitationLink } = (await invite.json()) as { invitationLink: string };
+  const { invitationLink } = v.parse(v.object({ invitationLink: v.string() }), await invite.json());
   return { gameId, invitationLink };
 }
 
@@ -53,7 +54,7 @@ test.describe("Player logout", () => {
       data: { username: `pwlogout${suffix}`, email, plainPassword: PLAYER_PASSWORD },
     });
     expect(registration.ok()).toBe(true);
-    const { id: playerId } = (await registration.json()) as { id: number };
+    const { id: playerId } = v.parse(v.object({ id: v.number() }), await registration.json());
 
     // The Waiting room sends a player without a current game to the profile, so the player
     // scans an invitation before logging in.

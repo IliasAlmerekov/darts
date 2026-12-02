@@ -6,6 +6,14 @@ import { navigateInApp } from "../shared/in-app-navigation";
 import { mockQuietRoomStream } from "../shared/room-stream-mocks";
 import { mockTabletGame, startedTabletGame } from "../shared/tablet-game-mocks";
 
+// Page-side probes this spec installs with addInitScript.
+declare global {
+  interface Window {
+    __rematchFetches?: number;
+    __abortJsonRead?: boolean;
+  }
+}
+
 const GAME_ID = 1;
 const REMATCH_ID = 2;
 
@@ -70,7 +78,7 @@ test.describe("Leaving the game with the browser Back button while End Game runs
     //   counter is final when the marker is set.
     await page.addInitScript(
       ({ abortPath, rematchPath }) => {
-        Reflect.set(window, "__rematchFetches", 0);
+        window.__rematchFetches = 0;
 
         const readJson = Response.prototype.json;
         Response.prototype.json = function json(this: Response) {
@@ -78,7 +86,7 @@ test.describe("Leaving the game with the browser Back button while End Game runs
           if (this.url.endsWith(abortPath)) {
             void body.then(() =>
               setTimeout(() => {
-                Reflect.set(window, "__abortJsonRead", true);
+                window.__abortJsonRead = true;
               }, 0),
             );
           }
@@ -89,11 +97,7 @@ test.describe("Leaving the game with the browser Back button while End Game runs
         window.fetch = function countedFetch(input, init) {
           const url = input instanceof Request ? input.url : String(input);
           if (url.endsWith(rematchPath)) {
-            Reflect.set(
-              window,
-              "__rematchFetches",
-              Number(Reflect.get(window, "__rematchFetches")) + 1,
-            );
+            window.__rematchFetches = (window.__rematchFetches ?? 0) + 1;
           }
           return callFetch.call(window, input, init);
         };
@@ -116,12 +120,12 @@ test.describe("Leaving the game with the browser Back button while End Game runs
 
     releaseAbort();
     await expect
-      .poll(() => page.evaluate(() => Reflect.get(window, "__abortJsonRead") === true), {
+      .poll(() => page.evaluate(() => window.__abortJsonRead === true), {
         message: "the page never read the abort response body",
       })
       .toBe(true);
 
-    expect(await page.evaluate(() => Reflect.get(window, "__rematchFetches"))).toBe(0);
+    expect(await page.evaluate(() => window.__rematchFetches)).toBe(0);
     await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
     await expect(page).toHaveURL(/\/start\/abc$/);
   });

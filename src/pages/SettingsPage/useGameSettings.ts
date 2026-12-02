@@ -33,11 +33,14 @@ const SAVE_FAILURE = {
   },
 } as const satisfies Record<SaveScope, { message: string; logEvent: string }>;
 
+/** What the user asked for, logged with a failed save. */
+type SaveLogContext = { requestedMode: string | number } | { requestedPoints: string | number };
+
 interface RouteGameSaveRequest {
   gameId: number;
   scope: SaveScope;
   buildPayload: (current: GameSettings) => UpdateGameSettingsPayload;
-  logContext: Record<string, unknown>;
+  logContext: SaveLogContext;
 }
 
 export interface UseGameSettingsResult {

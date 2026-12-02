@@ -386,17 +386,15 @@ test.describe("Responsive admin layouts", () => {
     await expect(startContainer).toBeVisible();
     const startBoxBefore = await startButton.boundingBox();
     const listHasOverflow = await listScroll.evaluate((el) => {
-      return (el as HTMLElement).scrollHeight > (el as HTMLElement).clientHeight;
+      return el.scrollHeight > el.clientHeight;
     });
 
     if (listHasOverflow) {
       await listScroll.evaluate((el) => {
-        (el as HTMLElement).scrollTop = (el as HTMLElement).scrollHeight;
+        el.scrollTop = el.scrollHeight;
       });
 
-      await expect
-        .poll(() => listScroll.evaluate((el) => (el as HTMLElement).scrollTop))
-        .toBeGreaterThan(0);
+      await expect.poll(() => listScroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
     }
 
     const startBoxAfter = await startButton.boundingBox();

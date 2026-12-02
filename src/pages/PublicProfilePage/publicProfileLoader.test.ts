@@ -28,7 +28,7 @@ import {
 import { makeLoaderArgs } from "@/test/loaderArgs";
 import { publicProfileLoader } from "./publicProfileLoader";
 
-function load(id: string): Promise<unknown> {
+function load(id: string): Promise<Awaited<ReturnType<typeof publicProfileLoader>>> {
   return Promise.resolve(
     publicProfileLoader(
       makeLoaderArgs(new Request(`http://localhost${ROUTES.playerProfile}/${id}`), { id }),
@@ -73,7 +73,7 @@ describe("publicProfileLoader", () => {
     const result = load("42");
 
     await expect(result).rejects.toMatchObject({ status: 302 });
-    const response = await result.catch((error: unknown) => error);
+    const response = await result.catch((cause: unknown) => cause);
     expect(response instanceof Response && response.headers.get("Location")).toBe(
       ROUTES.playerProfile,
     );

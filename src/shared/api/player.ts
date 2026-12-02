@@ -257,7 +257,7 @@ export function playerAvatarUrl(playerId: number): string {
  */
 export async function getCurrentGame(signal?: AbortSignal): Promise<CurrentGame> {
   const response = await apiClient.get(CURRENT_GAME_ENDPOINT, {
-    ...(signal ? { signal } : {}),
+    signal,
     validate: currentGameResponseSchema,
   });
   return toCurrentGame(response);
@@ -268,7 +268,7 @@ export async function getCurrentGame(signal?: AbortSignal): Promise<CurrentGame>
  */
 export async function getPlayerProfile(signal?: AbortSignal): Promise<PlayerProfileResponse> {
   return apiClient.get(PROFILE_ENDPOINT, {
-    ...(signal ? { signal } : {}),
+    signal,
     validate: playerProfileResponseSchema,
   });
 }
@@ -282,7 +282,7 @@ export async function getPlayerPublicProfile(
   signal?: AbortSignal,
 ): Promise<PlayerPublicProfileResponse> {
   return apiClient.get(PUBLIC_PROFILE_ENDPOINT(playerId), {
-    ...(signal ? { signal } : {}),
+    signal,
     validate: playerPublicProfileResponseSchema,
   });
 }
@@ -295,7 +295,7 @@ export async function getPlayerGameSeat(
   signal?: AbortSignal,
 ): Promise<GameSeatResponse> {
   return apiClient.get(GAME_SEAT_ENDPOINT(gameId), {
-    ...(signal ? { signal } : {}),
+    signal,
     validate: gameSeatResponseSchema,
   });
 }

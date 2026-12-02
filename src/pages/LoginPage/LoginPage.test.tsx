@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import LoginPage from "./index";
+import type { useLoginPage } from "./useLoginPage";
 
 const useLoginPageMock = vi.fn();
 const goToPlayerProfileMock = vi.fn();
@@ -12,7 +13,7 @@ vi.mock("./useLoginPage", () => ({
   useLoginPage: () => useLoginPageMock(),
 }));
 
-function givenScreen(screenState: unknown): void {
+function givenScreen(screenState: ReturnType<typeof useLoginPage>["screen"]): void {
   useLoginPageMock.mockReturnValue({
     screen: screenState,
     error: null,

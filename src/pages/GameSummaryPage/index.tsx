@@ -20,11 +20,10 @@ function GameSummaryPage(): React.JSX.Element {
     handleBackToStart,
   } = useGameSummaryPage();
 
-  const summaryActionButtonClassName = styles.summaryActionButton;
-  const summaryActionButtonProps =
-    typeof summaryActionButtonClassName === "string"
-      ? { className: summaryActionButtonClassName }
-      : {};
+  const summaryActionButtonProps: Pick<React.ComponentProps<typeof Button>, "className"> = {};
+  if (styles.summaryActionButton !== undefined) {
+    summaryActionButtonProps.className = styles.summaryActionButton;
+  }
 
   return (
     <div className={styles.summary}>

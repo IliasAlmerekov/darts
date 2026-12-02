@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
+import type { NavigateFunction } from "react-router-dom";
 import { FakeEventSource } from "@/test/FakeEventSource";
 
 const navigateMock = vi.fn();
 const revalidateMock = vi.fn();
 
 vi.mock("react-router-dom", async (importOriginal) => {
-  const original = await importOriginal<Record<string, unknown>>();
+  const original = await importOriginal<typeof import("react-router-dom")>();
   return {
     ...original,
     useNavigate: () => navigateMock,
@@ -89,14 +90,14 @@ class MockAudio {
 type Deferred<T> = {
   promise: Promise<T>;
   resolve: (value: T) => void;
-  reject: (reason: unknown) => void;
+  reject: (cause: unknown) => void;
 };
 
 function deferred<T>(): Deferred<T> {
   let resolve: (value: T) => void = () => {
     throw new Error("Attempted to resolve promise before it was initialized");
   };
-  let reject: (reason: unknown) => void = () => {
+  let reject: (cause: unknown) => void = () => {
     throw new Error("Attempted to reject promise before it was initialized");
   };
   const promise = new Promise<T>((res, rej) => {
@@ -138,6 +139,10 @@ function makeWrapper(
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
+
+interface NavigateHolder {
+  go: NavigateFunction | null;
+}
 
 describe("useStartPage action guards", () => {
   beforeEach(() => {
@@ -598,7 +603,7 @@ describe("useStartPage action guards", () => {
     describe("answers that arrive after the route moved to another game", () => {
       async function renderOnGame10() {
         const actual = await vi.importActual<typeof import("react-router-dom")>("react-router-dom");
-        const nav: { go: ReturnType<typeof actual.useNavigate> | null } = { go: null };
+        const nav: NavigateHolder = { go: null };
         function NavigateProbe(): null {
           nav.go = actual.useNavigate();
           return null;

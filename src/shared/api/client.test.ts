@@ -292,7 +292,7 @@ describe("apiClient Retry-After", () => {
     vi.restoreAllMocks();
   });
 
-  async function rejectionFor(status: number, retryAfter?: string): Promise<unknown> {
+  async function rejectionFor(status: number, retryAfter?: string): Promise<ApiError> {
     const headers = new Headers({ "content-type": "application/json" });
     if (retryAfter !== undefined) {
       headers.set("Retry-After", retryAfter);
@@ -301,9 +301,14 @@ describe("apiClient Retry-After", () => {
       createMockResponse({ body: { error: "limited" }, status, headers }),
     );
 
-    return apiClient
-      .post("/login", undefined, { validate: acceptUnknown })
-      .catch((error: unknown) => error);
+    const outcome = await apiClient.post("/login", undefined, { validate: acceptUnknown }).then(
+      () => null,
+      (cause: unknown) => cause,
+    );
+    if (!(outcome instanceof ApiError)) {
+      throw new Error("rejectionFor: the request did not reject with an ApiError");
+    }
+    return outcome;
   }
 
   it("puts the seconds from Retry-After on the ApiError of a 429", async () => {

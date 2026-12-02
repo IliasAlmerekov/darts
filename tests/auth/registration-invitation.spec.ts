@@ -7,8 +7,9 @@ import {
 import { lobbyCurrentGame, mockCurrentGame } from "../shared/current-game-mocks";
 import { mockPlayerProfile } from "../shared/player-profile-mocks";
 import type { Page } from "@playwright/test";
+import type { JsonValue } from "../shared/json-response";
 
-async function mockRegistration(page: Page, body: unknown): Promise<void> {
+async function mockRegistration(page: Page, body: JsonValue): Promise<void> {
   await page.route("**/api/register", async (route) => {
     await route.fulfill({
       status: 201,

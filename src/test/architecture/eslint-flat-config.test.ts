@@ -2,7 +2,7 @@ import { ESLint } from "eslint";
 import tseslint from "typescript-eslint";
 import { beforeAll, describe, expect, it } from "vitest";
 
-const GLOBAL_IGNORES = ["commitlint.config.mjs", "dist/**"];
+const GLOBAL_IGNORES = ["commitlint.config.mjs", "dist/**", "eslint/anti-slop/**"];
 const TS_FILES = ["**/*.ts", "**/*.tsx"];
 const SHARED_FILES = ["src/shared/**/*.{ts,tsx}"];
 // lintText runs without a TypeScript program, so the rules that need type information go off.
@@ -36,6 +36,7 @@ const hasFiles = (
 describe("eslint flat config global ignores", () => {
   beforeAll(async () => {
     const configModule = await import("../../../eslint.config.mjs");
+    // SAFETY: eslint.config.mjs default-exports the flat config array ESLint loads.
     flatConfig = configModule.default as FlatConfigItem[];
   }, 30_000);
 

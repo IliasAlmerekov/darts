@@ -36,13 +36,13 @@ function KeyboardComponent({ onThrow, disabled }: KeyboardProps): React.JSX.Elem
       return;
     }
 
-    if (doubleNext && typeof btn === "number") {
+    if (doubleNext) {
       onThrow(`D${btn}`);
       setDoubleNext(false);
       return;
     }
 
-    if (tripleNext && typeof btn === "number") {
+    if (tripleNext) {
       onThrow(`T${btn}`);
       setTripleNext(false);
       return;

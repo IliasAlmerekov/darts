@@ -26,6 +26,7 @@ import {
   useLocation,
 } from "react-router-dom";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import * as v from "valibot";
 import { ApiError } from "@/shared/api";
 import {
   getGameThrows,
@@ -56,12 +57,12 @@ const GAME_ID = 4;
 interface Deferred<T> {
   promise: Promise<T>;
   resolve: (value: T) => void;
-  reject: (reason: unknown) => void;
+  reject: (cause: unknown) => void;
 }
 
 function createDeferred<T>(): Deferred<T> {
   let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
+  let reject!: (cause: unknown) => void;
   const promise = new Promise<T>((promiseResolve, promiseReject) => {
     resolve = promiseResolve;
     reject = promiseReject;
@@ -183,11 +184,8 @@ function buildWinningAck(): ThrowAckResponse {
 
 /** Shows the game id the game page passed to the summary in the location state. */
 function SummaryProbe(): React.JSX.Element {
-  const state: unknown = useLocation().state;
-  const finishedGameId =
-    typeof state === "object" && state !== null && "finishedGameId" in state
-      ? String(state.finishedGameId)
-      : "none";
+  const state = v.safeParse(v.object({ finishedGameId: v.number() }), useLocation().state);
+  const finishedGameId = state.success ? String(state.output.finishedGameId) : "none";
   return <p>Summary page for game {finishedGameId}</p>;
 }
 

@@ -18,7 +18,7 @@ Keep all six on. Two of them change how code is written:
 - `@ts-ignore`, `@ts-nocheck`, `@ts-expect-error`
 - non-null assertions (`value!.prop`)
 - `as X as Y`
-- Unjustified type assertions that bypass validation (see `as` casts below)
+- A type assertion without a `// SAFETY:` comment (see `as` casts below)
 - `as unknown` in production code; replace it with runtime validation (test files may use
   it to build mocks)
 - bare `JSX.Element`; `@types/react` 19 has no global `JSX` namespace, so use
@@ -36,24 +36,30 @@ Keep all six on. Two of them change how code is written:
 
 ## `as` casts -- when allowed
 
-Prefer narrowing and schema inference; guards already narrow their validated type.
-Use an assertion only for a verified boundary inference gap that TypeScript cannot
-express, with a local rationale explaining the runtime evidence. An assertion never
-replaces API schema validation. Test mock construction may use isolated assertions.
-`as const` preserves literals and does not bypass runtime validation.
+Prefer narrowing and schema inference. Use an assertion only for a verified boundary
+inference gap that TypeScript cannot express. The line before the assertion's statement is a
+`// SAFETY:` comment that names the runtime evidence, such as
+`// SAFETY: callConfigSchema checked that validate is a Valibot schema.` An assertion never
+replaces API schema validation. `as const` needs no comment.
 
-## Type guards
+## Parsing untyped input
 
-Shared guards live in `src/shared/lib/guards/guards.ts` (`isRecord(value): value is
-Record<string, unknown>`). API responses are not checked by guards: each has a Valibot
-schema in its `src/shared/api/` domain file (see `api.md`).
+Untyped input is parsed once, where it enters the app, and code after that works with
+named types. API responses have a Valibot schema in their `src/shared/api/` domain file
+(see `api.md`); `apiClient` calls pass `validate: <Valibot schema>`, and the result type is
+inferred from it.
 
-- A guard validates the full shape; `isRecord` alone is not enough.
-- A guard used in 2+ files lives in `src/shared/lib/guards/guards.ts`.
-- `apiClient` calls pass `validate: <Valibot schema>`; the result type is inferred from it.
-- `location.state` goes through `parseLocationState<T>(state, validate)` from
-  `src/shared/lib/router/locationState.ts`, with a page-local type guard as `validate`.
-  Never cast `location.state` with `as`.
+- Other untyped input (session storage, `location.state`, an SSE message, an `ApiError`
+  body) is parsed with a Valibot schema too: `v.safeParse`, `v.is` or `v.parse`. There are
+  no hand-written `typeof` guards and no `isRecord` helper.
+- A value TypeScript already types needs no runtime check: compare a `number | undefined`
+  field with `undefined`, not with `typeof`.
+- A JSON value without a schema yet is a `JsonValue` (`src/shared/api/types.ts`), not
+  `unknown` or `Record<string, unknown>`.
+- A parameter is `unknown` only when it holds a caught error, and then it is named `cause`.
+- `location.state` goes through `parseLocationState(location, schema)` from
+  `src/shared/lib/router/locationState.ts`, with a page-local Valibot schema. Never cast
+  `location.state` with `as`.
 
 ## Naming
 
@@ -85,7 +91,11 @@ Validate `Number(...)` and `parseInt(..., 10)` results before use.
 
 ## Verification
 
-`npm run typecheck` and `npm run eslint` check these rules in production code. Next to the
-`typescript-eslint` rules (`no-explicit-any`, `no-non-null-assertion`, `ban-ts-comment`),
-the local rules in `eslint/conventions.mjs` reject chained `as`, `as unknown`, bare `JSX.Element`, `React.FC` and
-`Dispatch<SetStateAction>`.
+`npm run typecheck` and `npm run eslint` check these rules. Next to the `typescript-eslint`
+rules (`no-explicit-any`, `no-non-null-assertion`, `ban-ts-comment`), the local rules in
+`eslint/conventions.mjs` reject chained `as`, `as unknown`, bare `JSX.Element`, `React.FC`
+and `Dispatch<SetStateAction>` in production code. The vendored anti-slop rules
+(`eslint/anti-slop/`) check production and test code: an assertion without `SAFETY:`,
+`typeof` narrowing, `unknown` and `object` parameters and returns, `Record<string, unknown>`,
+conditional empty-object spreads, `Reflect.get` and `Reflect.apply`, a filter and a map over
+the same array, and symbol names with `shape`. Each message names the fix.

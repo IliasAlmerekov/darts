@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { getPlayerStats } from "@/shared/api/statistics";
 import { renderHook, waitFor, act } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -353,7 +354,7 @@ describe("usePlayerStats", () => {
   });
 
   it("should not update state after unmount (no AbortController leak)", async () => {
-    let resolve: (value: unknown) => void = () => {
+    let resolve: (value: Awaited<ReturnType<typeof getPlayerStats>>) => void = () => {
       throw new Error("Attempted to resolve promise before it was initialized");
     };
     getPlayerStatsMock.mockReturnValue(

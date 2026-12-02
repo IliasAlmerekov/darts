@@ -24,7 +24,7 @@ export function applyLoginCurrentGame(user: AuthenticatedUser): void {
  * while away.
  */
 export function applySessionCheckCurrentGame(user: AuthenticatedUser): void {
-  if (user.roles.includes("ROLE_ADMIN") || typeof user.gameId !== "number") {
+  if (user.roles.includes("ROLE_ADMIN") || user.gameId === undefined || user.gameId === null) {
     return;
   }
 

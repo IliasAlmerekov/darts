@@ -1,7 +1,7 @@
 import { atom } from "nanostores";
 import type { ReadableAtom } from "nanostores";
 import { DEFAULT_START_SCORE } from "@/lib/game/gameMode";
-import { isRecord } from "@/lib/guards/guards";
+import * as v from "valibot";
 import { clientLogger } from "@/shared/services/browser/clientLogger";
 import type { CreateGameSettingsPayload } from "@/shared/api/game";
 
@@ -20,8 +20,8 @@ const DEFAULT_PRE_CREATE_GAME_SETTINGS: CreateGameSettingsPayload = {
   tripleOut: false,
 };
 
-function isSessionStorageSecurityError(error: unknown): boolean {
-  return error instanceof DOMException && error.name === "SecurityError";
+function isSessionStorageSecurityError(cause: unknown): boolean {
+  return cause instanceof DOMException && cause.name === "SecurityError";
 }
 
 function canUseSessionStorage(): boolean {
@@ -44,18 +44,10 @@ function canUseSessionStorage(): boolean {
   }
 }
 
-function isValidInvitation(value: unknown): value is Invitation {
-  if (!isRecord(value)) {
-    return false;
-  }
-
-  return (
-    "number" === typeof value.gameId &&
-    Number.isFinite(value.gameId) &&
-    "string" === typeof value.invitationLink &&
-    value.invitationLink.length > 0
-  );
-}
+const storedInvitationSchema = v.object({
+  gameId: v.pipe(v.number(), v.finite()),
+  invitationLink: v.pipe(v.string(), v.nonEmpty()),
+});
 
 function getStoredGameId(): number | null {
   if (!canUseSessionStorage()) {
@@ -107,8 +99,8 @@ function getStoredInvitation(): Invitation | null {
       return null;
     }
 
-    const parsed: unknown = JSON.parse(stored);
-    return isValidInvitation(parsed) ? parsed : null;
+    const result = v.safeParse(storedInvitationSchema, JSON.parse(stored));
+    return result.success ? result.output : null;
   } catch (error) {
     clientLogger.error("game_session_read_invitation_failed", {
       context: { storageKey: INVITATION_STORAGE_KEY },
@@ -137,18 +129,11 @@ function setStoredInvitation(invitation: Invitation | null): void {
   }
 }
 
-function isValidPreCreateGameSettings(value: unknown): value is CreateGameSettingsPayload {
-  if (!isRecord(value)) {
-    return false;
-  }
-
-  return (
-    "number" === typeof value.startScore &&
-    Number.isFinite(value.startScore) &&
-    "boolean" === typeof value.doubleOut &&
-    "boolean" === typeof value.tripleOut
-  );
-}
+const storedPreCreateGameSettingsSchema = v.object({
+  startScore: v.pipe(v.number(), v.finite()),
+  doubleOut: v.boolean(),
+  tripleOut: v.boolean(),
+});
 
 function getStoredPreCreateGameSettings(): CreateGameSettingsPayload {
   if (!canUseSessionStorage()) {
@@ -161,8 +146,8 @@ function getStoredPreCreateGameSettings(): CreateGameSettingsPayload {
       return DEFAULT_PRE_CREATE_GAME_SETTINGS;
     }
 
-    const parsed: unknown = JSON.parse(stored);
-    return isValidPreCreateGameSettings(parsed) ? parsed : DEFAULT_PRE_CREATE_GAME_SETTINGS;
+    const result = v.safeParse(storedPreCreateGameSettingsSchema, JSON.parse(stored));
+    return result.success ? result.output : DEFAULT_PRE_CREATE_GAME_SETTINGS;
   } catch (error) {
     clientLogger.error("game_session_read_pre_create_settings_failed", {
       context: { storageKey: PRE_CREATE_SETTINGS_STORAGE_KEY },

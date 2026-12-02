@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
+import * as v from "valibot";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { mapPlayersToUI } from "@/lib/game/player-mappers";
 import { buildBackendPlayer, buildGameThrowsResponse } from "@/shared/types/game.test-support";
@@ -16,7 +17,7 @@ vi.mock("./GamePlayerItem.module.css", () => ({
     {},
     {
       get: (_target, key): string | undefined => {
-        if (typeof key !== "string") {
+        if (!v.is(v.string(), key)) {
           return undefined;
         }
         if (key === "throws") {

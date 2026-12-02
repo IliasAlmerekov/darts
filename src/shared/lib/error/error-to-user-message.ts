@@ -1,5 +1,6 @@
 import { ApiError, NetworkError } from "@/shared/api";
-import { isRecord } from "@/lib/guards/guards";
+import * as v from "valibot";
+import { readApiErrorPayload } from "./api-error-payload";
 
 const DEFAULT_ERROR_MESSAGE = "Something went wrong. Please try again.";
 
@@ -99,34 +100,23 @@ function mapApiStatusToMessage(error: ApiError): string | null {
   return null;
 }
 
-function extractApiPayloadText(payload: unknown): string | null {
-  if (!isRecord(payload)) {
-    return null;
-  }
-
-  if (typeof payload.error === "string" && payload.error.trim()) {
-    return payload.error.trim();
-  }
-
-  if (typeof payload.message === "string" && payload.message.trim()) {
-    return payload.message.trim();
-  }
-
-  return null;
+function extractApiPayloadText(error: ApiError): string | null {
+  const payload = readApiErrorPayload(error);
+  return payload.error?.trim() || payload.message?.trim() || null;
 }
 
-export function toUserErrorMessage(error: unknown, fallback = DEFAULT_ERROR_MESSAGE): string {
-  if (error instanceof NetworkError) {
+export function toUserErrorMessage(cause: unknown, fallback = DEFAULT_ERROR_MESSAGE): string {
+  if (cause instanceof NetworkError) {
     return "Network error. Please check your connection and try again.";
   }
 
-  if (error instanceof ApiError) {
-    const fromStatus = mapApiStatusToMessage(error);
+  if (cause instanceof ApiError) {
+    const fromStatus = mapApiStatusToMessage(cause);
     if (fromStatus) {
       return fromStatus;
     }
 
-    const payloadText = extractApiPayloadText(error.data);
+    const payloadText = extractApiPayloadText(cause);
     if (payloadText) {
       if (UNREADABLE_REQUEST_CODES.has(payloadText)) {
         return fallback;
@@ -135,15 +125,15 @@ export function toUserErrorMessage(error: unknown, fallback = DEFAULT_ERROR_MESS
       return mapTextToMessage(payloadText) ?? payloadText;
     }
 
-    return mapTextToMessage(error.message) ?? fallback;
+    return mapTextToMessage(cause.message) ?? fallback;
   }
 
-  if (error instanceof Error) {
-    return mapTextToMessage(error.message) ?? fallback;
+  if (cause instanceof Error) {
+    return mapTextToMessage(cause.message) ?? fallback;
   }
 
-  if (typeof error === "string" && error.trim()) {
-    return mapTextToMessage(error) ?? error.trim();
+  if (v.is(v.string(), cause) && cause.trim()) {
+    return mapTextToMessage(cause) ?? cause.trim();
   }
 
   return fallback;

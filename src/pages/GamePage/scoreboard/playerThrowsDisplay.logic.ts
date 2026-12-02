@@ -27,9 +27,9 @@ interface PlayerThrowsDisplayOptions {
   previousRound: PlayerRound | undefined;
   isActive: boolean;
   isBust?: boolean | undefined;
-  score?: number;
-  throwCount?: number;
-  mode?: GameMode;
+  score?: number | undefined;
+  throwCount?: number | undefined;
+  mode?: GameMode | undefined;
 }
 
 function mapTriple<T, U>(triple: Triple<T>, map: (item: T, index: SlotIndex) => U): Triple<U> {
