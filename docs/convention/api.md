@@ -268,42 +268,18 @@ User-facing messages come from `toUserErrorMessage(error, fallback?)` in
 
 ## Verification
 
-Types enforce most rules (`validate` is a required schema, typed errors). The checks below
-catch the structural rules ESLint and TS do not see. A clean run prints nothing.
+Types enforce most rules (`validate` is a required schema, typed errors). `npm run eslint`
+checks the structural rules through the local rules in `eslint/conventions.mjs`:
 
-**1. `fetch(` outside `src/shared/api/client.ts`:**
+- `fetch(` only in `src/shared/api/client.ts`;
+- `apiClient` only inside `src/shared/api/`;
+- no `data as T` or `response as T` casts, hand-written `is...Response` guards,
+  `: unknown = await apiClient` re-checks or `v.custom(` inside `src/shared/api/`;
+- query keys only from the factories in `src/shared/query/`.
 
-```bash
-rg -n '\bfetch\s*\(' src --glob '!src/shared/api/client.ts' --glob '!**/*.test.{ts,tsx}'
-```
-
-**2. `apiClient` used outside `src/shared/api/`:**
-
-```bash
-rg -n '\bapiClient\b' src --glob '!src/shared/api/**' --glob '!**/*.test.{ts,tsx}'
-```
-
-**3. Bare `data as T` / `response as T` casts inside `shared/api/`:**
-
-```bash
-rg -n '\b(data|response)\s+as\s+[A-Za-z]' src/shared/api --glob '!**/*.test.{ts,tsx}'
-```
-
-**4. Hand-written response guards or re-checks inside `shared/api/`:**
-
-```bash
-rg -n 'function is\w+Response\(|: unknown = await apiClient|v\.custom\(' src/shared/api --glob '!**/*.test.{ts,tsx}'
-```
-
-**5. Inline query keys outside `src/shared/query/`:**
-
-```bash
-rg -n 'queryKey:\s*\[|(get|set|remove|cancel|invalidate|refetch|reset)Quer(y|ies)(Data)?\(\s*\[|(ensure|fetch|prefetch)Query(Data)?\(\s*\[' src --glob '!src/shared/query/**' --glob '!**/*.test.{ts,tsx}'
-```
-
-**6. Mappers imported by render-flow files:** `npm run eslint` passes. The
-`no-restricted-imports` rule for `src/pages/**/*.tsx` and `src/pages/**/use*.ts` in
-`eslint.config.mjs` lists the mapper modules by file, so a new mapper module is added to its
-regex. `roster` and `player-mappers` also hold UI-to-UI helpers (`sortRoster`,
-`getFinishedPlayers`), which are not mappers, so a separate pattern bans only their mapper
-imports (`toRoster`, `mapPlayersToUI`). A new mixed module goes into that pattern.
+Mappers imported by render-flow files: the `no-restricted-imports` rule for
+`src/pages/**/*.tsx` and `src/pages/**/use*.ts` in `eslint.config.mjs` lists the mapper
+modules by file, so a new mapper module is added to its regex. `roster` and `player-mappers`
+also hold UI-to-UI helpers (`sortRoster`, `getFinishedPlayers`), which are not mappers, so a
+separate pattern bans only their mapper imports (`toRoster`, `mapPlayersToUI`). A new mixed
+module goes into that pattern.

@@ -85,12 +85,7 @@ Validate `Number(...)` and `parseInt(..., 10)` results before use.
 
 ## Verification
 
-`typecheck` and `eslint` cover most rules; the trailing `grep` catches what lint does not
-(chained `as`, `as unknown`, bare `JSX.Element`, `React.FC`, `Dispatch<SetStateAction>`,
-non-null `!.`), with tests excluded:
-
-```bash
-npm run typecheck && npm run eslint && grep -rnP --include='*.ts' --include='*.tsx' --exclude='*.test.ts' --exclude='*.test.tsx' --exclude-dir=test 'as .+ as |\bas unknown\b|(?<!React\.)JSX\.Element|React\.(FC|FunctionComponent)\b|Dispatch<SetStateAction|[A-Za-z_)\]]!\.' src
-```
-
-A clean run prints nothing after the typecheck and lint output.
+`npm run typecheck` and `npm run eslint` check these rules in production code. Next to the
+`typescript-eslint` rules (`no-explicit-any`, `no-non-null-assertion`, `ban-ts-comment`),
+the local rules in `eslint/conventions.mjs` reject chained `as`, `as unknown`, bare `JSX.Element`, `React.FC` and
+`Dispatch<SetStateAction>`.

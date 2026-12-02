@@ -4,6 +4,10 @@ import tseslint from "typescript-eslint";
 import reactPlugin from "eslint-plugin-react";
 import reactHooks from "eslint-plugin-react-hooks";
 import jsxA11y from "eslint-plugin-jsx-a11y";
+import conventions from "./eslint/conventions.mjs";
+
+// Test code: Vitest files, the test-only helpers in src/test/ and the *.test-support.ts factories.
+const SRC_TESTS = ["**/*.test.{ts,tsx}", "src/test/**", "**/*.test-support.ts"];
 
 const sharedLibAlias = {
   group: ["@/shared/lib/*"],
@@ -333,6 +337,96 @@ export default [
           selector: "TemplateElement[value.raw=/^https?:\\/\\//]",
           message: "Navigate with paths relative to baseURL so PLAYWRIGHT_BASE_URL applies.",
         },
+      ],
+    },
+  },
+  // Checks from the Verification sections of docs/convention/, as local rules
+  // (eslint/conventions.mjs). Each block keeps the scope the former rg command had.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    plugins: { conventions },
+    rules: {
+      "conventions/hook-result-interface": "error",
+      "conventions/no-global-class-name": "error",
+    },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: SRC_TESTS,
+    rules: {
+      "conventions/no-ui-deep-import": "error",
+      "conventions/no-types-deep-import": "error",
+      "conventions/no-test-support-import": "error",
+      "conventions/no-chained-as": "error",
+      "conventions/no-as-unknown": "error",
+      "conventions/no-global-jsx": "error",
+      "conventions/no-react-fc": "error",
+      "conventions/no-dispatch-set-state-action": "error",
+    },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [...SRC_TESTS, "src/shared/api/**"],
+    rules: {
+      "conventions/no-api-internal-import": "error",
+      "conventions/no-api-client-outside-api": "error",
+    },
+  },
+  {
+    files: ["src/shared/api/**/*.ts"],
+    ignores: SRC_TESTS,
+    rules: {
+      "conventions/no-response-cast": "error",
+      "conventions/no-handwritten-response-guard": "error",
+    },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [...SRC_TESTS, "src/shared/api/client.ts"],
+    rules: { "conventions/no-fetch-outside-client": "error" },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [...SRC_TESTS, "src/shared/query/**"],
+    rules: { "conventions/no-inline-query-key": "error" },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [...SRC_TESTS, "src/shared/api/errors.ts"],
+    rules: { "conventions/no-api-error-subclass": "error" },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [...SRC_TESTS, "src/shared/lib/useIsomorphicLayoutEffect.ts"],
+    rules: { "conventions/no-use-layout-effect": "error" },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/shared/store/**"],
+    rules: { "conventions/no-atom-set-outside-store": "error" },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/index.tsx", "src/app/App.tsx"],
+    rules: { "conventions/no-global-css-import": "error" },
+  },
+  {
+    // A static placeholder list never reorders, so its index is a stable key (react.md, Lists).
+    files: ["src/**/*.tsx"],
+    ignores: ["src/shared/ui/skeletons/**"],
+    rules: { "react/no-array-index-key": "error" },
+  },
+  {
+    files: ["src/pages/**/*.{ts,tsx}", "src/shared/**/*.{ts,tsx}"],
+    rules: { "conventions/no-foreign-css-module": "error" },
+  },
+  {
+    // A page section (components/, lib/ or a part folder) may use its page's styles (styling.md).
+    files: ["src/pages/*/*/*.{ts,tsx}"],
+    rules: {
+      "conventions/no-foreign-css-module": [
+        "error",
+        { allow: "^\\.\\./[A-Za-z]+\\.module\\.css$" },
       ],
     },
   },
