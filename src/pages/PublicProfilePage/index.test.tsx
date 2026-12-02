@@ -31,12 +31,13 @@ import {
   buildEmptyPlayerProfileStats,
   buildPlayerPublicProfile,
 } from "@/shared/types/player.test-support";
+import { settleRouter } from "@/test/settleRouter";
 import PublicProfilePage from ".";
 import { publicProfileLoader } from "./publicProfileLoader";
 
 type Router = ReturnType<typeof createMemoryRouter>;
 
-function renderPage(playerId = 7): Router {
+async function renderPage(playerId = 7): Promise<Router> {
   const router = createMemoryRouter(
     [
       { path: ROUTES.playerProfile, element: <p>Own Player profile</p> },
@@ -54,6 +55,7 @@ function renderPage(playerId = 7): Router {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  await settleRouter(router);
 
   return router;
 }
@@ -97,7 +99,7 @@ describe("PublicProfilePage", () => {
   });
 
   it("shows the other player's name, avatar and Profile statistics", async () => {
-    renderPage();
+    await renderPage();
 
     expect(await screen.findByRole("heading", { level: 2, name: "Anna" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1, name: "Anna's profile" })).toBeTruthy();
@@ -119,7 +121,7 @@ describe("PublicProfilePage", () => {
   });
 
   it("shows no recent games, registration date, edit control or tabs", async () => {
-    renderPage();
+    await renderPage();
     await screen.findByRole("heading", { level: 2, name: "Anna" });
 
     expect(screen.queryByRole("list", { name: "Recent games" })).toBeNull();
@@ -138,7 +140,7 @@ describe("PublicProfilePage", () => {
       buildPlayerPublicProfile({ stats: buildEmptyPlayerProfileStats() }),
     );
 
-    renderPage();
+    await renderPage();
 
     const gamesPlayed = await screen.findByRole("group", { name: "Games played" });
     expect(within(gamesPlayed).getByText("0")).toBeTruthy();
@@ -152,7 +154,7 @@ describe("PublicProfilePage", () => {
   });
 
   it("redirects the player's own id to their own Player profile", async () => {
-    const router = renderPage(42);
+    const router = await renderPage(42);
 
     expect(await screen.findByText("Own Player profile")).toBeTruthy();
     expect(router.state.location.pathname).toBe(ROUTES.playerProfile);
@@ -164,7 +166,7 @@ describe("PublicProfilePage", () => {
       new ApiError("Player not found", { status: 404, data: { error: "PLAYER_NOT_FOUND" } }),
     );
 
-    renderPage(8);
+    await renderPage(8);
 
     const notFound = await screen.findByRole("alert");
     expect(within(notFound).getByRole("heading", { name: "Player not found" })).toBeTruthy();
@@ -179,7 +181,7 @@ describe("PublicProfilePage", () => {
   it("shows an error with Retry for any other failure, and Retry asks again", async () => {
     vi.mocked(getPlayerPublicProfile).mockRejectedValue(new ApiError("boom", { status: 500 }));
 
-    renderPage();
+    await renderPage();
 
     const error = await screen.findByRole("alert");
     expect(
@@ -193,7 +195,7 @@ describe("PublicProfilePage", () => {
   });
 
   it("shows the user icon in the circle when the avatar fails to load", async () => {
-    renderPage();
+    await renderPage();
     await screen.findByRole("heading", { level: 2, name: "Anna" });
     const [avatar] = avatarImages();
 
