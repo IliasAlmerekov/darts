@@ -185,7 +185,11 @@ function createAppRouter(
   );
 }
 
-function App({ statisticsElement }: { statisticsElement?: React.ReactNode }): React.JSX.Element {
+interface AppProps {
+  statisticsElement?: React.ReactNode;
+}
+
+function App({ statisticsElement }: AppProps): React.JSX.Element {
   const [router] = useState(() => createAppRouter(statisticsElement));
 
   useEffect(() => {

@@ -188,6 +188,7 @@ describe("useGameSummaryPage", () => {
       await pending;
     });
     expect(navigate).toHaveBeenCalledWith("/game/42", expect.anything());
+    expect(router.state.location.pathname).toBe("/game/42");
     expect(result.current.isActionPending).toBe(true);
   });
 
@@ -229,6 +230,7 @@ describe("useGameSummaryPage", () => {
     });
     expect(enterRematchLobby).toHaveBeenCalledWith(42, 77);
     expect(navigate).toHaveBeenCalledWith("/start/77", expect.objectContaining({ replace: true }));
+    expect(router.state.location.pathname).toBe("/start/77");
   });
 
   it.each([
@@ -255,6 +257,7 @@ describe("useGameSummaryPage", () => {
       vi.advanceTimersByTime(2_000);
     });
     expect(navigate).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe("/summary/43");
     expect(enterRematchLobby).not.toHaveBeenCalled();
   });
 
@@ -292,6 +295,7 @@ describe("useGameSummaryPage", () => {
       vi.advanceTimersByTime(2_000);
     });
     expect(navigate).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe("/summary/43");
     expect(enterRematchLobby).not.toHaveBeenCalled();
   });
 
@@ -305,6 +309,7 @@ describe("useGameSummaryPage", () => {
     await act(async () => {
       await client.invalidateQueries({ queryKey: gameQueries.finished(42).queryKey });
     });
+    expect(router.state.location.pathname).toBe("/game/42");
     expect(fetchFinished).not.toHaveBeenCalled();
   });
 
@@ -346,6 +351,7 @@ describe("useGameSummaryPage", () => {
       await oldPending;
     });
     expect(navigate).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe("/summary/43");
     expect(result.current.error).toBeNull();
     expect(result.current.leaving).toBe(false);
     expect(result.current.isActionPending).toBe(true);
@@ -423,6 +429,7 @@ describe("useGameSummaryPage", () => {
       await pending;
     });
     expect(navigate).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe("/summary/42");
   });
 
   it.each([
@@ -452,6 +459,7 @@ describe("useGameSummaryPage", () => {
       vi.advanceTimersByTime(2_000);
     });
     expect(navigate).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe("/summary/42");
     expect(enterRematchLobby).not.toHaveBeenCalled();
     await act(async () => {
       await result.current.handleUndo();

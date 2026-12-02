@@ -14,7 +14,18 @@ interface FetchRequest {
   init: RequestInit | undefined;
 }
 
-export function createFetchStub() {
+interface FetchStub {
+  fetch: (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+  requests: FetchRequest[];
+  respond: (
+    method: string,
+    path: string,
+    response: StubResponse | (() => Promise<Response>),
+  ) => void;
+  assertNoUnanswered: () => void;
+}
+
+export function createFetchStub(): FetchStub {
   const requests: FetchRequest[] = [];
   const responses = new Map<string, StubResponse | (() => Promise<Response>)>();
   const unanswered: string[] = [];

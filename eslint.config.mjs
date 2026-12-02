@@ -339,7 +339,6 @@ export default [
     },
   },
   {
-    // no-chained-type-assertions comes in a later step of #535.
     files: ["**/*.ts", "**/*.tsx"],
     plugins: { "anti-slop": antiSlop },
     rules: {

@@ -46,6 +46,8 @@ let leaveRoom: ReturnType<typeof vi.spyOn>;
 let addGuestPlayer: ReturnType<typeof vi.spyOn>;
 let navigateMock: ReturnType<typeof vi.spyOn>;
 let revalidateMock: ReturnType<typeof vi.spyOn>;
+let observedRouter: ReturnType<typeof createMemoryRouter>;
+const loadStartRoute = vi.fn(() => null);
 
 // ---------------------------------------------------------------------------
 // FakeEventSource — browser API boundary stub
@@ -104,12 +106,13 @@ function makeWrapper(
     const [router] = React.useState(() => {
       const testRouter = createMemoryRouter(
         [
-          { path: "/start/:id?", element: children },
+          { id: "start", path: "/start/:id?", element: children, loader: loadStartRoute },
           { path: "/game/:id", element: children },
         ],
-        { initialEntries: [path] },
+        { initialEntries: [path], hydrationData: { loaderData: { start: null } } },
       );
 
+      observedRouter = testRouter;
       navigateMock = vi.spyOn(testRouter, "navigate");
       revalidateMock = vi.spyOn(testRouter, "revalidate");
 
@@ -135,6 +138,7 @@ interface NavigateHolder {
 describe("useStartPage action guards", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    loadStartRoute.mockClear();
     getGameThrowsResponse.mockReset();
     getGameSettingsResponse.mockReset();
     startGameResponse.mockReset();
@@ -287,6 +291,7 @@ describe("useStartPage action guards", () => {
     });
 
     expect(navigateMock).toHaveBeenCalledWith("/game/10", expect.anything());
+    expect(observedRouter.state.location.pathname).toBe("/game/10");
   });
 
   it("should start with canonical room settings and clear stale game state before navigation", async () => {
@@ -314,6 +319,7 @@ describe("useStartPage action guards", () => {
       status: "started",
     });
     expect(navigateMock).toHaveBeenCalledWith("/game/10", expect.anything());
+    expect(observedRouter.state.location.pathname).toBe("/game/10");
     expect(queryClient.getQueryState(gameQueries.tablet().queryKey)?.isInvalidated).toBe(true);
   });
 
@@ -380,6 +386,7 @@ describe("useStartPage action guards", () => {
     });
     expect(getGameSettings).not.toHaveBeenCalled();
     expect(navigateMock).toHaveBeenCalledWith("/start/55", expect.anything());
+    expect(observedRouter.state.location.pathname).toBe("/start/55");
   });
 
   it("should make routes read the tablet game again after a room is created", async () => {
@@ -628,6 +635,7 @@ describe("useStartPage action guards", () => {
       expect(result.current.guest.guestError).toBe(SEATS_MESSAGE);
       expect(result.current.guest.guestSuggestions).toEqual([]);
       expect(revalidateMock).toHaveBeenCalledTimes(1);
+      expect(loadStartRoute).toHaveBeenCalledTimes(1);
       expect(warnSpy).toHaveBeenCalledWith(
         "room.guest.seats-not-editable",
         expect.objectContaining({ context: { gameId: 10 } }),
@@ -882,6 +890,7 @@ describe("useStartPage action guards", () => {
       });
 
       expect(revalidateMock).toHaveBeenCalledTimes(1);
+      expect(loadStartRoute).toHaveBeenCalledTimes(1);
     });
 
     it("should revalidate and open the same room stream again after the backoff delay", () => {
@@ -896,6 +905,7 @@ describe("useStartPage action guards", () => {
         });
 
         expect(revalidateMock).toHaveBeenCalledTimes(1);
+        expect(loadStartRoute).toHaveBeenCalledTimes(1);
         expect(FakeEventSource.urls).toEqual(["/api/room/10/stream"]);
 
         act(() => {

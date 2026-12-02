@@ -14,7 +14,7 @@ interface Props {
   dragEnd?: boolean | undefined;
 }
 
-export function handleMoveContextMenu(
+function handleMoveContextMenu(
   event: React.MouseEvent<HTMLButtonElement>,
   listener?: (event: React.MouseEvent<HTMLButtonElement>) => void,
 ): void {

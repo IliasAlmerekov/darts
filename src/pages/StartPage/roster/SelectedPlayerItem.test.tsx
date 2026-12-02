@@ -1,20 +1,24 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DndContext, useSensor, useSensors, type SensorProps } from "@dnd-kit/core";
 import { SortableContext } from "@dnd-kit/sortable";
 import { buildUserProps } from "@/shared/types/player.test-support";
-import SelectedPlayerItem, { handleMoveContextMenu } from "./SelectedPlayerItem";
+import SelectedPlayerItem from "./SelectedPlayerItem";
 
 const onPointerDown = vi.fn();
+const onContextMenu = vi.fn();
 
 class TestSensor {
   autoScrollEnabled = false;
 
   constructor(_props: SensorProps<object>) {}
 
-  static activators = [{ eventName: "onPointerDown" as const, handler: onPointerDown }];
+  static activators = [
+    { eventName: "onPointerDown" as const, handler: onPointerDown },
+    { eventName: "onContextMenu" as const, handler: onContextMenu },
+  ];
 }
 
 function renderItem(): void {
@@ -36,6 +40,7 @@ function renderItem(): void {
   }
 
   onPointerDown.mockReset();
+  onContextMenu.mockReset();
   render(<Context />);
 }
 
@@ -79,23 +84,24 @@ describe("SelectedPlayerItem", () => {
   });
 
   it("keeps the sortable listeners when it cancels the context menu", () => {
-    const onContextMenu = vi.fn();
     renderItem();
 
     const moveButton = screen.getByRole("button", { name: "Move player" });
-    fireEvent.pointerDown(moveButton);
-    const notCancelled = fireEvent.contextMenu(moveButton);
+    const event = createEvent.contextMenu(moveButton);
+    const descriptor = Object.getOwnPropertyDescriptor(Event.prototype, "defaultPrevented");
+    const checkedStates: boolean[] = [];
 
-    const { getByRole } = render(
-      <button type="button" onContextMenu={(event) => handleMoveContextMenu(event, onContextMenu)}>
-        Context handler
-      </button>,
-    );
+    Object.defineProperty(event, "defaultPrevented", {
+      get() {
+        const prevented = descriptor?.get?.call(event) === true;
+        checkedStates.push(prevented);
 
-    expect(fireEvent.contextMenu(getByRole("button", { name: "Context handler" }))).toBe(false);
+        return prevented;
+      },
+    });
 
-    expect(onPointerDown).toHaveBeenCalledTimes(1);
-    expect(onContextMenu).toHaveBeenCalledTimes(1);
-    expect(notCancelled).toBe(false);
+    expect(fireEvent(moveButton, event)).toBe(false);
+    expect(checkedStates).toContain(true);
+    expect(onContextMenu).not.toHaveBeenCalled();
   });
 });
