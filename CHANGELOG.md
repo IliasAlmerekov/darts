@@ -9,7 +9,7 @@ and this project does **not** yet follow [Semantic Versioning](https://semver.or
 
 ### Changed
 
-- Agents: `AGENTS.md` and `docs/agents/publishing.md` request a CodeRabbit or Greptile review only when the user asks, not after every PR and push (#533)
+- Agents: `AGENTS.md` and `docs/agents/publishing.md` request a CodeRabbit or Greptile review only when the user asks, not after every PR and push, and follow up only on the bot the user asked for. Pushing, opening a PR and posting on one move to the `AGENTS.md` Guardrails, so agents ask first whether or not a bot review runs (#533)
 - Lint: the manual `rg` checks of `docs/convention/` run as ESLint rules in `eslint/conventions.mjs`, each with a message that names the fix and its convention file. `src/test/architecture/convention-rules.test.ts` proves each rule reports a violation and allows the convention. A page's part folders may import the page's CSS Module, as `styling.md` already allowed for page sections (#528)
 - Lint: ESLint runs the type-aware rules of `@cloudflare/oxlint-config` (floating promises, `no-unsafe-*`, exhaustive `switch`, type-only imports, `eqeqeq`) and `curly`. Test files and test helpers keep the looser rules Cloudflare allows for mocks. `apiClient` accepts request headers only as a plain object, because it spreads them and a `Headers` instance would lose its entries (#527)
 

@@ -110,6 +110,7 @@ Bot reviews run only when the user asks for one; then also read `docs/agents/pub
 
 Ask the user first before you:
 
+- push a branch, open a pull request, or post on one;
 - add, remove, or upgrade a dependency;
 - touch auth, input or request validation, CSRF, roles, tokens, or credentials. Response
   schemas in `src/shared/api/` are not on this list: the contract decides them;
