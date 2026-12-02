@@ -22,11 +22,13 @@ export function parseProfileTab(value: string | null): ProfileTab {
 /** The username, then the email, of the logged-in player. */
 export function getDisplayName(user: AuthenticatedUser | null): string {
   const username = user?.username?.trim();
+
   if (username) {
     return username;
   }
 
   const email = user?.email?.trim();
+
   if (email) {
     return email;
   }

@@ -48,6 +48,7 @@ function renderSummaryRoute(path = "/summary/42"): ReturnType<typeof render> {
     ],
     { initialEntries: [path] },
   );
+
   return render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

@@ -54,15 +54,18 @@ export const playerQueries = {
       queryFn: async ({ signal }): Promise<CurrentGame> => {
         try {
           const currentGame = await getCurrentGame(signal);
+
           // The server decides the current game; other pages read it from the store.
           if (!signal.aborted) {
             setServerCurrentGameId(currentGame.kind === "none" ? null : currentGame.gameId);
           }
+
           return currentGame;
         } catch (error: unknown) {
           if (!signal.aborted && !isExpectedFailure(error)) {
             clientLogger.error("player.current-game.fetch.failed", { error });
           }
+
           throw error;
         }
       },
@@ -82,9 +85,11 @@ export const playerQueries = {
               } catch (error: unknown) {
                 // A game the server no longer knows is an answer, not a failure.
                 const isGameNotFound = error instanceof ApiError && error.status === 404;
+
                 if (!signal.aborted && !isGameNotFound && !isExpectedFailure(error)) {
                   clientLogger.error("player.game-seat.fetch.failed", { error });
                 }
+
                 throw error;
               }
             },
@@ -100,6 +105,7 @@ export const playerQueries = {
           if (!signal.aborted) {
             clientLogger.error("player.profile.fetch.failed", { error });
           }
+
           throw error;
         }
       },
@@ -121,12 +127,14 @@ export const playerQueries = {
               } catch (error: unknown) {
                 // An unknown id, a guest or the admin account is an answer, not a failure.
                 const isPlayerNotFound = error instanceof ApiError && error.status === 404;
+
                 if (!signal.aborted && !isPlayerNotFound) {
                   clientLogger.error("player.public-profile.fetch.failed", {
                     context: { playerId },
                     error,
                   });
                 }
+
                 throw error;
               }
             },

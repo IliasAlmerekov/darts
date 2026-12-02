@@ -22,12 +22,14 @@ test.describe("Accessibility and Usability", () => {
 
     const emailHasFocusIndicator = await emailField.evaluate((el) => {
       const styles = window.getComputedStyle(el);
+
       return (
         styles.outlineStyle !== "none" ||
         styles.boxShadow !== "none" ||
         styles.borderColor.includes("rgb(0, 0, 219)")
       );
     });
+
     expect(emailHasFocusIndicator).toBe(true);
 
     const passwordField = page.getByLabel("Password *");
@@ -41,8 +43,10 @@ test.describe("Accessibility and Usability", () => {
 
     const buttonHasFocusIndicator = await showPasswordButton.evaluate((el) => {
       const styles = window.getComputedStyle(el);
+
       return styles.outlineStyle !== "none" || styles.boxShadow !== "none";
     });
+
     expect(buttonHasFocusIndicator).toBe(true);
 
     await page.keyboard.press("Tab");
@@ -76,12 +80,16 @@ test.describe("Accessibility and Usability", () => {
     for (const element of styledElements) {
       const hasFocusStyle = await element.evaluate((el) => {
         const styles = window.getComputedStyle(el);
+
         const hasVisibleOutline =
           styles.outline !== "none" && styles.outlineColor !== "transparent";
+
         const hasVisibleBoxShadow = styles.boxShadow !== "none";
         const hasVisibleBorder = styles.borderWidth !== "0px";
+
         return hasVisibleOutline || hasVisibleBoxShadow || hasVisibleBorder;
       });
+
       expect(hasFocusStyle).toBe(true);
     }
   });

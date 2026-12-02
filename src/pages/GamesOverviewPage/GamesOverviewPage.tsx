@@ -34,6 +34,7 @@ function isRenderableFinishedGame(game: FinishedGameProps): game is RenderableFi
   }
 
   const parsedDate = new Date(game.date);
+
   return !Number.isNaN(parsedDate.getTime());
 }
 
@@ -83,11 +84,13 @@ export default function GamesOverviewPage(): React.JSX.Element {
   const handlePreviousPage = useCallback(() => {
     setSearchParams((prev) => {
       const newOffset = Math.max(0, parseOffset(prev.get("offset")) - LIMIT);
+
       if (newOffset === 0) {
         prev.delete("offset");
       } else {
         prev.set("offset", String(newOffset));
       }
+
       return prev;
     });
   }, [setSearchParams]);
@@ -95,12 +98,14 @@ export default function GamesOverviewPage(): React.JSX.Element {
   const handleNextPage = useCallback(() => {
     setSearchParams((prev) => {
       prev.set("offset", String(parseOffset(prev.get("offset")) + LIMIT));
+
       return prev;
     });
   }, [setSearchParams]);
 
   const formatGameDate = useCallback((value: string): string => {
     const parsedDate = new Date(value);
+
     return parsedDate.toLocaleDateString("de-De", {
       day: "2-digit",
       month: "2-digit",

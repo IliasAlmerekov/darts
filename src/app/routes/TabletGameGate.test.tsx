@@ -39,6 +39,7 @@ const getInvitationMock = vi.mocked(getInvitation);
 
 const NO_TABLET_GAME: TabletGameResponse = { game: null, lastFinishedGameId: 5 };
 const LOBBY_7: TabletGameResponse = { game: { id: 7, status: "lobby" }, lastFinishedGameId: 5 };
+
 const STARTED_7: TabletGameResponse = {
   game: { id: 7, status: "started" },
   lastFinishedGameId: 5,
@@ -46,6 +47,7 @@ const STARTED_7: TabletGameResponse = {
 
 function StubPage({ name }: { name: string }): React.JSX.Element {
   const { pathname } = useLocation();
+
   return <h1>{`${name} ${pathname}`}</h1>;
 }
 
@@ -90,11 +92,13 @@ function renderAdminRoutes(entries: string[]): ReturnType<typeof createMemoryRou
     ],
     { initialEntries: entries, initialIndex: entries.length - 1 },
   );
+
   render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+
   return router;
 }
 

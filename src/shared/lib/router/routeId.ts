@@ -10,6 +10,7 @@ export function parseRouteId(idParam: string | undefined): number | null {
   }
 
   const id = Number(idParam);
+
   return Number.isSafeInteger(id) ? id : null;
 }
 
@@ -20,8 +21,10 @@ export function parseRouteId(idParam: string | undefined): number | null {
  */
 export function routeIdOrNotFound(idParam: string | undefined): number {
   const id = parseRouteId(idParam);
+
   if (id === null) {
     throw new Response(null, { status: 404, statusText: "Not Found" });
   }
+
   return id;
 }

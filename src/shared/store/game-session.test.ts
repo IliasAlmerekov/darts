@@ -294,11 +294,14 @@ describe("game-session store — Ticket 4: store is cache, not authority", () =>
 
   it("should not leak invitationLink when sessionStorage persistence fails", async () => {
     const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
     const setItemSpy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("quota exceeded");
     });
+
     const roomStore = await import("./game-session");
     const invitationLink = "https://example.com/invite/8?token=secret";
+
     const invitation = buildInvitation({
       gameId: 8,
       invitationLink,

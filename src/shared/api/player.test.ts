@@ -72,6 +72,7 @@ const SEGMENTS = [
   "BULL",
   "BULLSEYE",
 ];
+
 const profileStatsExample = {
   gamesPlayed: 3,
   scoreAverage: 45.25,
@@ -90,6 +91,7 @@ const profileStatsExample = {
   favoriteDoubles: [{ double: "D16", hits: 1, attempts: 3, hitRate: 33.3 }],
   highestFinish: { score: 32, darts: 1, throws: ["D16"] },
 };
+
 const profileExample = {
   stats: profileStatsExample,
   recentGames: [
@@ -146,6 +148,7 @@ describe("getPlayerProfile", () => {
         },
       ],
     };
+
     vi.mocked(apiClient.get).mockImplementationOnce(respondWith(payload));
 
     await expect(getPlayerProfile()).resolves.toEqual(payload);

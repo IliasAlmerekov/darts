@@ -81,6 +81,7 @@ export async function getInvitation(gameId: number, signal?: AbortSignal): Promi
     signal,
     validate: invitationResponseSchema,
   });
+
   return { gameId: invite.gameId, invitationLink: invite.invitationLink };
 }
 
@@ -95,11 +96,13 @@ export async function createRoom(payload?: CreateGamePayload): Promise<RoomInvit
       payload.startScore !== undefined ||
       payload.doubleOut !== undefined ||
       payload.tripleOut !== undefined);
+
   const body = hasPayload && payload ? payload : {};
 
   const room = await apiClient.post(CREATE_ROOM_ENDPOINT, body, {
     validate: createRoomResponseSchema,
   });
+
   return getInvitation(room.gameId);
 }
 
@@ -144,6 +147,7 @@ export async function addGuestPlayer(
   const data = await apiClient.post(ADD_GUEST_ENDPOINT(gameId), payload, {
     validate: addGuestResponseSchema,
   });
+
   return data.player;
 }
 
@@ -169,17 +173,23 @@ const jsonTextSchema = v.pipe(v.string(), v.parseJson());
  */
 export function parsePlayersEvent(data: string): Seat[] | "no-roster" | "invalid" {
   const json = v.safeParse(jsonTextSchema, data);
+
   if (!json.success) {
     return "invalid";
   }
+
   // `v.object` accepts arrays, which are no event payload either.
   const result = v.safeParse(playersEventSchema, json.output);
+
   if (!result.success || Array.isArray(json.output)) {
     return "invalid";
   }
+
   const list = result.output.items ?? result.output.players;
+
   if (list === undefined) {
     return "no-roster";
   }
+
   return toRoster(list);
 }

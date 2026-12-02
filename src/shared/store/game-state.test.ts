@@ -36,15 +36,19 @@ describe("game store query bridge", () => {
       doubleOut: boolean;
       tripleOut: boolean;
     }) => void = () => {};
+
     const read = new Promise<{ startScore: number; doubleOut: boolean; tripleOut: boolean }>(
       (resolve) => {
         resolveRead = resolve;
       },
     );
+
     const key = gameQueries.settings(1).queryKey;
+
     const pending = queryClient
       .fetchQuery({ queryKey: key, queryFn: () => read })
       .catch(() => undefined);
+
     const accepted = { startScore: 301, doubleOut: true, tripleOut: false };
     acceptGameSettings(1, accepted);
     resolveRead({ startScore: 501, doubleOut: false, tripleOut: false });

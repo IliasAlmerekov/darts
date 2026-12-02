@@ -99,6 +99,7 @@ test.describe("Responsive admin layouts", () => {
       const hasHorizontalScroll = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth + 1,
       );
+
       expect(hasHorizontalScroll, `${viewport.name} should not overflow`).toBe(false);
     }
   });
@@ -129,6 +130,7 @@ test.describe("Responsive admin layouts", () => {
 
     expect(leftBox).not.toBeNull();
     expect(rightBox).not.toBeNull();
+
     if (leftBox && rightBox) {
       expect(leftBox.y).toBeLessThanOrEqual(rightBox.y);
     }
@@ -151,6 +153,7 @@ test.describe("Responsive admin layouts", () => {
       createButton.boundingBox(),
       startButton.boundingBox(),
     ]);
+
     expect(createBox).not.toBeNull();
     expect(startBox).not.toBeNull();
 
@@ -169,9 +172,11 @@ test.describe("Responsive admin layouts", () => {
 
     const createGameButton = page.getByRole("button", { name: /^create game$/i });
     const startButton = page.getByRole("button", { name: "Start" });
+
     const createBottomContainer = page
       .locator('[class*="existingPlayerList"] [class*="bottom"]')
       .first();
+
     const startBottomContainer = page.locator('[class*="startBtn"]').first();
 
     await expect(createGameButton).toHaveCount(1);
@@ -241,6 +246,7 @@ test.describe("Responsive admin layouts", () => {
       await page.waitForLoadState("domcontentloaded");
 
       const selectedPlayersHeading = page.getByRole("heading", { name: "Selected Players" });
+
       const selectedPlayersCount = page
         .locator('[class*="addedPlayerList"] [class*="listCount"]')
         .first();
@@ -385,6 +391,7 @@ test.describe("Responsive admin layouts", () => {
     await expect(startButton).toBeVisible();
     await expect(startContainer).toBeVisible();
     const startBoxBefore = await startButton.boundingBox();
+
     const listHasOverflow = await listScroll.evaluate((el) => {
       return el.scrollHeight > el.clientHeight;
     });
@@ -404,6 +411,7 @@ test.describe("Responsive admin layouts", () => {
     if (startBoxBefore && startBoxAfter) {
       expect(Math.round(startBoxBefore.y)).toBe(Math.round(startBoxAfter.y));
     }
+
     await expect(startContainer).toHaveCSS("margin-bottom", "20px");
   });
 
@@ -486,6 +494,7 @@ test.describe("Responsive admin layouts", () => {
       const hasHorizontalScroll = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth + 1,
       );
+
       expect(hasHorizontalScroll, `${viewport.name} should not overflow`).toBe(false);
     }
   });
@@ -511,9 +520,11 @@ test.describe("Responsive admin layouts", () => {
     await expect(scorePointer).toBeVisible();
 
     await expect(throwDisplay).toHaveCSS("flex-wrap", "nowrap");
+
     const paddingLeft = await scorePointer.evaluate((el) =>
       parseFloat(getComputedStyle(el).paddingLeft),
     );
+
     expect(paddingLeft).toBeGreaterThan(0);
 
     const [containerBox, undoBox] = await Promise.all([

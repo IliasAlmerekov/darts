@@ -22,6 +22,7 @@ type Deferred<T> = {
 
 function createDeferred<T>(): Deferred<T> {
   let resolvePromise: (value: T) => void = () => {};
+
   const promise = new Promise<T>((resolve) => {
     resolvePromise = resolve;
   });
@@ -62,6 +63,7 @@ function createWakeLockSentinel(release: () => Promise<void> = async () => {}): 
 function restoreNavigatorWakeLock(): void {
   if (hasOwnWakeLockDescriptor && initialWakeLockDescriptor) {
     Object.defineProperty(navigator, "wakeLock", initialWakeLockDescriptor);
+
     return;
   }
 
@@ -157,6 +159,7 @@ describe("useWakeLock", () => {
     const requestMock = vi.fn().mockRejectedValue(new Error("denied"));
 
     setNavigatorWakeLock(requestMock);
+
     const { rerender } = renderHook(
       ({ isEnabled }: { isEnabled: boolean }) => useWakeLock(isEnabled),
       {
@@ -203,6 +206,7 @@ describe("useWakeLock", () => {
     const requestMock = vi.fn().mockReturnValue(requestDeferred.promise);
 
     setNavigatorWakeLock(requestMock);
+
     const { rerender } = renderHook(
       ({ isEnabled }: { isEnabled: boolean }) => useWakeLock(isEnabled),
       {
@@ -230,6 +234,7 @@ describe("useWakeLock", () => {
     const requestMock = vi.fn().mockResolvedValue(sentinel);
 
     setNavigatorWakeLock(requestMock);
+
     const { rerender } = renderHook(
       ({ isEnabled }: { isEnabled: boolean }) => useWakeLock(isEnabled),
       {

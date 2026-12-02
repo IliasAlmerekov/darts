@@ -73,6 +73,7 @@ export async function mockUnauthenticatedSession(page: Page): Promise<void> {
  */
 export async function mockPendingUnauthenticatedSession(page: Page): Promise<() => void> {
   let releaseAuthCheck: () => void = () => {};
+
   const authCheckReleased = new Promise<void>((resolve) => {
     releaseAuthCheck = resolve;
   });
@@ -121,6 +122,7 @@ async function mockLoginFlow(page: Page, sessionResponse: SessionResponse): Prom
         contentType: "application/json",
         body: AUTHENTICATION_REQUIRED_BODY,
       });
+
       return;
     }
 

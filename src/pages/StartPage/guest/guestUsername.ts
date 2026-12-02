@@ -2,6 +2,7 @@ const MIN_GUEST_LETTERS = 3;
 
 export function countLetters(value: string): number {
   const matches = value.match(/\p{L}/gu);
+
   return matches ? matches.length : 0;
 }
 

@@ -46,10 +46,12 @@ test.describe("Summary of a game that is not the last finished game", () => {
     }) => {
       await mockLobbyApi(page);
       await loginAsAdmin(page);
+
       const answerTabletGame = await mockTabletGame(page, {
         game: null,
         lastFinishedGameId: LAST_FINISHED_GAME_ID,
       });
+
       await mockFinishedGame(page, LAST_FINISHED_GAME_ID);
       await page.goto(`/summary/${LAST_FINISHED_GAME_ID}`);
       await expect(page.getByRole("button", { name: "Play Again" })).toBeVisible();

@@ -265,6 +265,7 @@ test.describe("Undo Race Condition on Game Page", () => {
         message.includes("Cannot throw: no active player found")
       );
     });
+
     expect(relevantConsoleMessages).toEqual([]);
 
     // 7. Verify the next throw is accepted and the active player remains valid.

@@ -8,6 +8,7 @@ const eslint = new ESLint({ overrideConfig: tseslint.configs.disableTypeChecked 
 
 async function ruleIds(code: string, filePath: string): Promise<string[]> {
   const [result] = await eslint.lintText(code, { filePath });
+
   return result?.messages.map((message) => message.ruleId ?? "") ?? [];
 }
 
@@ -173,6 +174,7 @@ describe("convention lint rules", () => {
       'import styles from "../GamePage.module.css";',
       "src/pages/GamePage/keyboard/KeyboardSection.tsx",
     );
+
     expect(ids).not.toContain("conventions/no-foreign-css-module");
   });
 
@@ -181,6 +183,7 @@ describe("convention lint rules", () => {
       "export const x = items.map((item, index) => <li key={index}>{item}</li>);",
       "src/shared/ui/skeletons/StartPageSkeleton.tsx",
     );
+
     expect(ids).not.toContain("react/no-array-index-key");
   });
 
@@ -189,6 +192,7 @@ describe("convention lint rules", () => {
       'import { buildPlayer } from "@/shared/types/player.test-support";',
       "src/pages/StartPage/useStartPage.test.ts",
     );
+
     expect(ids).not.toContain("conventions/no-test-support-import");
   });
 });

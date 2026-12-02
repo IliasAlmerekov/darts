@@ -22,6 +22,7 @@ export function usePublicProfilePage(): PublicProfileState {
   if (error instanceof ApiError && error.status === 404) {
     return { status: "not-found" };
   }
+
   // A failed request shows its error even when an older answer is still cached.
   if (error !== null) {
     return {
@@ -30,5 +31,6 @@ export function usePublicProfilePage(): PublicProfileState {
       retry: () => void refetch(),
     };
   }
+
   return data === undefined ? { status: "pending" } : { status: "success", profile: data };
 }

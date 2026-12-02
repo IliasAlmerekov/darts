@@ -7,6 +7,7 @@ const revalidateMock = vi.fn();
 
 vi.mock("react-router-dom", async (importOriginal) => {
   const original = await importOriginal<typeof import("react-router-dom")>();
+
   return {
     ...original,
     useNavigate: () => navigateMock,
@@ -97,9 +98,11 @@ function deferred<T>(): Deferred<T> {
   let resolve: (value: T) => void = () => {
     throw new Error("Attempted to resolve promise before it was initialized");
   };
+
   let reject: (cause: unknown) => void = () => {
     throw new Error("Attempted to reject promise before it was initialized");
   };
+
   const promise = new Promise<T>((res, rej) => {
     resolve = res;
     reject = rej;
@@ -243,6 +246,7 @@ describe("useStartPage action guards", () => {
     setInvitation({ gameId: 10, invitationLink: "/invite/10" });
     vi.mocked(getGameSettings).mockResolvedValue(buildGameSettingsResponse());
     vi.mocked(startGame).mockResolvedValue(undefined);
+
     const { result } = renderHook(() => useStartPage(), {
       wrapper: makeWrapper("/start/10"),
     });
@@ -307,6 +311,7 @@ describe("useStartPage action guards", () => {
     const client = createQueryClient();
     client.setQueryData(gameQueries.tablet().queryKey, { game: null, lastFinishedGameId: 54 });
     vi.mocked(createRoom).mockResolvedValueOnce({ gameId: 55, invitationLink: "/invite/55" });
+
     const { result } = renderHook(() => useStartPage(), {
       wrapper: makeWrapper("/start", client),
     });
@@ -557,10 +562,13 @@ describe("useStartPage action guards", () => {
     it("should clear the page error and close the guest overlay when the route game id changes after a conflict", async () => {
       const actual = await vi.importActual<typeof import("react-router-dom")>("react-router-dom");
       let routerNavigate: ReturnType<typeof actual.useNavigate> | null = null;
+
       function NavigateProbe(): null {
         routerNavigate = actual.useNavigate();
+
         return null;
       }
+
       const Wrapper = makeWrapper("/start/10");
       vi.mocked(leaveRoom).mockRejectedValueOnce(seatsNotEditable());
       vi.mocked(addGuestPlayer).mockRejectedValueOnce(seatsNotEditable());
@@ -571,10 +579,12 @@ describe("useStartPage action guards", () => {
           players: [buildBackendPlayer({ id: 2, name: "Sam", isActive: true, position: 1 })],
         }),
       );
+
       const { result } = renderHook(() => useStartPage(), {
         wrapper: ({ children }) =>
           React.createElement(Wrapper, null, React.createElement(NavigateProbe), children),
       });
+
       await waitFor(() => {
         expect(result.current.roster.seats.some((p) => p.id === 2)).toBe(true);
       });
@@ -604,10 +614,13 @@ describe("useStartPage action guards", () => {
       async function renderOnGame10() {
         const actual = await vi.importActual<typeof import("react-router-dom")>("react-router-dom");
         const nav: NavigateHolder = { go: null };
+
         function NavigateProbe(): null {
           nav.go = actual.useNavigate();
+
           return null;
         }
+
         const Wrapper = makeWrapper("/start/10");
         setInvitation({ gameId: 10, invitationLink: "/invite/10" });
         vi.mocked(getGameThrows).mockImplementation(async (id: number) =>
@@ -625,18 +638,22 @@ describe("useStartPage action guards", () => {
                   ],
           }),
         );
+
         const rendered = renderHook(() => useStartPage(), {
           wrapper: ({ children }) =>
             React.createElement(Wrapper, null, React.createElement(NavigateProbe), children),
         });
+
         await waitFor(() => {
           expect(rendered.result.current.roster.order).toEqual([1, 2]);
         });
+
         const moveTo = async (path: string): Promise<void> => {
           await act(async () => {
             void nav.go?.(path);
           });
         };
+
         return { ...rendered, moveTo };
       }
 
@@ -707,10 +724,12 @@ describe("useStartPage action guards", () => {
           adding = result.current.guest.handleAddGuest();
         });
         await moveTo("/start/11");
+
         const failure = new ApiError("Conflict", {
           status: 409,
           data: { success: false, error: "USERNAME_TAKEN", message: "Taken." },
         });
+
         await act(async () => {
           pending.reject(failure);
           await adding;
@@ -794,6 +813,7 @@ describe("useStartPage action guards", () => {
 
     it("should revalidate and open the same room stream again after the backoff delay", () => {
       vi.useFakeTimers();
+
       try {
         setInvitation({ gameId: 10, invitationLink: "/invite/10" });
         renderHook(() => useStartPage(), { wrapper: makeWrapper("/start/10") });

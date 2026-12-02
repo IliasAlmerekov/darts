@@ -58,16 +58,20 @@ test("Verify page layout and styling", async ({ page }) => {
     const hasHorizontalScroll = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth + 1,
     );
+
     expect(hasHorizontalScroll, `${viewport.name} should not overflow`).toBe(false);
 
     // Verify the profile link sits top right, on one line with the single-line title
     const titleBox = await title.boundingBox();
+
     const titleLineHeight = await title.evaluate((element) =>
       Number.parseFloat(getComputedStyle(element).lineHeight),
     );
+
     const profileLinkBox = await page.getByRole("link", { name: "My profile" }).boundingBox();
     expect(titleBox, `${viewport.name} title box`).not.toBeNull();
     expect(profileLinkBox, `${viewport.name} profile link box`).not.toBeNull();
+
     if (titleBox !== null && profileLinkBox !== null) {
       expect(profileLinkBox.x, `${viewport.name} link right of title`).toBeGreaterThanOrEqual(
         titleBox.x + titleBox.width,

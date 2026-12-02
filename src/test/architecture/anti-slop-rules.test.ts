@@ -7,6 +7,7 @@ const eslint = new ESLint({ overrideConfig: tseslint.configs.disableTypeChecked 
 
 async function ruleIds(code: string, filePath = "src/shared/lib/x.ts"): Promise<string[]> {
   const [result] = await eslint.lintText(code, { filePath });
+
   return result?.messages.map((message) => message.ruleId ?? "") ?? [];
 }
 

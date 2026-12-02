@@ -19,6 +19,7 @@ export async function gameSummaryLoader({
 }: LoaderFunctionArgs): Promise<Response | null> {
   const gameId = routeGameIdOrNotFound(params.id);
   const tabletGame = await fetchTabletGame(request);
+
   if (tabletGame === null || gameId === null) {
     return null;
   }
@@ -30,5 +31,6 @@ export async function gameSummaryLoader({
   // A failed fetch is logged by the query function. The page then mounts, fetches again and
   // shows its Retry action, so the failure does not reach the route error boundary.
   await queryClient.ensureQueryData(gameQueries.finished(gameId)).catch(() => undefined);
+
   return null;
 }

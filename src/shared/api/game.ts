@@ -14,6 +14,7 @@ import { clientLogger } from "@/shared/services/browser/clientLogger";
 
 // Throws and rematch are internal files behind this module; consumers import them from here.
 export * from "./throws";
+
 export * from "./rematch";
 
 // ---------------------------------------------------------------------------
@@ -79,15 +80,22 @@ const gameSummaryEnvelopeSchema = v.object({
 });
 
 type GameStatus = v.InferOutput<typeof gameStatusSchema>;
+
 export type PlayerThrow = v.InferOutput<typeof playerThrowSchema>;
+
 export type GameThrowsResponse = v.InferOutput<typeof gameThrowsResponseSchema>;
+
 export type TabletGameResponse = v.InferOutput<typeof tabletGameResponseSchema>;
+
 export type TabletGame = NonNullable<TabletGameResponse["game"]>;
+
 export type GameSettingsResponse = v.InferOutput<typeof gameSettingsResponseSchema>;
 
 /** The three rules a game is played with, as the game state carries them. */
 export type GameSettings = GameThrowsResponse["settings"];
+
 export type BackendPlayer = GameThrowsResponse["players"][number];
+
 export type BackendRoundHistory = BackendPlayer["roundHistory"][number];
 
 export interface StartGameRequest {
@@ -159,6 +167,7 @@ export async function getGameThrows(
     signal,
     validate: gameThrowsResponseSchema,
   });
+
   return normalizeGameData(game);
 }
 
@@ -205,6 +214,7 @@ export async function finishGame(
     signal,
     validate: gameSummaryEnvelopeSchema,
   });
+
   return toGameSummary(summary, gameId);
 }
 
@@ -219,6 +229,7 @@ export async function getFinishedGame(
     signal,
     validate: gameSummaryEnvelopeSchema,
   });
+
   return toGameSummary(summary, gameId);
 }
 

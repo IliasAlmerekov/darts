@@ -26,19 +26,23 @@ export const authQueries = {
             signal,
             timeoutMs: AUTHENTICATED_USER_TIMEOUT_MS,
           });
+
           // The query writes the cache itself; this only follows a game id in the answer. A
           // guest (null) and an answer without a game keep the stored current game.
           if (!signal.aborted && user !== null) {
             applySessionCheckCurrentGame(user);
           }
+
           return user;
         } catch (error: unknown) {
           if (signal.aborted) {
             throw error;
           }
+
           if (error instanceof TimeoutError || isAbortError(error)) {
             return null;
           }
+
           clientLogger.error("auth.bootstrap.failed", {
             context: { timeoutMs: AUTHENTICATED_USER_TIMEOUT_MS },
             error,

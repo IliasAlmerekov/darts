@@ -77,9 +77,11 @@ describe("useGameSettingsFlow", () => {
   it("should merge compact settings response into game state and the settings cache when settings are saved", async () => {
     const game = createGameData();
     acceptGame(game);
+
     const updateGameSettingsStore = (settings: GameSettings): void => {
       acceptGame({ ...game, settings });
     };
+
     const updatedSettings: GameSettingsResponse = {
       gameId: 42,
       status: "started",
@@ -87,6 +89,7 @@ describe("useGameSettingsFlow", () => {
       doubleOut: true,
       tripleOut: false,
     };
+
     updateGameSettingsMock.mockResolvedValueOnce(updatedSettings);
 
     const { result } = renderHook(
@@ -131,17 +134,20 @@ describe("useGameSettingsFlow", () => {
 describe("useGameExitFlow", () => {
   vi.spyOn(store, "resetRoomStore").mockImplementation(() => {});
   vi.spyOn(store, "setInvitation").mockImplementation(() => {});
+
   const abortNotAllowed = () =>
     new ApiError("Conflict", { status: 409, data: { error: "GAME_ABORT_NOT_ALLOWED" } });
 
   function renderExitFlow(gameId = 42) {
     const navigate = vi.fn();
     const setPageError = vi.fn();
+
     const { rerender, result, unmount } = renderHook(
       (props: { gameId: number }) =>
         useGameExitFlow({ gameId: props.gameId, navigate, setPageError }),
       { initialProps: { gameId } },
     );
+
     return { navigate, rerender, result, setPageError, unmount };
   }
 
@@ -151,16 +157,19 @@ describe("useGameExitFlow", () => {
       pending = handleExitGame();
       await Promise.resolve();
     });
+
     return { pending };
   }
 
   function deferred<T>() {
     let resolve: (value: T) => void = () => {};
     let reject: (cause: unknown) => void = () => {};
+
     const promise = new Promise<T>((res, rej) => {
       resolve = res;
       reject = rej;
     });
+
     return { promise, reject, resolve };
   }
 
@@ -421,6 +430,7 @@ describe("useGameExitFlow", () => {
 
   describe("when the page leaves the game before an exit call resolves", () => {
     const abortOk = { success: true, message: "ok" };
+
     const rematchOk = {
       success: true,
       gameId: 43,
@@ -530,12 +540,14 @@ describe("useGameExitFlow", () => {
   describe("when the page moves on during the status read", () => {
     function deferGameRead() {
       let resolveRead: (game: GameThrowsResponse) => void = () => {};
+
       vi.mocked(getGameThrows).mockImplementationOnce(
         () =>
           new Promise<GameThrowsResponse>((resolve) => {
             resolveRead = resolve;
           }),
       );
+
       return (game: GameThrowsResponse) => resolveRead(game);
     }
 
@@ -544,6 +556,7 @@ describe("useGameExitFlow", () => {
       const resolveRead = deferGameRead();
       const navigate = vi.fn();
       const setPageError = vi.fn();
+
       const { result, unmount } = renderHook(() =>
         useGameExitFlow({ gameId: 42, navigate, setPageError }),
       );
@@ -567,6 +580,7 @@ describe("useGameExitFlow", () => {
       const resolveRead = deferGameRead();
       const navigate = vi.fn();
       const setPageError = vi.fn();
+
       const { result, rerender } = renderHook(
         ({ gameId }) => useGameExitFlow({ gameId, navigate, setPageError }),
         { initialProps: { gameId: 42 } },

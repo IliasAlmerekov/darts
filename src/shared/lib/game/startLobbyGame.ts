@@ -38,9 +38,11 @@ export async function startLobbyGame(
     round: 1,
     status: "started",
   });
+
   if (isCurrent() && $gameData.get() === previousGame) {
     resetGameStore();
   }
+
   void queryClient.invalidateQueries({ queryKey: gameQueries.tablet().queryKey });
 }
 
@@ -50,10 +52,12 @@ export async function startRematch(
 ): Promise<StartRematchResponse> {
   const settings = await getGameSettings(previousGameId);
   const rematch = await createRematchGame(previousGameId);
+
   try {
     await startLobbyGame(rematch.gameId, settings, isCurrent);
   } catch (error) {
     throw new RematchNotStartedError(rematch.gameId, error);
   }
+
   return { ...rematch, settings };
 }

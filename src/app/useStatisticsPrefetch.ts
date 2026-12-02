@@ -12,6 +12,7 @@ import { authQueries } from "@/shared/query/auth.queries";
  */
 export function useStatisticsPrefetch(): void {
   const queryClient = useQueryClient();
+
   const isAdmin = useSyncExternalStore(
     (onStoreChange) => queryClient.getQueryCache().subscribe(onStoreChange),
     () =>

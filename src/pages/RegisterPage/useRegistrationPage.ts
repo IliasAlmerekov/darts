@@ -66,6 +66,7 @@ async function submitRegistration(
 
   try {
     await acceptAuthenticatedUser(await registerUser({ username, email, password }));
+
     return { values: submitted, error: null, registered: true };
   } catch (error) {
     return {
@@ -87,6 +88,7 @@ export function useRegistrationPage(): UseRegistrationPageResult {
   // The cached user arrives while the submit is still pending, hence `loading`.
   let screen: RegistrationScreen;
   const invitationError = user?.invitationError;
+
   if (invitationError !== undefined) {
     screen = { type: "invitation-error", message: mapInvitationErrorMessage(invitationError) };
   } else if (user !== null && (loading || state.registered)) {

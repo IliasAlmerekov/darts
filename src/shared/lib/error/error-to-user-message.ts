@@ -102,6 +102,7 @@ function mapApiStatusToMessage(error: ApiError): string | null {
 
 function extractApiPayloadText(error: ApiError): string | null {
   const payload = readApiErrorPayload(error);
+
   return payload.error?.trim() || payload.message?.trim() || null;
 }
 
@@ -112,11 +113,13 @@ export function toUserErrorMessage(cause: unknown, fallback = DEFAULT_ERROR_MESS
 
   if (cause instanceof ApiError) {
     const fromStatus = mapApiStatusToMessage(cause);
+
     if (fromStatus) {
       return fromStatus;
     }
 
     const payloadText = extractApiPayloadText(cause);
+
     if (payloadText) {
       if (UNREADABLE_REQUEST_CODES.has(payloadText)) {
         return fallback;

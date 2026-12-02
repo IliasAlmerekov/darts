@@ -132,6 +132,7 @@ function getGameSessionView(session: GameSession): QueueView {
   const players = mapPlayersToUI(shown?.players ?? [], shown?.currentRound);
   const activePlayers = players.filter((player) => player.score > 0);
   const finishedPlayers = getFinishedPlayers(players);
+
   // A rejected checkout rolls the score back, which closes the overlay with it.
   const shouldShowFinishOverlay =
     shown?.status !== "finished" &&
@@ -139,6 +140,7 @@ function getGameSessionView(session: GameSession): QueueView {
     players.some((player) => player.id === session.finishOverlayPlayerId && player.score === 0);
 
   let status: SyncStatus = "idle";
+
   if (session.recovery === "offline" || session.recovery === "loadFailed") {
     status = session.recovery;
   } else if (session.pending.length > 0 || session.recovery === "reloading") {
@@ -184,6 +186,7 @@ function clearFailedNotice(recovery: Recovery): Recovery {
  */
 function enqueueThrow(session: GameSession, value: string | number): GameSession | null {
   const shown = getShownGame(session);
+
   if (!getGameSessionView(session).canThrow || shown === null || shown.activePlayerId === null) {
     return null;
   }
@@ -191,6 +194,7 @@ function enqueueThrow(session: GameSession, value: string | number): GameSession
   const throwData = parseThrowValue(value);
   const playerId = shown.activePlayerId;
   const next = applyOptimisticThrow(shown, throwData, playerId);
+
   if (next === null) {
     return null;
   }
@@ -198,6 +202,7 @@ function enqueueThrow(session: GameSession, value: string | number): GameSession
   const isFirstCheckout =
     !shown.players.some((player) => player.score === 0) &&
     next.players.some((player) => player.id === playerId && player.score === 0);
+
   return {
     ...session,
     pending: [...session.pending, { kind: "throw", playerId, throwData }],
@@ -218,6 +223,7 @@ function enqueueUndo(session: GameSession): GameSession {
   const lastIndex = session.pending.length - 1;
   const last = session.pending[lastIndex];
   const isLastSent = lastIndex === 0 && session.isHeadSent;
+
   const pending: readonly PendingOp[] =
     last?.kind === "throw" && !isLastSent
       ? session.pending.slice(0, lastIndex)
@@ -248,12 +254,14 @@ function undoOverlay(session: GameSession): GameSession {
   ) {
     return session;
   }
+
   return enqueueUndo(closeFinishOverlay(session));
 }
 
 /** Marks the oldest pending op as sent and returns it, or null when nothing may be sent now. */
 function takeNextOp(session: GameSession): { session: GameSession; op: PendingOp } | null {
   const head = session.pending[0];
+
   if (head === undefined || session.isHeadSent || session.recovery !== "none") {
     return null;
   }
@@ -276,6 +284,7 @@ function confirmHead(session: GameSession, confirmed: GameThrowsResponse): GameS
 function applyThrowAck(session: GameSession, ack: ThrowAckResponse): GameSession | null {
   const head = session.pending[0];
   const { confirmed } = session;
+
   if (
     head?.kind !== "throw" ||
     !session.isHeadSent ||
@@ -287,11 +296,13 @@ function applyThrowAck(session: GameSession, ack: ThrowAckResponse): GameSession
   }
 
   const expected = applyOptimisticThrow(confirmed, head.throwData, head.playerId);
+
   if (expected === null) {
     return null;
   }
 
   const acknowledged = applyScoreboardDelta(expected, ack.scoreboardDelta);
+
   if (acknowledged.activePlayerId !== expected.activePlayerId) {
     return null;
   }
@@ -306,6 +317,7 @@ function applyThrowAck(session: GameSession, ack: ThrowAckResponse): GameSession
 function applyUndoResponse(session: GameSession, ack: UndoAckResponse): GameSession | null {
   const head = session.pending[0];
   const { confirmed } = session;
+
   if (
     head?.kind !== "undo" ||
     !session.isHeadSent ||
@@ -317,11 +329,13 @@ function applyUndoResponse(session: GameSession, ack: UndoAckResponse): GameSess
   }
 
   const undone = applyOptimisticUndo(confirmed);
+
   if (undone === null) {
     return null;
   }
 
   const acknowledged = applyScoreboardDelta(undone, ack.scoreboardDelta);
+
   if (acknowledged.activePlayerId !== undone.activePlayerId) {
     return null;
   }
@@ -432,17 +446,21 @@ export function createGameSession(options: Options): GameSessionController {
   let finishPending = false;
   let finishError: string | null = null;
   let disposed = false;
+
   function notify(): void {
     if (!disposed) {
       listeners.forEach((listener) => listener());
     }
   }
+
   function commit(next: GameSession): void {
     const previous = state;
     state = next;
+
     if (next.confirmed !== previous.confirmed || next.pending !== previous.pending) {
       onGameChange(getShownGame(next));
     }
+
     if (
       getGameSessionView(next).shouldShowFinishOverlay &&
       !getGameSessionView(previous).shouldShowFinishOverlay
@@ -450,11 +468,14 @@ export function createGameSession(options: Options): GameSessionController {
       finishPending = false;
       finishError = null;
     }
+
     notify();
   }
+
   function getView(): GameSessionView {
     const view = getGameSessionView(state);
     const game = getShownGame(state);
+
     return {
       ...view,
       game,
@@ -469,29 +490,37 @@ export function createGameSession(options: Options): GameSessionController {
       canUndo: !loading && !error && view.canUndo,
     };
   }
+
   async function load(first: boolean): Promise<void> {
     if (first) {
       loading = true;
       error = null;
       notify();
     }
+
     try {
       const game = await transport.loadGame(gameId, controller.signal);
+
       if (disposed) {
         return;
       }
+
       if (game.id !== gameId) {
         throw new Error("Game response does not match the requested game");
       }
+
       commit(applyReloadedGame(state, game));
     } catch (caught) {
       if (disposed) {
         return;
       }
+
       if (first) {
         const fetchError =
           caught instanceof Error ? caught : new Error("Failed to fetch game data");
+
         log.error("game.fetch.failed", { context: { gameId }, error: fetchError });
+
         if (state.confirmed !== null) {
           commit(markFirstLoadFailed(state));
         } else {
@@ -508,56 +537,74 @@ export function createGameSession(options: Options): GameSessionController {
       }
     }
   }
+
   function recover(): void {
     commit(failSession(state));
     playSound("error");
     void load(false);
   }
+
   async function sendNext(): Promise<void> {
     for (let next = takeNextOp(state); next !== null; next = takeNextOp(state)) {
       commit(next.session);
+
       try {
         let applied: GameSession | null;
+
         if (next.op.kind === "throw") {
           const ack = await transport.recordThrow(gameId, toThrowRequest(next.op));
+
           if (disposed) {
             return;
           }
+
           applied = applyThrowAck(state, ack);
         } else {
           const ack = await transport.undoLastThrow(gameId);
+
           if (disposed) {
             return;
           }
+
           applied = applyUndoResponse(state, ack);
         }
+
         if (applied === null) {
           log.warn("game.sync.ack-mismatch", { context: { gameId, op: next.op.kind } });
           recover();
+
           return;
         }
+
         commit(applied);
       } catch (caught) {
         if (disposed) {
           return;
         }
+
         log.error("game.sync.failed", { context: { gameId, op: next.op.kind }, error: caught });
         recover();
+
         return;
       }
     }
   }
+
   function throwDart(value: string | number): void {
     if (disposed || !getView().canThrow) {
       return;
     }
+
     try {
       const next = enqueueThrow(state, value);
+
       if (next !== null) {
         commit(next);
         void sendNext();
+
         return;
       }
+
       log.error("game.throw.missing-active-player", {
         context: { gameId, activePlayerId: getShownGame(state)?.activePlayerId ?? null },
       });
@@ -567,73 +614,92 @@ export function createGameSession(options: Options): GameSessionController {
       playSound("error");
     }
   }
+
   function undo(): void {
     if (disposed || !getView().canUndo) {
       return;
     }
+
     commit(enqueueUndo(state));
     playSound("undo");
     void sendNext();
   }
+
   function continueGame(): void {
     if (disposed || finishPending) {
       return;
     }
+
     finishError = null;
     commit(closeFinishOverlay(state));
   }
+
   function undoFromOverlay(): void {
     if (disposed || finishPending) {
       return;
     }
+
     finishError = null;
     const previous = state;
     const next = undoOverlay(state);
     commit(next);
+
     if (next.pending !== previous.pending) {
       playSound("undo");
       void sendNext();
     }
   }
+
   async function finishGame(): Promise<void> {
     if (disposed || finishPending || !getGameSessionView(state).canFinishGame) {
       return;
     }
+
     finishPending = true;
     finishError = null;
     notify();
+
     try {
       const summary = await transport.finishGame(gameId, controller.signal);
+
       if (disposed) {
         return;
       }
+
       onFinished(summary);
       commit(markGameFinished(state));
     } catch (caught) {
       if (disposed) {
         return;
       }
+
       finishPending = false;
       log.error("game.finish.failed", { context: { gameId }, error: caught });
       finishError = toUserErrorMessage(caught, "Could not finish the game. Please try again.");
       notify();
     }
   }
+
   function retry(): void {
     if (disposed) {
       return;
     }
+
     const first = state.recovery !== "offline";
     commit(retrySession(state));
     void load(first);
   }
+
   function updateSettings(settings: GameSettings): void {
     if (disposed) {
       return;
     }
+
     commit(applySessionSettings(state, settings));
   }
+
   void load(true);
+
   return {
     getView,
     subscribe: (listener: () => void): (() => void) => {
@@ -641,6 +707,7 @@ export function createGameSession(options: Options): GameSessionController {
         listeners.add(listener);
         listener();
       }
+
       return () => {
         listeners.delete(listener);
       };

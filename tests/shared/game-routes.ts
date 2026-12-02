@@ -83,6 +83,7 @@ export const installGameRoutes = async (page: Page, options: RouteOptions): Prom
   const gameId = options.gameId ?? 1;
   let currentState: MockGameState = options.initialState;
   const backend = createScriptedGameBackend();
+
   const serverState = (): GameThrowsResponse => ({
     ...currentState,
     type: "full-state",
@@ -91,6 +92,7 @@ export const installGameRoutes = async (page: Page, options: RouteOptions): Prom
       placement: player.placement ?? null,
     })),
   });
+
   const throwStates = [...(options.throwStates ?? [])];
   const undoStates = [...(options.undoStates ?? [])];
   let throwSequence = 0;
@@ -101,6 +103,7 @@ export const installGameRoutes = async (page: Page, options: RouteOptions): Prom
   await page.route(`**/api/game/${gameId}*`, async (route: Route, request: Request) => {
     if (request.method() !== "GET") {
       await route.fallback();
+
       return;
     }
 
@@ -122,6 +125,7 @@ export const installGameRoutes = async (page: Page, options: RouteOptions): Prom
   const answerUndo = async (route: Route, request: Request): Promise<void> => {
     options.onUndoRequest?.(request);
     const nextState = undoStates.shift();
+
     if (nextState) {
       currentState = nextState;
     }
@@ -144,6 +148,7 @@ export const installGameRoutes = async (page: Page, options: RouteOptions): Prom
   await page.route(`**/api/game/${gameId}/throw/delta`, async (route: Route, request: Request) => {
     if (request.method() === "DELETE") {
       await answerUndo(route, request);
+
       return;
     }
 
@@ -154,13 +159,16 @@ export const installGameRoutes = async (page: Page, options: RouteOptions): Prom
         contentType: "application/json",
         body: JSON.stringify({ error: "GAME_THROW_NOT_ALLOWED" }),
       });
+
       return;
     }
 
     const nextState = throwStates.shift();
+
     if (nextState) {
       currentState = nextState;
     }
+
     // The backend finishes the game with the winning throw, so the tablet has no game left.
     if (currentState.status === "finished") {
       answerTabletGame({ game: null, lastFinishedGameId: gameId });
@@ -180,6 +188,7 @@ export const installGameRoutes = async (page: Page, options: RouteOptions): Prom
   await page.route(`**/api/game/${gameId}/settings`, async (route: Route, request: Request) => {
     if (request.method() !== "PATCH") {
       await route.fallback();
+
       return;
     }
 
@@ -226,6 +235,7 @@ export async function installScriptedTransportRoutes(
       if (backend.loads.length === 0 && lastGame) {
         backend.loads.push(lastGame);
       }
+
       const game = await backend.loadGame(gameId, new AbortController().signal);
       lastGame = game;
       await route.fulfill({
@@ -240,6 +250,7 @@ export async function installScriptedTransportRoutes(
   await page.route(`**/api/game/${gameId}/throw/delta`, async (route) => {
     try {
       const request = route.request();
+
       if (request.method() === "DELETE") {
         const ack = await backend.undoLastThrow(gameId);
         await fulfillScriptedGameAck(route, ack);

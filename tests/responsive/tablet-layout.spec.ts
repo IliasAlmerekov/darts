@@ -29,6 +29,7 @@ test.describe("Cross-Browser and Responsive Tests", () => {
     const hasHorizontalScroll = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     );
+
     expect(hasHorizontalScroll).toBe(false);
 
     const viewport = page.viewportSize();
@@ -50,9 +51,11 @@ test.describe("Cross-Browser and Responsive Tests", () => {
     const emailFontSize = await emailField.evaluate((el) =>
       parseFloat(getComputedStyle(el).fontSize),
     );
+
     const passwordFontSize = await passwordField.evaluate((el) =>
       parseFloat(getComputedStyle(el).fontSize),
     );
+
     expect(emailFontSize).toBeGreaterThanOrEqual(16);
     expect(passwordFontSize).toBeGreaterThanOrEqual(16);
 
@@ -72,6 +75,7 @@ test.describe("Cross-Browser and Responsive Tests", () => {
     const hasHorizontalScrollAfterInteraction = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     );
+
     expect(hasHorizontalScrollAfterInteraction).toBe(false);
 
     const loginFormBoxAfterInteraction = await loginForm.boundingBox();

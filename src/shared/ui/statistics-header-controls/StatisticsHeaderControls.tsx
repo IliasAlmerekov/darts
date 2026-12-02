@@ -20,6 +20,7 @@ function StatisticsHeaderControlsComponent({
     value: sortValue,
     disabled: sortDisabled,
   };
+
   if (onSortChange !== undefined) {
     sortTabsProps.onChange = onSortChange;
   }

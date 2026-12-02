@@ -24,6 +24,7 @@ export async function acceptAuthenticatedUser(user: AuthenticatedUser): Promise<
  */
 export function resolveAuthDestination(user: AuthenticatedUser, from: string): string {
   const redirectPath = resolveSafeRedirect(user.redirect, ROUTES.start());
+
   const isStartPage =
     redirectPath === ROUTES.start() || redirectPath.startsWith(`${ROUTES.start()}/`);
 
@@ -43,6 +44,7 @@ export function dismissInvitationError(): void {
 
     const handledUser = { ...current, redirect: ROUTES.playerProfile };
     delete handledUser.invitationError;
+
     return handledUser;
   });
 }

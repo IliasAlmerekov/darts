@@ -24,6 +24,7 @@ function waitForPositionsRequest(page: Page): Promise<Request> {
 function playerIdsByPosition(request: Request): number[] {
   // Throws when an entry has no numeric playerId and position.
   const { positions } = v.parse(positionsRequestSchema, request.postDataJSON());
+
   return positions.sort((a, b) => a.position - b.position).map((seat) => seat.playerId);
 }
 
@@ -43,9 +44,11 @@ test.describe("Reorder selected players", () => {
     const handles = page.getByRole("button", { name: "Move player" });
     const firstHandle = await handles.nth(0).boundingBox();
     const secondHandle = await handles.nth(1).boundingBox();
+
     if (firstHandle === null || secondHandle === null) {
       throw new Error("The move handles are not visible");
     }
+
     const positionsRequest = waitForPositionsRequest(page);
 
     await page.mouse.move(

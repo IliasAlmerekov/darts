@@ -30,7 +30,9 @@ function renderFinishOverlay(overrides: Partial<Props> = {}): Props {
     handleSaveSettings: vi.fn(async () => {}),
     ...overrides,
   };
+
   render(<OverlaysSection {...props} />);
+
   return props;
 }
 

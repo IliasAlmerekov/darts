@@ -209,6 +209,7 @@ describe("useRegistrationPage", () => {
   it("should keep the registered user when a pending session check answers late with no user", async () => {
     queryClient.clear();
     let answerSessionCheck: (user: null) => void = () => {};
+
     getAuthenticatedUserMock.mockReturnValueOnce(
       new Promise((resolve) => {
         answerSessionCheck = resolve;

@@ -19,5 +19,6 @@ export async function gamesOverviewLoader({ request }: LoaderFunctionArgs): Prom
   await queryClient
     .ensureQueryData(statsQueries.games({ limit: GAMES_OVERVIEW_LIMIT, offset }))
     .catch(() => undefined);
+
   return null;
 }

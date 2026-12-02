@@ -40,6 +40,7 @@ export function resolvePlaywrightAuthTestCredentials(
 ): PlaywrightAuthCredentialResolution {
   const email = readEnvValue(env, "PLAYWRIGHT_TEST_EMAIL");
   const password = readEnvValue(env, "PLAYWRIGHT_TEST_PASSWORD");
+
   const missingVariableNames = PLAYWRIGHT_AUTH_CREDENTIAL_ENV_NAMES.filter(
     (name) => readEnvValue(env, name) === null,
   );

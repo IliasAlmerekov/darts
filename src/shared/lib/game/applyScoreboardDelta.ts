@@ -11,6 +11,7 @@ export function applyScoreboardDelta(
 
   const patchedPlayers = currentGameData.players.map((player) => {
     const playerDelta = changedPlayerById.get(player.id);
+
     if (!playerDelta) {
       return player;
     }
@@ -32,15 +33,19 @@ export function applyScoreboardDelta(
     status: scoreboardDelta.status,
     winnerId: scoreboardDelta.winnerId,
   };
+
   const activePlayerFromDelta = patchedPlayers.find((player) => player.isActive)?.id ?? null;
+
   const activePlayerId =
     activePlayerFromDelta ?? deriveActivePlayerId(gameDataWithPatchedScoreboard);
+
   const patchedGameData = {
     ...gameDataWithPatchedScoreboard,
     activePlayerId,
     winnerId: deriveWinnerId(gameDataWithPatchedScoreboard),
     players: normalizeActiveFlags(patchedPlayers, activePlayerId),
   };
+
   const activePlayer = patchedGameData.players.find(
     (player) => player.id === patchedGameData.activePlayerId,
   );

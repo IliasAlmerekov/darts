@@ -32,4 +32,5 @@ function OverviewPlayerItem({ ...props }: Props): React.JSX.Element {
     </div>
   );
 }
+
 export default OverviewPlayerItem;

@@ -52,6 +52,7 @@ export function topHitFields(hitDistribution: HitDistribution): FieldHits[] {
 export function sectorHits(hitDistribution: HitDistribution, sector: BoardSector): SectorHits {
   const hitsOf = (field: BoardField): number =>
     hitDistribution.find((entry) => entry.field === field)?.hits ?? 0;
+
   const rows =
     sector === "BULL"
       ? [

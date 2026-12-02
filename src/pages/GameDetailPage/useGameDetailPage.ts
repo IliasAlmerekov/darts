@@ -10,6 +10,7 @@ import { gameQueries } from "@/shared/query/game.queries";
 export function useGameDetailPage(): FinishedGameStandings {
   const { id } = useParams<{ id?: string }>();
   const gameId = parseRouteGameId(id);
+
   const { data } = useQuery({
     ...gameQueries.finishedStandings(gameId ?? 0),
     enabled: gameId !== null,

@@ -118,8 +118,10 @@ test.describe("Waiting room", () => {
     await page.route("**/api/player/current-game", async (route) => {
       if (isDown) {
         await route.abort("internetdisconnected");
+
         return;
       }
+
       await route.fulfill({
         status: 200,
         contentType: "application/json",

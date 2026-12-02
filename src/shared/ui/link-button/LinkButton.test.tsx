@@ -19,6 +19,7 @@ describe("LinkButton", () => {
     render(<LinkButton href="/start" label="Create" handleClick={handleClick} disabled />);
 
     const link = screen.getByText("Create").closest("a");
+
     if (!link) {
       throw new Error("Expected anchor element");
     }
@@ -49,9 +50,11 @@ describe("LinkButton", () => {
     render(<LinkButton href="/start" label="Create" />);
 
     const link = screen.getByText("Create").closest("a");
+
     if (!link) {
       throw new Error("Expected anchor element");
     }
+
     expect(link.getAttribute("href")).toBe("/start");
     expect(link.getAttribute("aria-disabled")).toBeNull();
   });

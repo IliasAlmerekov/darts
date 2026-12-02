@@ -47,6 +47,7 @@ export function useGuestFlow({
   const openGuestOverlay = useCallback((): void => {
     if (isLobbyFull) {
       setGuestError(LOBBY_FULL_MESSAGE);
+
       return;
     }
 
@@ -65,9 +66,11 @@ export function useGuestFlow({
   const handleGuestUsernameChange = useCallback(
     (value: string): void => {
       setGuestUsernameState(value);
+
       if (guestError) {
         setGuestError(null);
       }
+
       if (guestSuggestions.length > 0) {
         setGuestSuggestions([]);
       }
@@ -84,11 +87,13 @@ export function useGuestFlow({
   const handleAddGuest = useCallback(async (): Promise<void> => {
     if (gameId === null) {
       setGuestError("Please create a game first.");
+
       return;
     }
 
     if (isLobbyFull) {
       setGuestError(LOBBY_FULL_MESSAGE);
+
       return;
     }
 
@@ -98,8 +103,10 @@ export function useGuestFlow({
 
     const trimmedUsername = guestUsername.trim();
     const validationError = validateGuestUsername(trimmedUsername);
+
     if (validationError) {
       setGuestError(validationError);
+
       return;
     }
 
@@ -110,11 +117,13 @@ export function useGuestFlow({
 
     try {
       const result = await addGuest(trimmedUsername);
+
       switch (result.status) {
         case "added":
           if (isCurrentGame(gameId)) {
             closeGuestOverlay();
           }
+
           return;
         case "stale":
           // The route moved to another game while the request ran: its answer is not for this page.
@@ -122,13 +131,16 @@ export function useGuestFlow({
         case "seats-not-editable":
         case "lobby-full":
           setGuestError(toUserErrorMessage(result.error));
+
           return;
         case "username-taken":
           setGuestError(result.message || "Username already taken in this game.");
           setGuestSuggestions(result.suggestions);
+
           return;
         case "failed":
           setGuestError("Could not add guest. Please try again.");
+
           return;
       }
     } finally {

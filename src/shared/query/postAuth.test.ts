@@ -25,9 +25,11 @@ const ORIGIN = window.location.origin;
 /** The user in the auth cache; the test fails when the cache is empty. */
 function readCachedUser(): AuthenticatedUser {
   const user = queryClient.getQueryData(AUTH_KEY);
+
   if (!user) {
     throw new Error("The auth cache holds no user.");
   }
+
   return user;
 }
 
@@ -203,12 +205,15 @@ function buildAnswer(testCase: PostAuthCase): AuthenticatedUser {
     username: "Ton Eighty",
     redirect: testCase.redirect,
   };
+
   if (testCase.gameId !== undefined) {
     answer.gameId = testCase.gameId;
   }
+
   if (testCase.invitationError !== undefined) {
     answer.invitationError = testCase.invitationError;
   }
+
   return answer;
 }
 
@@ -250,10 +255,12 @@ describe("post-auth", () => {
 
       expect(queryClient.getQueryData(AUTH_KEY)).toEqual(answer);
       expect($currentGameId.get()).toBe(testCase.currentGameId);
+
       // useAuthRedirect waits while the invitation error shows; Go to player profile dismisses it.
       if (testCase.invitationError !== undefined) {
         dismissInvitationError();
       }
+
       const cachedUser = readCachedUser();
       expect(cachedUser.invitationError).toBeUndefined();
       expect(resolveAuthDestination(cachedUser, testCase.from)).toBe(testCase.destination);
@@ -287,6 +294,7 @@ describe("post-auth", () => {
         ...buildAnswer(REJECTED_PLAYER),
         redirect: ROUTES.playerProfile,
       };
+
       delete expected.invitationError;
       await acceptAuthenticatedUser(buildAnswer(REJECTED_PLAYER));
 

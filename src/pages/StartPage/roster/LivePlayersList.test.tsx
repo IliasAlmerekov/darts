@@ -41,6 +41,7 @@ describe("LivePlayersList", () => {
     const deleteButtons = screen.getAllByRole("button", { name: "Delete player" });
     const samDeleteButton = deleteButtons.at(1);
     expect(samDeleteButton).toBeTruthy();
+
     if (samDeleteButton) {
       fireEvent.click(samDeleteButton);
     }

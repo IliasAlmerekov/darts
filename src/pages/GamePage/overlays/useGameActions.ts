@@ -56,8 +56,10 @@ async function isGameFinished(gameId: number, signal: AbortSignal): Promise<bool
     if (signal.aborted) {
       return false;
     }
+
     // The caller still reports the abort error; this read only decides the route.
     clientLogger.warn("game.exit.status_check_failed", { context: { gameId }, error });
+
     return false;
   }
 }
@@ -152,13 +154,16 @@ export function useGameExitFlow({
     if (exitLockedGameIdsRef.current.has(gameId)) {
       return;
     }
+
     exitLockedGameIdsRef.current.add(gameId);
     setExitPendingGameIds((ids) => new Set(ids).add(gameId));
+
     const releaseExitLock = (): void => {
       exitLockedGameIdsRef.current.delete(gameId);
       setExitPendingGameIds((ids) => {
         const next = new Set(ids);
         next.delete(gameId);
+
         return next;
       });
     };
@@ -170,18 +175,24 @@ export function useGameExitFlow({
     try {
       setPageError(null);
       await abortGame(gameId);
+
       if (controller.signal.aborted) {
         // The page left this game while the abort ran: no rematch, no navigation.
         releaseExitLock();
+
         return;
       }
+
       resetRoomStore();
 
       const rematch = await createRematchGame(gameId);
+
       if (controller.signal.aborted) {
         releaseExitLock();
+
         return;
       }
+
       setInvitation({
         gameId: rematch.gameId,
         invitationLink: rematch.invitationLink,
@@ -192,15 +203,18 @@ export function useGameExitFlow({
       const isFinished =
         isApiErrorCode(error, "GAME_ABORT_NOT_ALLOWED") &&
         (await isGameFinished(gameId, controller.signal));
+
       if (controller.signal.aborted) {
         // The page left this game. Release only this call's lock: a later game's stays.
         releaseExitLock();
+
         return;
       }
 
       if (isFinished) {
         // The last throw finished the game while the overlay was open.
         void navigate(ROUTES.summary(gameId), { state: { finishedGameId: gameId } });
+
         return;
       }
 

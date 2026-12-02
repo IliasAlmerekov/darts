@@ -174,6 +174,7 @@ describe("gameStateNormalizer", () => {
           isActive: false,
         })),
       };
+
       const [firstPlayer] = gameData.players;
 
       if (firstPlayer === undefined) {
@@ -265,6 +266,7 @@ describe("placement fallbacks", () => {
         buildPlayer({ id: 2, position: 1, placement: 1, score: 0, isActive: false }),
       ],
     });
+
     expect(deriveWinnerId(state)).toBe(2);
   });
 
@@ -278,6 +280,7 @@ describe("placement fallbacks", () => {
         buildPlayer({ id: 2, position: 1, placement: null, score: 0, isActive: false }),
       ],
     });
+
     expect(deriveWinnerId(state)).toBeNull();
   });
 });

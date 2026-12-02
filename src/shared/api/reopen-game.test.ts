@@ -37,6 +37,7 @@ describe("game/reopen api", () => {
         tripleOut: false,
       },
     };
+
     vi.mocked(apiClient.patch).mockImplementationOnce(respondWith(response));
 
     const result = await reopenGame(77);

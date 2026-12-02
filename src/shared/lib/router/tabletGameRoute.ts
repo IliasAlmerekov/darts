@@ -23,9 +23,11 @@ export function tabletGamePath(kind: TabletGameRouteKind, tabletGame: TabletGame
   if (kind === "settings") {
     return ROUTES.settings(tabletGame?.id);
   }
+
   if (tabletGame === null) {
     return ROUTES.start();
   }
+
   return tabletGame.status === "started" ? ROUTES.game(tabletGame.id) : ROUTES.start(tabletGame.id);
 }
 
@@ -33,9 +35,11 @@ function routePath(kind: TabletGameRouteKind, gameId: number | null): string {
   if (kind === "settings") {
     return ROUTES.settings(gameId ?? undefined);
   }
+
   if (kind === "game" && gameId !== null) {
     return ROUTES.game(gameId);
   }
+
   return ROUTES.start(gameId ?? undefined);
 }
 
@@ -50,5 +54,6 @@ export function resolveTabletGameRoute(
   tabletGame: TabletGame | null,
 ): string | null {
   const target = tabletGamePath(kind, tabletGame);
+
   return routePath(kind, gameId) === target ? null : target;
 }

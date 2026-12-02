@@ -31,6 +31,7 @@ function canUseSessionStorage(): boolean {
 
   try {
     void window.sessionStorage;
+
     return true;
   } catch (error) {
     if (isSessionStorageSecurityError(error)) {
@@ -40,6 +41,7 @@ function canUseSessionStorage(): boolean {
     clientLogger.error("game_session_check_session_storage_failed", {
       error,
     });
+
     return false;
   }
 }
@@ -56,8 +58,10 @@ function getStoredGameId(): number | null {
 
   try {
     const stored = window.sessionStorage.getItem(GAME_ID_STORAGE_KEY);
+
     if (stored) {
       const parsed = Number(stored);
+
       return Number.isFinite(parsed) ? parsed : null;
     }
   } catch (error) {
@@ -66,6 +70,7 @@ function getStoredGameId(): number | null {
       error,
     });
   }
+
   return null;
 }
 
@@ -95,17 +100,20 @@ function getStoredInvitation(): Invitation | null {
 
   try {
     const stored = window.sessionStorage.getItem(INVITATION_STORAGE_KEY);
+
     if (!stored) {
       return null;
     }
 
     const result = v.safeParse(storedInvitationSchema, JSON.parse(stored));
+
     return result.success ? result.output : null;
   } catch (error) {
     clientLogger.error("game_session_read_invitation_failed", {
       context: { storageKey: INVITATION_STORAGE_KEY },
       error,
     });
+
     return null;
   }
 }
@@ -142,17 +150,20 @@ function getStoredPreCreateGameSettings(): CreateGameSettingsPayload {
 
   try {
     const stored = window.sessionStorage.getItem(PRE_CREATE_SETTINGS_STORAGE_KEY);
+
     if (!stored) {
       return DEFAULT_PRE_CREATE_GAME_SETTINGS;
     }
 
     const result = v.safeParse(storedPreCreateGameSettingsSchema, JSON.parse(stored));
+
     return result.success ? result.output : DEFAULT_PRE_CREATE_GAME_SETTINGS;
   } catch (error) {
     clientLogger.error("game_session_read_pre_create_settings_failed", {
       context: { storageKey: PRE_CREATE_SETTINGS_STORAGE_KEY },
       error,
     });
+
     return DEFAULT_PRE_CREATE_GAME_SETTINGS;
   }
 }
@@ -178,6 +189,7 @@ const preCreateGameSettingsAtom = atom<CreateGameSettingsPayload>(getStoredPreCr
 
 export const $currentGameId: ReadableAtom<number | null> = currentGameIdAtom;
 export const $invitation: ReadableAtom<Invitation | null> = invitationAtom;
+
 export const $preCreateGameSettings: ReadableAtom<CreateGameSettingsPayload> =
   preCreateGameSettingsAtom;
 
@@ -199,9 +211,11 @@ export function setCurrentGameId(gameId: number | null): void {
  */
 export function setServerCurrentGameId(gameId: number | null): void {
   const invitation = invitationAtom.get();
+
   if (invitation !== null && invitation.gameId !== gameId) {
     setInvitation(null);
   }
+
   setCurrentGameId(gameId);
 }
 
@@ -210,9 +224,11 @@ export function setServerCurrentGameId(gameId: number | null): void {
  */
 export function setInvitation(invitation: Invitation | null): void {
   const current = invitationAtom.get();
+
   const invitationUnchanged =
     current?.gameId === invitation?.gameId &&
     current?.invitationLink === invitation?.invitationLink;
+
   const invitationGameId = invitation?.gameId;
 
   if (!invitationUnchanged) {

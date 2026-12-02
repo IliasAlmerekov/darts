@@ -52,6 +52,7 @@ function renderPanel(
   if (profileState.status === "pending") {
     return <ProfileMessage isStatus>Loading…</ProfileMessage>;
   }
+
   if (profileState.status === "error") {
     return (
       <ErrorState
@@ -61,6 +62,7 @@ function renderPanel(
       />
     );
   }
+
   switch (tab) {
     case "overview":
       return <OverviewTab profile={profileState.profile} displayName={displayName} />;
@@ -83,6 +85,7 @@ export function ProfileTabList({
     const currentIndex = PROFILE_TABS.indexOf(tab);
     let nextIndex: number | undefined;
     const step = KEY_STEPS.get(event.key);
+
     if (step !== undefined) {
       nextIndex = (currentIndex + step + PROFILE_TABS.length) % PROFILE_TABS.length;
     } else if (event.key === "Home") {
@@ -90,10 +93,13 @@ export function ProfileTabList({
     } else if (event.key === "End") {
       nextIndex = PROFILE_TABS.length - 1;
     }
+
     const nextTab = nextIndex === undefined ? undefined : PROFILE_TABS[nextIndex];
+
     if (nextTab === undefined) {
       return;
     }
+
     event.preventDefault();
     onSelectTab(nextTab);
     tabRefs.current[nextTab]?.focus();
@@ -107,6 +113,7 @@ export function ProfileTabList({
     >
       {PROFILE_TABS.map((item) => {
         const isSelected = item === tab;
+
         return (
           <button
             key={item}

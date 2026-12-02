@@ -44,6 +44,7 @@ describe("routeWarmup", () => {
       {
         requestIdleCallback: vi.fn((callback: IdleRequestCallback) => {
           idleCallback = callback;
+
           return 7;
         }),
         cancelIdleCallback,
@@ -71,11 +72,14 @@ describe("routeWarmup", () => {
   it("should fall back to timeout scheduling when requestIdleCallback is unavailable", () => {
     const warmUp = vi.fn();
     const clearTimeout = vi.fn();
+
     const setTimeout = vi.fn((callback: () => void, delay?: number) => {
       expect(delay).toBe(EXPECTED_IDLE_FALLBACK_DELAY_MS);
       scheduledCallback = callback;
+
       return 11;
     });
+
     let scheduledCallback: (() => void) | undefined;
 
     const cleanup = scheduleSelectiveRouteWarmUp(
@@ -101,11 +105,14 @@ describe("routeWarmup", () => {
   it("should schedule statistics prefetch when the same idle fallback strategy is used", () => {
     const prefetch = vi.fn();
     const clearTimeout = vi.fn();
+
     const setTimeout = vi.fn((callback: () => void, delay?: number) => {
       expect(delay).toBe(EXPECTED_IDLE_FALLBACK_DELAY_MS);
       scheduledCallback = callback;
+
       return 17;
     });
+
     let scheduledCallback: (() => void) | undefined;
 
     const cleanup = scheduleStatisticsPrefetch(

@@ -22,8 +22,10 @@ function LinkButton({
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>): void => {
     if (disabled) {
       e.preventDefault();
+
       return;
     }
+
     if (handleClick) {
       handleClick();
     }
@@ -64,4 +66,5 @@ function LinkButton({
     </a>
   );
 }
+
 export default LinkButton;

@@ -39,6 +39,7 @@ import JoinedGamePage from "./index";
 const lobby = (gameId: number): CurrentGame => ({ kind: "lobby", gameId });
 const started = (gameId: number): CurrentGame => ({ kind: "started", gameId });
 const noCurrentGame: CurrentGame = { kind: "none" };
+
 const seat = (status: GameSeatResponse["status"], seated: boolean): GameSeatResponse => ({
   gameId: 42,
   status,
@@ -63,6 +64,7 @@ function respondWithCurrentGames(
   vi.mocked(getCurrentGame).mockImplementation(() => {
     const response = responses[Math.min(call, responses.length - 1)] ?? responses[0];
     call += 1;
+
     return response instanceof Error ? Promise.reject(response) : Promise.resolve(response);
   });
 }
@@ -81,11 +83,13 @@ function renderPage(): RenderedPage {
     ],
     { initialEntries: [ROUTES.joined] },
   );
+
   const { unmount } = render(
     <QueryClientProvider client={createQueryClient()}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+
   return { unmount, router };
 }
 

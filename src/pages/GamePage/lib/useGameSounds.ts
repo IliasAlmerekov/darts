@@ -27,13 +27,16 @@ function getTotalThrowCount(game: GameThrowsResponse): number {
 
 function getLastThrow(player: GameThrowsResponse["players"][number]): ThrowLike | null {
   const current = player.currentRoundThrows ?? [];
+
   if (current.length > 0) {
     return current[current.length - 1] ?? null;
   }
 
   const history = player.roundHistory ?? [];
+
   for (let i = history.length - 1; i >= 0; i -= 1) {
     const throws = history[i]?.throws ?? [];
+
     if (throws.length > 0) {
       return throws[throws.length - 1] ?? null;
     }
@@ -44,12 +47,14 @@ function getLastThrow(player: GameThrowsResponse["players"][number]): ThrowLike 
 
 function createThrowKey(game: GameThrowsResponse, playerId: number): string | null {
   const player = game.players.find((p) => p.id === playerId);
+
   if (!player) {
     return null;
   }
 
   const count = getPlayerThrowCount(player);
   const lastThrow = getLastThrow(player);
+
   if (!lastThrow) {
     return ["throw", game.id, playerId, count].join(":");
   }
@@ -77,12 +82,15 @@ export function useGameSounds(gameData: GameThrowsResponse | null): void {
     if (!gameData) {
       previousGameRef.current = null;
       lastKeyRef.current = null;
+
       return;
     }
 
     const previousGame = previousGameRef.current;
+
     if (!previousGame) {
       previousGameRef.current = gameData;
+
       return;
     }
 
@@ -92,12 +100,14 @@ export function useGameSounds(gameData: GameThrowsResponse | null): void {
 
     if (didWin && gameData.winnerId) {
       const key = `win:${gameData.id}:${gameData.winnerId}`;
+
       if (key !== lastKeyRef.current) {
         playSound("win");
         lastKeyRef.current = key;
       }
 
       previousGameRef.current = gameData;
+
       return;
     }
 
@@ -111,35 +121,42 @@ export function useGameSounds(gameData: GameThrowsResponse | null): void {
     const bustingPlayerId =
       gameData.players.find((nextPlayer) => {
         const prevPlayer = previousGame.players.find((p) => p.id === nextPlayer.id);
+
         if (!prevPlayer) {
           return false;
         }
+
         return !prevPlayer.isBust && nextPlayer.isBust;
       })?.id ?? null;
 
     if (bustingPlayerId) {
       const key = `bust:${gameData.id}:${bustingPlayerId}:${nextTotalThrows}:${gameData.currentRound}`;
+
       if (key !== lastKeyRef.current) {
         playSound("error");
         lastKeyRef.current = key;
       }
 
       previousGameRef.current = gameData;
+
       return;
     }
 
     const increasedPlayerId =
       gameData.players.find((nextPlayer) => {
         const prevPlayer = previousGame.players.find((p) => p.id === nextPlayer.id);
+
         if (!prevPlayer) {
           return false;
         }
+
         return getPlayerThrowCount(nextPlayer) > getPlayerThrowCount(prevPlayer);
       })?.id ?? null;
 
     // Primary detection: throw history/count increased.
     if (increasedPlayerId) {
       const key = createThrowKey(gameData, increasedPlayerId);
+
       if (key && key !== lastKeyRef.current) {
         const player = gameData.players.find((p) => p.id === increasedPlayerId) ?? null;
         const prevPlayer = previousGame.players.find((p) => p.id === increasedPlayerId) ?? null;
@@ -151,6 +168,7 @@ export function useGameSounds(gameData: GameThrowsResponse | null): void {
       }
 
       previousGameRef.current = gameData;
+
       return;
     }
 
@@ -193,12 +211,14 @@ export function useGameSounds(gameData: GameThrowsResponse | null): void {
       }
 
       previousGameRef.current = gameData;
+
       return;
     }
 
     // Avoid accidental sound playback on undo or other state corrections.
     if (nextTotalThrows <= previousTotalThrows) {
       previousGameRef.current = gameData;
+
       return;
     }
 

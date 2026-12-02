@@ -16,6 +16,7 @@ const PADDING_RIGHT = 10;
 const PADDING_TOP = 10;
 const PADDING_BOTTOM = 44;
 const TICK_COUNT = 4;
+
 // Ticks step in tens, so a 56-point average gets the scale 0, 20, 40, 60, 80.
 const TICK_UNIT = 10;
 
@@ -27,6 +28,7 @@ function round(value: number): number {
 function describeTrend(points: ScoringTrendPoint[]): string {
   const first = points[0]?.roundAverage.toFixed(2);
   const last = points[points.length - 1]?.roundAverage.toFixed(2);
+
   return points.length === 1
     ? `Scoring trend chart, 1 game, three-dart average ${first}`
     : `Scoring trend chart, ${points.length} games, three-dart average from ${first} to ${last}`;
@@ -59,9 +61,11 @@ export function ScoringTrendChart({
     ),
     y: toY(point.roundAverage),
   }));
+
   const linePoints = coordinates.map(({ x, y }) => `${x},${y}`).join(" ");
   const first = coordinates[0];
   const last = coordinates[coordinates.length - 1];
+
   const areaPoints =
     first && last ? `${first.x},${baseline} ${linePoints} ${last.x},${baseline}` : "";
 

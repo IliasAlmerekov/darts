@@ -54,12 +54,15 @@ async function take<T extends GameThrowsResponse | GameSummaryResponse>(
   name: string,
 ): Promise<T> {
   const step = steps.shift();
+
   if (step === undefined) {
     throw new Error(`No scripted ${name} response`);
   }
+
   if (step instanceof Error) {
     throw step;
   }
+
   return step instanceof Function ? step() : step;
 }
 
@@ -84,11 +87,13 @@ export function createScriptedGameBackend(): ScriptedGameBackend {
   const throws: Step<GameThrowsResponse>[] = [];
   const undos: Step<GameThrowsResponse>[] = [];
   const finishes: Step<GameSummaryResponse>[] = [];
+
   const requests: {
     kind: "load" | "throw" | "undo" | "finish";
     gameId: number;
     throwData?: ThrowRequest;
   }[] = [];
+
   return {
     loads,
     throws,
@@ -97,20 +102,24 @@ export function createScriptedGameBackend(): ScriptedGameBackend {
     requests,
     async loadGame(gameId: number, _signal: AbortSignal): Promise<GameThrowsResponse> {
       requests.push({ kind: "load", gameId });
+
       return take(loads, "load");
     },
     async recordThrow(gameId: number, throwData: ThrowRequest): Promise<ThrowAckResponse> {
       requests.push({ kind: "throw", gameId, throwData });
       const game = await take(throws, "throw");
+
       return scriptedThrowAck(gameId, game);
     },
     async undoLastThrow(gameId: number): Promise<UndoAckResponse> {
       requests.push({ kind: "undo", gameId });
       const game = await take(undos, "undo");
+
       return scriptedUndoAck(gameId, game);
     },
     async finishGame(gameId: number, _signal: AbortSignal): Promise<GameSummaryResponse> {
       requests.push({ kind: "finish", gameId });
+
       return take(finishes, "finish");
     },
   };

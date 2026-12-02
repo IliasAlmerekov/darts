@@ -23,8 +23,10 @@ export function createMockResponse({
 
   const isStream = body instanceof ReadableStream;
   const isText = v.is(v.string(), body);
+
   const responseBody =
     body === undefined || body === null ? null : isText || isStream ? body : JSON.stringify(body);
+
   const response = new Response(responseBody, responseInit);
 
   if (url !== undefined) {
@@ -73,9 +75,11 @@ export function respondWith(
       // SAFETY: callConfigSchema checked that `validate` is a Valibot schema (kind "schema").
       const schema = config.validate as v.GenericSchema;
       const data = parseResponse(schema, payload);
+
       const result = returnResponse
         ? { data, response: response ?? createMockResponse({ body: payload }) }
         : data;
+
       // SAFETY: the caller's apiClient signature ties this result to its schema's output.
       return result as never;
     });

@@ -133,6 +133,7 @@ describe("App routing", () => {
     }
 
     const skeleton = screen.queryByTestId("universal-skeleton");
+
     if (skeleton) {
       await waitForElementToBeRemoved(skeleton, { timeout: 5000 });
     }

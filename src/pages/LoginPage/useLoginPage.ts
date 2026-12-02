@@ -53,6 +53,7 @@ async function submitLogin(_previous: LoginFormState, formData: FormData): Promi
 
   try {
     await acceptAuthenticatedUser(await loginWithCredentials({ email, password }));
+
     return { error: null, values: { email, password } };
   } catch (error) {
     return { error: mapAuthErrorMessage({ flow: "login", error }), values: { email, password } };
@@ -77,6 +78,7 @@ export function useLoginPage(): UseLoginPageResult {
   // A logged-in user without an invitation error is about to leave the page, so the
   // check screen stays up instead of flashing the form.
   let screen: LoginScreen;
+
   if (invitationError !== undefined) {
     screen = { type: "invitation-error", message: mapInvitationErrorMessage(invitationError) };
   } else if (checkingLogin || user !== null) {

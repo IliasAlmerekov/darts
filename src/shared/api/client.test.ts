@@ -120,6 +120,7 @@ describe("apiClient request timeout", () => {
       timeoutMs: 5000,
       validate: okResponseSchema,
     });
+
     expect(result).toEqual({ ok: true });
   });
 
@@ -255,6 +256,7 @@ describe("apiClient response body deadline", () => {
       signal: externalController.signal,
       validate: acceptUnknown,
     });
+
     const assertion = expect(requestPromise).rejects.toMatchObject({ name: "AbortError" });
 
     await vi.advanceTimersByTimeAsync(0);
@@ -294,9 +296,11 @@ describe("apiClient Retry-After", () => {
 
   async function rejectionFor(status: number, retryAfter?: string): Promise<ApiError> {
     const headers = new Headers({ "content-type": "application/json" });
+
     if (retryAfter !== undefined) {
       headers.set("Retry-After", retryAfter);
     }
+
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       createMockResponse({ body: { error: "limited" }, status, headers }),
     );
@@ -305,9 +309,11 @@ describe("apiClient Retry-After", () => {
       () => null,
       (cause: unknown) => cause,
     );
+
     if (!(outcome instanceof ApiError)) {
       throw new Error("rejectionFor: the request did not reject with an ApiError");
     }
+
     return outcome;
   }
 
@@ -354,13 +360,16 @@ describe("apiClient external signal cleanup", () => {
     let requestSignal: AbortSignal | undefined;
     vi.spyOn(globalThis, "fetch").mockImplementationOnce((_url, init) => {
       requestSignal = init?.signal ?? undefined;
+
       return response();
     });
+
     return () => requestSignal;
   }
 
   it("should detach from the external signal after a successful request", async () => {
     const externalController = new AbortController();
+
     const getRequestSignal = captureRequestSignal(() =>
       Promise.resolve(
         createMockResponse({
@@ -379,6 +388,7 @@ describe("apiClient external signal cleanup", () => {
 
   it("should detach from the external signal after an HTTP error", async () => {
     const externalController = new AbortController();
+
     const getRequestSignal = captureRequestSignal(() =>
       Promise.resolve(
         createMockResponse({
@@ -408,6 +418,7 @@ describe("apiClient external signal cleanup", () => {
       signal: externalController.signal,
       validate: acceptUnknown,
     });
+
     const assertion = expect(requestPromise).rejects.toBeInstanceOf(TimeoutError);
     await vi.advanceTimersByTimeAsync(10);
     await assertion;

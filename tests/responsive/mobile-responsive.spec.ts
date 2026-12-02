@@ -23,6 +23,7 @@ test.describe("Cross-Browser and Responsive Tests", () => {
     const hasHorizontalScroll = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     );
+
     expect(hasHorizontalScroll).toBe(false);
 
     const signInBox = await signInButton.boundingBox();
@@ -31,9 +32,11 @@ test.describe("Cross-Browser and Responsive Tests", () => {
     const emailFontSize = await emailField.evaluate((el) =>
       parseFloat(getComputedStyle(el).fontSize),
     );
+
     const passwordFontSize = await passwordField.evaluate((el) =>
       parseFloat(getComputedStyle(el).fontSize),
     );
+
     expect(emailFontSize).toBeGreaterThanOrEqual(16);
     expect(passwordFontSize).toBeGreaterThanOrEqual(16);
 
@@ -57,6 +60,7 @@ test.describe("Cross-Browser and Responsive Tests", () => {
     const hasHorizontalScrollAfter = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     );
+
     expect(hasHorizontalScrollAfter).toBe(false);
   });
 
@@ -68,12 +72,16 @@ test.describe("Cross-Browser and Responsive Tests", () => {
       await page.goto(path);
       const form = page.locator("form");
       await expect(form).toBeVisible();
+
       return form.evaluate((el) => {
         const card = el.parentElement?.parentElement;
+
         if (!card) {
           throw new Error("form has no card");
         }
+
         const box = card.getBoundingClientRect();
+
         return [box.left, document.documentElement.clientWidth - box.right];
       });
     };

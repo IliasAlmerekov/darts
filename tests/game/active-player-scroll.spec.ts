@@ -22,6 +22,7 @@ const buildState = (count: number, activeId: number): GameThrowsResponse =>
       const id = index + 1;
       const sixMidTurn = id === 6 && activeId === 6;
       const sixDone = id === 6 && activeId === 7;
+
       return buildBackendPlayer({
         id,
         name: `Player ${id}`,
@@ -42,8 +43,10 @@ const openGame = async (page: Page, before: GameThrowsResponse, after = before):
   await page.route("**/api/game/1*", async (route, request) => {
     if (request.method() !== "GET") {
       await route.fallback();
+
       return;
     }
+
     await route.fulfill({ json: state, headers: { "X-Game-State-Version": "v1" } });
   });
   await page.route("**/api/game/1/throw/delta", async (route) => {
@@ -83,8 +86,10 @@ const openGame = async (page: Page, before: GameThrowsResponse, after = before):
 const readCardHits = (page: Page): Promise<{ top: boolean; bottom: boolean }> =>
   page.getByRole("group", { name: "Player 7" }).evaluate((card) => {
     const rect = card.getBoundingClientRect();
+
     const hits = (y: number): boolean =>
       card.contains(document.elementFromPoint(rect.left + rect.width / 2, y));
+
     return { top: hits(rect.top + 1), bottom: hits(rect.bottom - 1) };
   });
 
@@ -107,6 +112,7 @@ const changeTurnToPlayerSeven = async (page: Page): Promise<void> => {
 const deviceOptions = (device: (typeof devices)[string]) => {
   // The device's defaultBrowserType would force a new worker, so pass the rest one by one.
   const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = device;
+
   return { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch };
 };
 
@@ -131,6 +137,7 @@ for (const { label, device, pageScrolls } of viewports) {
 
       // The card can be in view before the smooth scroll starts, so wait for the list to move.
       await expect.poll(async () => (await readScrollTops(page)).list).toBeGreaterThan(0);
+
       if (!pageScrolls) {
         expect((await readScrollTops(page)).page).toBe(0);
       }
@@ -143,11 +150,13 @@ for (const { label, device, pageScrolls } of viewports) {
       const overflow = await page.evaluate(() => {
         const list = document.querySelector("[class*='gameContent']");
         const root = document.scrollingElement;
+
         return {
           list: list ? list.scrollHeight - list.clientHeight : -1,
           page: root ? root.scrollHeight - root.clientHeight : -1,
         };
       });
+
       expect(overflow).toEqual({ list: 0, page: 0 });
     });
   });
@@ -181,8 +190,10 @@ test.describe("Game page scroll on iPad Pro 11 landscape, other states", () => {
       .poll(() =>
         finishedPlayer.evaluate((row) => {
           const rect = row.getBoundingClientRect();
+
           const hits = (y: number): boolean =>
             row.contains(document.elementFromPoint(rect.left + rect.width / 2, y));
+
           return rect.height > 0 && hits(rect.top + 1) && hits(rect.bottom - 1);
         }),
       )

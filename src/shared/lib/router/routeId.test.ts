@@ -25,11 +25,13 @@ describe("routeIdOrNotFound", () => {
 
   it.each([undefined, "abc", "0"])("throws a 404 route error response for %s", (param) => {
     let thrown: unknown;
+
     try {
       routeIdOrNotFound(param);
     } catch (error: unknown) {
       thrown = error;
     }
+
     expect(thrown).toBeInstanceOf(Response);
     expect(thrown).toMatchObject({ status: 404 });
   });

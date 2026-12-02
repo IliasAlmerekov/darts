@@ -206,6 +206,7 @@ it.each([undefined, null, 2])(
     const state = buildDeltaGameData({
       players: [buildDeltaPlayer({ id: 1, position: 0, placement: 1, isActive: true })],
     });
+
     const changedPlayer: ScoreboardDelta["changedPlayers"][number] = {
       playerId: 1,
       name: "Alice",
@@ -214,20 +215,24 @@ it.each([undefined, null, 2])(
       isGuest: false,
       isBust: null,
     };
+
     if (placement !== undefined) {
       changedPlayer.placement = placement;
     }
+
     const delta = {
       changedPlayers: [changedPlayer],
       currentRound: 3,
       status: "started" as const,
       winnerId: null,
     };
+
     const result = applyScoreboardDelta(state, delta);
     expect(result.players[0]).toMatchObject({
       position: 0,
       placement: placement === undefined ? 1 : placement,
     });
+
     const changed = applyScoreboardDelta(result, {
       ...delta,
       changedPlayers: [
@@ -242,6 +247,7 @@ it.each([undefined, null, 2])(
         },
       ],
     });
+
     expect(changed.players[0]).toMatchObject({ position: 0, placement: 3 });
   },
 );

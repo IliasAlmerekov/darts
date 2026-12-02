@@ -39,6 +39,7 @@ function Providers({ children }: { children: React.ReactNode }): React.JSX.Eleme
 
 function HookConsumer({ gameId }: { gameId: number | null }): React.JSX.Element {
   const { seats } = useRoster(gameId, { onStreamClosed: vi.fn(), onError: vi.fn() });
+
   return <div data-testid="count">{seats.length}</div>;
 }
 
@@ -60,10 +61,12 @@ function renderGamePlayers(initialGameId: number | null) {
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (cause: Error) => void;
+
   const promise = new Promise<T>((res, rej) => {
     resolve = res;
     reject = rej;
   });
+
   return { promise, resolve, reject };
 }
 
@@ -114,6 +117,7 @@ describe("useRoster", () => {
     const pending = deferred<void>();
     vi.mocked(apiClient.post).mockImplementationOnce(async (...args) => {
       await pending.promise;
+
       return respondWith({ success: true })(...args);
     });
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, [
@@ -147,6 +151,7 @@ describe("useRoster", () => {
     const pending = deferred<void>();
     vi.mocked(apiClient.post).mockImplementationOnce(async (...args) => {
       await pending.promise;
+
       return respondWith({ success: true })(...args);
     });
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, [
@@ -177,15 +182,19 @@ describe("useRoster", () => {
 
   it("returns add outcomes and revalidates locked seats", async () => {
     const revalidate = vi.fn();
+
     const error = new ApiError("Locked", {
       status: 409,
       data: { error: "GAME_SEATS_NOT_EDITABLE" },
     });
+
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, []);
+
     const { result, rerender } = renderHook(
       ({ gameId }) => useRoster(gameId, { onStreamClosed: revalidate, onError: vi.fn() }),
       { initialProps: { gameId: 5 }, wrapper: Providers },
     );
+
     vi.mocked(apiClient.post).mockImplementationOnce(
       respondWith({ success: true, player: { id: 1, name: "A", position: 0, isGuest: true } }),
     );
@@ -224,17 +233,21 @@ describe("useRoster", () => {
   it("reports a full lobby on add without revalidating", async () => {
     const revalidate = vi.fn();
     const warn = vi.spyOn(clientLogger, "warn").mockImplementation(() => {});
+
     const error = new ApiError("Conflict", {
       status: 409,
       data: { success: false, error: "GAME_ROOM_FULL", message: "Room is full." },
     });
+
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, []);
+
     const { result } = renderHook(
       () => useRoster(5, { onStreamClosed: revalidate, onError: vi.fn() }),
       {
         wrapper: Providers,
       },
     );
+
     vi.mocked(apiClient.post).mockRejectedValueOnce(error);
 
     await act(async () => {
@@ -248,6 +261,7 @@ describe("useRoster", () => {
   it("reports a taken username on add with the server message and suggestions", async () => {
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, []);
     const { result } = renderGamePlayers(5);
+
     const taken = (data: { message?: string; suggestions?: (string | number)[] }): ApiError =>
       new ApiError("Conflict", {
         status: 409,
@@ -287,8 +301,10 @@ describe("useRoster", () => {
   it("logs a stale add answer unless it is a seat conflict or a full lobby", async () => {
     const warn = vi.spyOn(clientLogger, "warn").mockImplementation(() => {});
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, []);
+
     const conflict = (code: string): ApiError =>
       new ApiError("Conflict", { status: 409, data: { success: false, error: code } });
+
     const { result, rerender } = renderHook(
       ({ gameId }) => useRoster(gameId, { onStreamClosed: vi.fn(), onError: vi.fn() }),
       { initialProps: { gameId: 5 }, wrapper: Providers },
@@ -308,6 +324,7 @@ describe("useRoster", () => {
         pending.reject(error);
         settled = await answer;
       });
+
       return settled;
     }
 
@@ -335,16 +352,20 @@ describe("useRoster", () => {
   it("rolls back a failed removal and revalidates locked seats", async () => {
     const revalidate = vi.fn();
     const onError = vi.fn();
+
     const error = new ApiError("Locked", {
       status: 409,
       data: { error: "GAME_SEATS_NOT_EDITABLE" },
     });
+
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, [
       { id: 1, name: "A", position: 0 },
     ]);
+
     const { result } = renderHook(() => useRoster(5, { onStreamClosed: revalidate, onError }), {
       wrapper: Providers,
     });
+
     vi.mocked(apiClient.delete).mockRejectedValueOnce(error);
     await act(async () => {
       await result.current.remove(1);
@@ -405,9 +426,11 @@ describe("useRoster", () => {
   it("ignores a failed removal after the game changes", async () => {
     const log = vi.spyOn(clientLogger, "warn").mockImplementation(() => {});
     let rejectRemoval!: (error: Error) => void;
+
     const pending = new Promise<void>((_resolve, reject) => {
       rejectRemoval = reject;
     });
+
     const revalidate = vi.fn();
     const onError = vi.fn();
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, [
@@ -417,10 +440,12 @@ describe("useRoster", () => {
       { id: 2, name: "B", position: 0 },
     ]);
     vi.mocked(apiClient.delete).mockReturnValueOnce(pending);
+
     const { result, rerender } = renderHook(
       ({ gameId }) => useRoster(gameId, { onStreamClosed: revalidate, onError }),
       { initialProps: { gameId: 5 }, wrapper: Providers },
     );
+
     let removal!: Promise<void>;
     act(() => {
       removal = result.current.remove(1);
@@ -446,7 +471,9 @@ describe("useRoster", () => {
       status: 409,
       data: { error: "GAME_SEATS_NOT_EDITABLE" },
     });
+
     let rejectRemoval: (cause: Error) => void = () => {};
+
     vi.mocked(apiClient.delete).mockReturnValueOnce(
       new Promise((_resolve, reject) => {
         rejectRemoval = reject;
@@ -460,6 +487,7 @@ describe("useRoster", () => {
     ]);
     const onStreamClosed = vi.fn();
     const onError = vi.fn();
+
     const { result, rerender } = renderHook(
       ({ gameId }) => useRoster(gameId, { onStreamClosed, onError }),
       {
@@ -467,6 +495,7 @@ describe("useRoster", () => {
         wrapper: Providers,
       },
     );
+
     let removal: Promise<void> = Promise.resolve();
     act(() => {
       removal = result.current.remove(1);
@@ -589,6 +618,7 @@ describe("useRoster", () => {
       { id: 2, name: "B", position: 1 },
     ]);
     vi.mocked(apiClient.post).mockImplementation(respondWith({ success: true }));
+
     const { result } = renderHook(
       () => useRoster(5, { onStreamClosed: vi.fn(), onError: vi.fn() }),
       {
@@ -599,6 +629,7 @@ describe("useRoster", () => {
         ),
       },
     );
+
     const drag = { active: { id: 2 }, over: { id: 1 } };
     vi.mocked(apiClient.post).mockClear();
     await act(async () => {
@@ -610,19 +641,23 @@ describe("useRoster", () => {
   it("sends the reordered positions and rolls back when seats are locked", async () => {
     const revalidate = vi.fn();
     const onError = vi.fn();
+
     const error = new ApiError("Locked", {
       status: 409,
       data: { error: "GAME_SEATS_NOT_EDITABLE" },
     });
+
     testQueryClient.setQueryData(gameQueries.roster(7).queryKey, [
       { id: 10, name: "A", position: 0 },
       { id: 20, name: "B", position: 1 },
       { id: 30, name: "C", position: 2 },
     ]);
     vi.mocked(apiClient.post).mockRejectedValueOnce(error);
+
     const { result } = renderHook(() => useRoster(7, { onStreamClosed: revalidate, onError }), {
       wrapper: Providers,
     });
+
     const drag = { active: { id: 20 }, over: { id: 10 } };
     await act(async () => {
       result.current.reorder(Number(drag.active.id), Number(drag.over?.id));
@@ -663,6 +698,7 @@ describe("useRoster", () => {
       .mockReturnValueOnce(first.promise)
       .mockImplementationOnce(async (...args) => {
         await second.promise;
+
         return respondWith({ success: true })(...args);
       });
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, [
@@ -720,10 +756,12 @@ describe("useRoster", () => {
     vi.mocked(apiClient.post)
       .mockImplementationOnce(async (...args) => {
         await first.promise;
+
         return respondWith({ success: true })(...args);
       })
       .mockImplementationOnce(async (...args) => {
         await second.promise;
+
         return respondWith({ success: true })(...args);
       });
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, [
@@ -818,10 +856,12 @@ describe("useRoster", () => {
     vi.mocked(apiClient.post)
       .mockImplementationOnce(async (...args) => {
         await first.promise;
+
         return respondWith({ success: true })(...args);
       })
       .mockImplementationOnce(async (...args) => {
         await second.promise;
+
         return respondWith({ success: true })(...args);
       });
     vi.mocked(apiClient.get).mockImplementationOnce(
@@ -966,6 +1006,7 @@ describe("useRoster", () => {
     vi.mocked(apiClient.post)
       .mockImplementationOnce(async (...args) => {
         await first.promise;
+
         return respondWith({ success: true })(...args);
       })
       .mockReturnValueOnce(second.promise);
@@ -1123,9 +1164,11 @@ describe("useRoster", () => {
       { id: 2, name: "B", position: 1 },
       { id: 3, name: "C", position: 2 },
     ]);
+
     const { result } = renderHook(() => useRoster(5, { onStreamClosed: vi.fn(), onError }), {
       wrapper: Providers,
     });
+
     act(() => result.current.reorder(2, 1));
     act(() => result.current.reorder(3, 1));
     await act(async () => {
@@ -1153,10 +1196,12 @@ describe("useRoster", () => {
     testQueryClient.setQueryData(gameQueries.roster(6).queryKey, [
       { id: 3, name: "C", position: 0 },
     ]);
+
     const { result, rerender } = renderHook(
       ({ gameId }) => useRoster(gameId, { onStreamClosed: vi.fn(), onError }),
       { initialProps: { gameId: 5 }, wrapper: Providers },
     );
+
     const drag = { active: { id: 2 }, over: { id: 1 } };
     vi.mocked(apiClient.post).mockRejectedValueOnce(error);
     await act(async () => {
@@ -1180,6 +1225,7 @@ describe("useRoster", () => {
 
   it("ignores a reorder from before leaving and returning to the same game", async () => {
     let rejectOrder: (error: Error) => void = () => {};
+
     vi.mocked(apiClient.post).mockReturnValueOnce(
       new Promise((_resolve, reject) => {
         rejectOrder = reject;
@@ -1191,6 +1237,7 @@ describe("useRoster", () => {
     ]);
     testQueryClient.setQueryData(gameQueries.roster(6).queryKey, []);
     const onError = vi.fn();
+
     const { result, rerender } = renderHook(
       ({ gameId }) => useRoster(gameId, { onStreamClosed: vi.fn(), onError }),
       {
@@ -1198,6 +1245,7 @@ describe("useRoster", () => {
         wrapper: Providers,
       },
     );
+
     act(() => result.current.reorder(2, 1));
     rerender({ gameId: 6 });
     rerender({ gameId: 5 });
@@ -1221,23 +1269,28 @@ describe("useRoster", () => {
 
   it("does not roll back a reorder after the hook unmounts", async () => {
     let rejectOrder: (error: Error) => void = () => {};
+
     vi.mocked(apiClient.post).mockReturnValueOnce(
       new Promise((_resolve, reject) => {
         rejectOrder = reject;
       }),
     );
+
     const original = [
       { id: 1, name: "A", position: 0 },
       { id: 2, name: "B", position: 1 },
     ];
+
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, original);
     const { result, unmount } = renderGamePlayers(5);
     act(() => result.current.reorder(2, 1));
     unmount();
+
     const newer = [
       { id: 2, name: "B", position: 0 },
       { id: 1, name: "A", position: 1 },
     ];
+
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, newer);
     await act(async () => {
       rejectOrder(new Error("network"));
@@ -1247,6 +1300,7 @@ describe("useRoster", () => {
 
   it("does not restore a removed seat after the hook unmounts", async () => {
     let rejectRemoval: (error: Error) => void = () => {};
+
     vi.mocked(apiClient.delete).mockReturnValueOnce(
       new Promise((_resolve, reject) => {
         rejectRemoval = reject;
@@ -1297,6 +1351,7 @@ describe("useRoster", () => {
     const pending = deferred<void>();
     vi.mocked(apiClient.post).mockImplementationOnce(async (...args) => {
       await pending.promise;
+
       return respondWith({
         success: true,
         player: { id: 1, name: "A", position: null, isGuest: true },
@@ -1339,10 +1394,12 @@ describe("useRoster", () => {
       .mockReturnValueOnce(old.promise)
       .mockImplementationOnce(async (...args) => {
         await first.promise;
+
         return respondWith({ success: true })(...args);
       })
       .mockImplementationOnce(async (...args) => {
         await second.promise;
+
         return respondWith({ success: true })(...args);
       });
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, [
@@ -1473,6 +1530,7 @@ describe("useRoster", () => {
       const malformed = JSON.stringify({
         players: [{ id: 1, username: "Alice", position: 1 }, badPlayer],
       });
+
       act(() => {
         stream?.dispatch("players", malformed);
       });
@@ -1589,6 +1647,7 @@ describe("useRoster", () => {
     const gameB = deferred<GameThrowsResponse>();
     vi.mocked(apiClient.get).mockImplementation(async (...args) => {
       const game = await (args[0] === "/game/1" ? gameA.promise : gameB.promise);
+
       return respondWith(game)(...args);
     });
     const { result, rerender } = renderGamePlayers(1);
@@ -1652,6 +1711,7 @@ describe("useRoster", () => {
         }),
       ),
     );
+
     const { result } = renderHook(
       () => useRoster(5, { onStreamClosed: vi.fn(), onError: vi.fn() }),
       {
@@ -1660,6 +1720,7 @@ describe("useRoster", () => {
         ),
       },
     );
+
     await waitFor(() =>
       expect(result.current.seats).toEqual([{ id: 1, name: "A", position: null }]),
     );

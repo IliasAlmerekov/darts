@@ -6,6 +6,7 @@ describe("client log context", () => {
   it("redacts sensitive keys recursively without mutating the original payload", () => {
     const warn = vi.fn();
     const logger = createClientLogger({ warn, error: vi.fn() });
+
     const payload = {
       invitationLink: "https://example.com/invite/42?token=secret",
       nested: {
@@ -42,10 +43,12 @@ describe("client log context", () => {
   it("writes a circular reference as a marker instead of recursing", () => {
     const warn = vi.fn();
     const logger = createClientLogger({ warn, error: vi.fn() });
+
     interface LinkedNode {
       name: string;
       self?: LinkedNode;
     }
+
     const node: LinkedNode = { name: "node" };
     node.self = node;
 
@@ -59,6 +62,7 @@ describe("client log context", () => {
   it("redacts and logs null-prototype objects without throwing", () => {
     const warn = vi.fn();
     const logger = createClientLogger({ warn, error: vi.fn() });
+
     const context: unknown = Object.assign(Object.create(null), {
       token: "x",
       a: 1,
@@ -74,6 +78,7 @@ describe("client log context", () => {
   it("falls back safely when String(value) throws", () => {
     const warn = vi.fn();
     const logger = createClientLogger({ warn, error: vi.fn() });
+
     const unstringifiable = {
       [Symbol.toPrimitive]() {
         throw new TypeError("cannot stringify");
@@ -90,6 +95,7 @@ describe("client log context", () => {
         throw new TypeError("cannot stringify");
       },
     });
+
     logger.warn("throwing-to-string", { context: fnWithThrowingToString });
 
     expect(warn).toHaveBeenCalledWith("[client:warn] throwing-to-string", {

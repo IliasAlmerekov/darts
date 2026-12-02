@@ -3,20 +3,29 @@
 // "Cannot find module or type declarations for side-effect import of './start.css'.ts(2882)"
 
 declare module "*.css";
+
 declare module "*.scss";
+
 declare module "*.sass";
 
 declare module "*.module.css";
+
 declare module "*.module.scss";
 
 declare module "*.svg";
+
 declare module "*.png";
+
 declare module "*.jpg";
+
 declare module "*.jpeg";
+
 declare module "*.gif";
+
 declare module "*.webp";
 
 declare module "*.mp3";
+
 declare module "*.wav";
 
 declare module "*.json" {

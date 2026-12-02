@@ -6,6 +6,7 @@ export async function mockGameState(page: Page, gameId: number, state: JsonValue
   await page.route(`**/api/game/${gameId}`, async (route) => {
     if (route.request().method() !== "GET") {
       await route.fallback();
+
       return;
     }
 

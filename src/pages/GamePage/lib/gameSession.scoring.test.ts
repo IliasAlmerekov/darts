@@ -9,6 +9,7 @@ import { vi } from "vitest";
 async function sessionWith(game: GameThrowsResponse) {
   const transport = createScriptedGameBackend();
   transport.loads.push(game);
+
   const session = createGameSession({
     gameId: game.id,
     cachedGame: null,
@@ -18,11 +19,14 @@ async function sessionWith(game: GameThrowsResponse) {
     onGameChange: vi.fn(),
     onFinished: vi.fn(),
   });
+
   for (let i = 0; i < 8; i++) {
     await Promise.resolve();
   }
+
   return { session, transport };
 }
+
 async function undoInSession(game: GameThrowsResponse): Promise<GameThrowsResponse | null> {
   const { session, transport } = await sessionWith(game);
   transport.undos.push(new Promise(() => {}));
@@ -30,8 +34,10 @@ async function undoInSession(game: GameThrowsResponse): Promise<GameThrowsRespon
   session.undo();
   const after = session.getView().game;
   session.dispose();
+
   return after === before ? null : after;
 }
+
 async function throwInSession(
   game: GameThrowsResponse,
   dart: { value: number; isDouble: boolean; isTriple: boolean },
@@ -43,6 +49,7 @@ async function throwInSession(
   );
   const result = session.getView().game;
   session.dispose();
+
   return result;
 }
 
@@ -110,10 +117,12 @@ function buildTurnState({
   const base = buildGameData();
   const priorThrows = priorThrowValues.map(singleThrow);
   const spent = priorThrowValues.reduce((sum, value) => sum + value, 0);
+
   const players = base.players.map((player, index) => {
     if (index !== activeIndex) {
       return { ...player, isActive: false, score: 100 };
     }
+
     return {
       ...player,
       isActive: true,
@@ -122,10 +131,13 @@ function buildTurnState({
       currentRoundThrows: priorThrows,
     };
   });
+
   const activePlayer = players[activeIndex];
+
   if (activePlayer === undefined) {
     throw new Error("Expected an active player.");
   }
+
   return {
     ...base,
     activePlayerId: activePlayer.id,
@@ -227,6 +239,7 @@ describe("session scoring and undo", () => {
 
   it("should drop the undone throw from the current round in roundHistory as the server lists it there too", async () => {
     const miss = { value: 0, isDouble: false, isTriple: false, isBust: false };
+
     const firstRound = {
       round: 1,
       throws: [
@@ -234,6 +247,7 @@ describe("session scoring and undo", () => {
         { ...miss, value: 20 },
       ],
     };
+
     const gameState = buildGameData({
       currentRound: 2,
       currentThrowCount: 1,
@@ -444,6 +458,7 @@ describe("session scoring and undo", () => {
       { dart: 2, turnStartScore: 21, priorThrowValues: [19] },
       { dart: 3, turnStartScore: 40, priorThrowValues: [19, 19] },
     ] as const;
+
     const orderCases = [
       { order: "not last in order", activeIndex: 0 },
       { order: "last in order", activeIndex: 1 },
@@ -689,6 +704,7 @@ describe("placement on optimistic checkout", () => {
         buildBackendPlayer({ id: 3, score: 100, position: 2, placement: null }),
       ],
     });
+
     const result = await throwInSession(state, { value: 20, isDouble: false, isTriple: false });
     expect(result?.players.map(({ position, placement }) => ({ position, placement }))).toEqual([
       { position: 0, placement: 1 },
@@ -724,6 +740,7 @@ describe("placement after undo", () => {
           buildBackendPlayer({ id: 3, score: 50, position: 2, placement: 3 }),
         ],
       });
+
       const result = await undoInSession(state);
       expect(result).toMatchObject({ status: "finished", winnerId: 1 });
       expect(
@@ -759,6 +776,7 @@ describe("placement after undo", () => {
           buildBackendPlayer({ id: 3, score: 50, position: 2, placement: 3 }),
         ],
       });
+
       const result = await undoInSession(state);
       expect(result).toMatchObject({ status: "started", winnerId: null });
       expect(

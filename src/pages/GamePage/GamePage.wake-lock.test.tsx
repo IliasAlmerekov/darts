@@ -128,9 +128,11 @@ async function flushMicrotasks(): Promise<void> {
 
 let initialWakeLockDescriptor: PropertyDescriptor | undefined;
 let hasOwnWakeLockDescriptor = false;
+
 function restoreNavigatorWakeLock(): void {
   if (hasOwnWakeLockDescriptor && initialWakeLockDescriptor) {
     Object.defineProperty(navigator, "wakeLock", initialWakeLockDescriptor);
+
     return;
   }
 
@@ -193,6 +195,7 @@ describe("GamePage wake-lock wiring", () => {
       .mockResolvedValue(createMockWakeLockSentinel(vi.fn().mockResolvedValue(undefined)));
 
     setNavigatorWakeLock(requestMock);
+
     if (gameData !== null) {
       getGameThrowsMock.mockResolvedValue(gameData);
     }
@@ -216,6 +219,7 @@ describe("GamePage wake-lock wiring", () => {
 
     setNavigatorWakeLock(requestMock);
     let resolveLoad: (game: GameThrowsResponse) => void = () => {};
+
     gameStore.acceptGame(buildGameData("started"));
     getGameThrowsMock.mockReturnValue(
       new Promise<GameThrowsResponse>((resolve) => {
@@ -245,6 +249,7 @@ describe("GamePage wake-lock wiring", () => {
 
     setNavigatorWakeLock(requestMock);
     let resolveLoad: (game: GameThrowsResponse) => void = () => {};
+
     gameStore.acceptGame(buildGameData("lobby"));
     getGameThrowsMock.mockReturnValue(
       new Promise<GameThrowsResponse>((resolve) => {

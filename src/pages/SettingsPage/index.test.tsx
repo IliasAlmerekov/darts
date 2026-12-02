@@ -16,6 +16,7 @@ vi.mock("@/shared/services/browser/soundPlayer", () => ({
   },
   subscribeSoundEnabled: (listener: () => void) => {
     soundListeners.add(listener);
+
     return () => soundListeners.delete(listener);
   },
 }));
@@ -102,6 +103,7 @@ type Deferred<T> = {
 function createDeferred<T>(): Deferred<T> {
   let resolvePromise: (value: T) => void = () => {};
   let rejectPromise: (cause: unknown) => void = () => {};
+
   const promise = new Promise<T>((resolve, reject) => {
     resolvePromise = resolve;
     rejectPromise = reject;
@@ -163,6 +165,7 @@ function isPressed(name: string): boolean {
 /** Game setting options. The Sound group is a device setting and never waits for the game. */
 function getOptionButtons(): HTMLElement[] {
   const soundGroup = screen.queryByRole("heading", { name: "Sound" })?.closest("section");
+
   return screen
     .getAllByRole("button")
     .filter(
@@ -199,6 +202,7 @@ async function startSaveOnGameOneThenMoveToGameTwo(gameOneClick: string): Promis
   await waitFor(() => {
     expect(isPressed("401")).toBe(true);
   });
+
   return { pendingSave, router };
 }
 
@@ -226,11 +230,13 @@ function renderSettingsRouter(initialEntry: string): ReturnType<typeof createMem
   const router = createMemoryRouter([{ path: "/settings/:id", element: <SettingsPage /> }], {
     initialEntries: [initialEntry],
   });
+
   render(
     <QueryClientProvider client={testQueryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+
   return router;
 }
 
@@ -240,11 +246,13 @@ function renderTabletSettingsRouter(initialEntry: string): ReturnType<typeof cre
     [{ path: "/settings/:id?", element: <SettingsPage />, loader: tabletGameLoader("settings") }],
     { initialEntries: [initialEntry] },
   );
+
   render(
     <QueryClientProvider client={testQueryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+
   return router;
 }
 
@@ -747,6 +755,7 @@ describe("SettingsPage", () => {
     getGameSettingsMock.mockResolvedValue(createSettingsResponse({ gameId: 1, tripleOut: true }));
     acceptGame({ ...createGameResponse(), id: 2, settings: GAME_TWO_SETTINGS });
     testQueryClient.setQueryData(gameQueries.settings(2).queryKey, GAME_TWO_SETTINGS);
+
     // Its layout effect runs after the page's and before the passive effects that hydrate game 2.
     function ClickPointsOnGameTwoCommit(): null {
       const { id } = useParams<{ id: string }>();
@@ -755,8 +764,10 @@ describe("SettingsPage", () => {
           screen.getByRole("button", { name: "101" }).click();
         }
       }, [id]);
+
       return null;
     }
+
     const router = createMemoryRouter(
       [
         {
@@ -771,6 +782,7 @@ describe("SettingsPage", () => {
       ],
       { initialEntries: ["/settings/1"] },
     );
+
     render(
       <QueryClientProvider client={testQueryClient}>
         <RouterProvider router={router} />
@@ -801,6 +813,7 @@ describe("SettingsPage", () => {
     expect(alert.textContent).not.toContain("Could not update settings");
     const optionButtons = getOptionButtons();
     expect(optionButtons).toHaveLength(8);
+
     for (const button of optionButtons) {
       expect(button.getAttribute("aria-pressed")).toBe("false");
       expect(button.getAttribute("disabled")).not.toBeNull();
@@ -928,6 +941,7 @@ describe("SettingsPage", () => {
       it("should keep game 2's save locked when game 1's save settles first", async () => {
         const { pendingSave: pendingGameOneSave } =
           await startSaveOnGameOneThenMoveToGameTwo(gameOneClick);
+
         fireEvent.click(screen.getByRole("button", { name: gameTwoClick }));
 
         await act(async () => {
@@ -970,9 +984,11 @@ describe("SettingsPage", () => {
       isSoundEnabledMock.mockReturnValue(true);
       renderSettingsPage("/settings");
       const sound = screen.getByRole("heading", { name: "Sound" }).closest("section");
+
       if (sound === null) {
         throw new Error("Sound group missing");
       }
+
       const on = within(sound).getByRole("button", { name: "On" });
       const off = within(sound).getByRole("button", { name: "Off" });
       expect(on.getAttribute("aria-pressed")).toBe("true");
@@ -988,6 +1004,7 @@ describe("SettingsPage", () => {
       isSoundEnabledMock.mockReturnValue(false);
       renderSettingsPage("/settings");
       const sound = screen.getByRole("heading", { name: "Sound" }).closest("section");
+
       if (sound === null) {
         throw new Error("Sound group missing");
       }
@@ -1001,6 +1018,7 @@ describe("SettingsPage", () => {
       isSoundEnabledMock.mockReturnValue(true);
       renderSettingsPage("/settings");
       const sound = screen.getByRole("heading", { name: "Sound" }).closest("section");
+
       if (sound === null) {
         throw new Error("Sound group missing");
       }

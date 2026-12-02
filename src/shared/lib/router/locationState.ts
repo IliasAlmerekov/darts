@@ -7,5 +7,6 @@ export function parseLocationState<TSchema extends v.GenericSchema>(
   schema: TSchema,
 ): v.InferOutput<TSchema> | null {
   const result = v.safeParse(schema, location.state);
+
   return result.success ? result.output : null;
 }

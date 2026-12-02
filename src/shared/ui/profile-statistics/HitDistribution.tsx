@@ -23,6 +23,7 @@ import {
 import styles from "./HitDistribution.module.css";
 
 const BOARD_RADIUS = 226;
+
 // A hit's dot in board millimetres. Its centre stays inside the board field; the dot itself
 // may reach past a thin ring, so overlapping hits stay readable as separate dots.
 const DOT_RADIUS = 6;
@@ -46,6 +47,7 @@ interface BoardFieldArea {
 
 function point(radius: number, degrees: number): [number, number] {
   const radians = ((degrees - 90) * Math.PI) / 180;
+
   return [
     Math.round(radius * Math.cos(radians) * 10) / 10,
     Math.round(radius * Math.sin(radians) * 10) / 10,
@@ -57,6 +59,7 @@ function ringSlice(inner: number, outer: number, start: number, end: number): st
   const [x2, y2] = point(outer, start);
   const [x3, y3] = point(outer, end);
   const [x4, y4] = point(inner, end);
+
   return `M ${x1} ${y1} L ${x2} ${y2} A ${outer} ${outer} 0 0 1 ${x3} ${y3} L ${x4} ${y4} A ${inner} ${inner} 0 0 0 ${x1} ${y1} Z`;
 }
 
@@ -72,6 +75,7 @@ const SEGMENTS = BOARD_ORDER.map((segment, index) => {
   const [labelX, labelY] = point(NUMBER_RADIUS, center);
   const single = index % 2 === 0 ? styles.singleDark : styles.singleLight;
   const ring = index % 2 === 0 ? styles.ringRed : styles.ringGreen;
+
   const fields: BoardFieldArea[] = [
     {
       field: `S${segment}`,
@@ -94,6 +98,7 @@ const SEGMENTS = BOARD_ORDER.map((segment, index) => {
       className: ring,
     },
   ];
+
   return { segment, fields, labelX, labelY };
 });
 
@@ -130,12 +135,15 @@ export function HitDistribution({
   const openerRef = useRef<Element | undefined>(undefined);
   const closedByEscapeRef = useRef(false);
   const showsDots = drawsHitDots(hitDistribution);
+
   // Up to 150 dots, so they are worked out once per hit distribution, not on every render.
   const hitDots = useMemo(
     () => (showsDots ? toHitDots(hitDistribution) : []),
     [showsDots, hitDistribution],
   );
+
   const frequencies = useMemo(() => toBoardHitFrequencies(hitDistribution), [hitDistribution]);
+
   const { hitsByField, topFields } = useMemo(
     () => ({
       hitsByField: new Map(hitDistribution.map(({ field, hits }) => [field, hits])),
@@ -143,6 +151,7 @@ export function HitDistribution({
     }),
     [hitDistribution],
   );
+
   const leaderHits = topFields[0]?.hits ?? 0;
 
   const frequencyOf = (field: BoardField): HitFrequency => frequencies[field] ?? 4;
@@ -151,9 +160,11 @@ export function HitDistribution({
     if (showsDots) {
       return <path key={path} className={className} d={path} fillRule="evenodd" />;
     }
+
     // Past the dot limit the board keeps its colours, faded, and each hit board field gets a
     // blue layer on top, so the board still reads as a dartboard.
     const isHit = (hitsByField.get(field) ?? 0) > 0;
+
     return (
       <Fragment key={path}>
         <path className={clsx(className, styles.fadedField)} d={path} fillRule="evenodd" />
@@ -176,10 +187,12 @@ export function HitDistribution({
           if (open) {
             openerRef.current = trigger;
           }
+
           closedByEscapeRef.current = !open && reason === "escape-key";
         }}
         onOpenChangeComplete={(open) => {
           const opener = openerRef.current;
+
           if (!open && closedByEscapeRef.current && opener instanceof SVGElement) {
             opener.focus();
           }
@@ -187,6 +200,7 @@ export function HitDistribution({
       >
         {({ payload }) => {
           const card = payload === undefined ? null : sectorHits(hitDistribution, payload);
+
           return (
             <>
               <svg

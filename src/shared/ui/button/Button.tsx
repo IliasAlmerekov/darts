@@ -55,8 +55,10 @@ function Button({
         onClick={(event) => {
           if (disabled) {
             event.preventDefault();
+
             return;
           }
+
           handleClick?.();
         }}
         aria-disabled={disabled}
@@ -66,10 +68,12 @@ function Button({
       </Link>
     );
   }
+
   return (
     <button type="button" className={buttonClasses} onClick={handleClick} disabled={disabled}>
       {buttonContent}
     </button>
   );
 }
+
 export default Button;

@@ -57,6 +57,7 @@ export function useRoster(
   const isCurrentGame = useIsCurrentGame(gameId);
   const requestIdRef = useRef(0);
   const lifecycleRef = useRef(0);
+
   const pendingReorderRef = useRef<{
     gameId: number;
     requestIds: Set<number>;
@@ -64,12 +65,14 @@ export function useRoster(
     overlapped: boolean;
     streamVersion: number;
   } | null>(null);
+
   const recoveryRef = useRef<AbortController | null>(null);
   const streamVersionRef = useRef(0);
   useIsomorphicLayoutEffect(() => {
     lifecycleRef.current += 1;
     requestIdRef.current += 1;
     pendingReorderRef.current = null;
+
     return () => {
       lifecycleRef.current += 1;
       recoveryRef.current?.abort();
@@ -79,10 +82,12 @@ export function useRoster(
       requestIdRef.current += 1;
     };
   }, [gameId]);
+
   const { data: players = NO_PLAYERS } = useQuery({
     ...gameQueries.roster(gameId ?? 0),
     enabled: gameId !== null,
   });
+
   // `setQueryData` updates the cache at once, but TanStack Query notifies observers a
   // macrotask later through `notifyManager`. dnd-kit clears the row transforms in the render
   // that follows a drop, so `reorder` bumps this counter in the same batch: that render
@@ -94,6 +99,7 @@ export function useRoster(
       if (gameId === null) {
         return;
       }
+
       const { queryKey } = gameQueries.roster(gameId);
       const currentPlayers = queryClient.getQueryData(queryKey) ?? NO_PLAYERS;
       writeRoster(gameId, update(currentPlayers));
@@ -107,18 +113,22 @@ export function useRoster(
     (event: MessageEvent<string>) => {
       try {
         const roster = parsePlayersEvent(event.data);
+
         if (roster === "invalid") {
           clientLogger.error("room.players.sse-invalid-payload", {
             context: { raw: event.data },
           });
+
           return;
         }
+
         if (roster !== "no-roster") {
           streamVersionRef.current += 1;
           updatePlayers((current) => {
             if (pendingReorderRef.current?.gameId !== gameId) {
               return roster;
             }
+
             return mergeRosterOrder(current, roster);
           });
         }
@@ -186,13 +196,17 @@ export function useRoster(
         if (options.failureLog) {
           clientLogger.warn(options.failureLog, { error });
         }
+
         if (options.rollback && (!options.shouldRollback || options.shouldRollback())) {
           options.rollback();
         }
+
         const seatsNotEditable = isApiErrorCode(error, "GAME_SEATS_NOT_EDITABLE");
+
         if (seatsNotEditable && options.seatsLog) {
           clientLogger.warn(options.seatsLog, { context: { gameId: options.gameId }, error });
         }
+
         if (
           !isCurrentGame(options.gameId) ||
           (options.isRequestCurrent && !options.isRequestCurrent())
@@ -201,10 +215,13 @@ export function useRoster(
             ? { status: "stale", error, seatsNotEditable: true }
             : { status: "stale", error };
         }
+
         if (seatsNotEditable) {
           void onStreamClosed();
+
           return { status: "seats-not-editable", error };
         }
+
         return { status: "failed", error };
       }
     },
@@ -216,26 +233,34 @@ export function useRoster(
       if (gameId === null) {
         return { status: "failed", error: new Error("No active game") };
       }
+
       const activeGameId = gameId;
       const lifecycle = lifecycleRef.current;
+
       const result = await mutateSeat({
         gameId: activeGameId,
         request: () => addGuestPlayer(activeGameId, payload),
         isRequestCurrent: () => lifecycleRef.current === lifecycle,
         seatsLog: "room.guest.seats-not-editable",
       });
+
       if (result.status === "success") {
         if (!isCurrentGame(activeGameId) || lifecycleRef.current !== lifecycle) {
           return { status: "stale", error: null };
         }
+
         appendOptimisticPlayer(result.value);
+
         return { status: "added" };
       }
+
       const { error } = result;
       const lobbyFull = isApiErrorCode(error, "GAME_ROOM_FULL");
+
       if (lobbyFull) {
         clientLogger.warn("room.guest.lobby-full", { context: { gameId: activeGameId }, error });
       }
+
       if (result.status === "stale") {
         if (!result.seatsNotEditable && !lobbyFull && error !== null) {
           clientLogger.warn("room.guest.stale-answer", {
@@ -243,18 +268,24 @@ export function useRoster(
             error,
           });
         }
+
         return { status: "stale", error };
       }
+
       if (result.status === "seats-not-editable") {
         return result;
       }
+
       if (lobbyFull) {
         return { status: "lobby-full", error };
       }
+
       const usernameTaken = readUsernameTaken(error);
+
       if (usernameTaken) {
         return { status: "username-taken", ...usernameTaken };
       }
+
       return result;
     },
     [appendOptimisticPlayer, gameId, isCurrentGame, mutateSeat],
@@ -265,14 +296,18 @@ export function useRoster(
       if (gameId === null) {
         return;
       }
+
       const activeGameId = gameId;
       const lifecycle = lifecycleRef.current;
+
       const roster =
         queryClient.getQueryData(gameQueries.roster(activeGameId).queryKey) ?? NO_PLAYERS;
+
       const removedIndex = roster.findIndex((player) => player.id === playerId);
       const removed = roster[removedIndex];
       const streamVersion = streamVersionRef.current;
       removeOptimisticPlayer(playerId);
+
       const result = await mutateSeat({
         gameId: activeGameId,
         request: () => leaveRoom(activeGameId, playerId),
@@ -287,8 +322,10 @@ export function useRoster(
               if (current.some((seat) => seat.id === playerId)) {
                 return current;
               }
+
               const restored = [...current];
               restored.splice(removedIndex, 0, removed);
+
               return restored;
             });
           }
@@ -296,6 +333,7 @@ export function useRoster(
         isRequestCurrent: () => lifecycleRef.current === lifecycle,
         seatsLog: "room.leave.seats-not-editable",
       });
+
       if (result.status === "stale") {
         if (!isApiErrorCode(result.error, "GAME_SEATS_NOT_EDITABLE")) {
           clientLogger.warn("room.leave.stale-answer", {
@@ -310,6 +348,7 @@ export function useRoster(
             error: result.error,
           });
         }
+
         onError(toUserErrorMessage(result.error, "Could not remove player. Please try again."));
       }
     },
@@ -329,29 +368,38 @@ export function useRoster(
       if (activeId === overId) {
         return;
       }
+
       if (gameId === null) {
         return;
       }
+
       const current = queryClient.getQueryData(gameQueries.roster(gameId).queryKey) ?? NO_PLAYERS;
       const items = current.map(({ id }) => id);
+
       if (!Number.isFinite(activeId) || !Number.isFinite(overId)) {
         return;
       }
+
       const oldIndex = items.indexOf(activeId);
       const newIndex = items.indexOf(overId);
+
       if (oldIndex === -1 || newIndex === -1) {
         return;
       }
+
       const nextOrder = arrayMove(items, oldIndex, newIndex);
+
       if (gameId !== null) {
         recoveryRef.current?.abort();
         recoveryRef.current = null;
         const requestId = ++requestIdRef.current;
+
         if (pendingReorderRef.current?.gameId !== gameId) {
           const release = holdRosterOrder(gameId, (roster) => {
             streamVersionRef.current += 1;
             updatePlayers((current) => mergeRosterOrder(current, roster));
           });
+
           pendingReorderRef.current = {
             gameId,
             requestIds: new Set(),
@@ -360,15 +408,19 @@ export function useRoster(
             streamVersion: streamVersionRef.current,
           };
         }
+
         if (pendingReorderRef.current.requestIds.size > 0) {
           pendingReorderRef.current.overlapped = true;
         }
+
         pendingReorderRef.current.requestIds.add(requestId);
         const previous = current;
+
         const ordered = arrayMove(current, oldIndex, newIndex).map((seat, position) => ({
           ...seat,
           position,
         }));
+
         updatePlayers(() => ordered);
         rerender();
         void mutateSeat({
@@ -386,16 +438,20 @@ export function useRoster(
           failureLog: "room.player-order.persist.failed",
         }).then((result) => {
           const pending = pendingReorderRef.current;
+
           if (pending?.gameId === gameId && pending.requestIds.has(requestId)) {
             pending.requestIds.delete(requestId);
+
             if (pending.requestIds.size === 0) {
               pending.release();
               pendingReorderRef.current = null;
+
               if (pending.overlapped && isCurrentGame(gameId)) {
                 const controller = new AbortController();
                 recoveryRef.current = controller;
                 const recoveryRequestId = requestIdRef.current;
                 const { queryKey } = gameQueries.roster(gameId);
+
                 const recover = async (): Promise<void> => {
                   try {
                     while (
@@ -406,6 +462,7 @@ export function useRoster(
                       const version = queryClient.getQueryState(queryKey)?.dataUpdateCount;
                       const streamVersion = streamVersionRef.current;
                       const roster = await readRoster(gameId, controller.signal);
+
                       if (
                         controller.signal.aborted ||
                         !isCurrentGame(gameId) ||
@@ -414,9 +471,11 @@ export function useRoster(
                       ) {
                         return;
                       }
+
                       if (queryClient.getQueryState(queryKey)?.dataUpdateCount !== version) {
                         continue;
                       }
+
                       const current = queryClient.getQueryData(queryKey) ?? NO_PLAYERS;
                       writeRoster(
                         gameId,
@@ -424,6 +483,7 @@ export function useRoster(
                           ? roster
                           : mergeRosterOrder(roster, current),
                       );
+
                       return;
                     }
                   } catch (error: unknown) {
@@ -442,10 +502,12 @@ export function useRoster(
                     }
                   }
                 };
+
                 void recover();
               }
             }
           }
+
           if (result.status !== "success" && result.status !== "stale") {
             onError(
               toUserErrorMessage(result.error, "Could not update player order. Please try again."),

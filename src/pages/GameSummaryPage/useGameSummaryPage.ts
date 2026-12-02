@@ -31,14 +31,17 @@ const LEAVE_OLD_GAME_DELAY_MS = 2_000;
 export function useGameSummaryPage(): UseGameSummaryPageResult {
   const navigate = useNavigate();
   const { id: summaryGameIdParam } = useParams<{ id?: string }>();
+
   const [actionErrorState, setActionErrorState] = useState<{
     gameId: number | null;
     message: string;
   } | null>(null);
+
   const [pendingGameId, setPendingGameId] = useState<number | null>(null);
   const [releasedGameId, setReleasedGameId] = useState<number | null>(null);
   // Synchronous, so a second tap before the next render finds the lock taken.
   const actionInFlightRef = useRef<{ gameId: number; active: boolean } | null>(null);
+
   // `lobbyGameId` is set when the page leaves for a rematch lobby the server created but did
   // not start; the client state moves to that lobby only when the page leaves.
   const [leaveState, setLeaveState] = useState<{
@@ -57,6 +60,7 @@ export function useGameSummaryPage(): UseGameSummaryPageResult {
       setLeaveState(null);
       setActionErrorState(null);
       const owner = actionInFlightRef.current;
+
       if (owner?.gameId === finishedGameIdFromRoute) {
         owner.active = false;
         actionInFlightRef.current = null;
@@ -73,6 +77,7 @@ export function useGameSummaryPage(): UseGameSummaryPageResult {
   // An action error belongs to the game it happened on, so it never follows a route change.
   const actionError =
     actionErrorState?.gameId === finishedGameIdFromRoute ? actionErrorState.message : null;
+
   const setActionError = useCallback(
     (message: string | null): void => {
       setActionErrorState(message === null ? null : { gameId: finishedGameIdFromRoute, message });
@@ -82,10 +87,12 @@ export function useGameSummaryPage(): UseGameSummaryPageResult {
 
   const isRouteGameQueryEnabled =
     finishedGameIdFromRoute !== null && finishedGameIdFromRoute !== releasedGameId;
+
   const summaryQuery = useQuery({
     ...gameQueries.finishedStandings(finishedGameIdFromRoute ?? 0),
     enabled: isRouteGameQueryEnabled,
   });
+
   const { refetch } = summaryQuery;
 
   const error =
@@ -103,14 +110,17 @@ export function useGameSummaryPage(): UseGameSummaryPageResult {
     if (leavePath === null) {
       return;
     }
+
     const timer = window.setTimeout(() => {
       // Released only now: the summary keeps its standings on screen until the page leaves.
       if (leaveLobbyGameId !== null && finishedGameIdFromRoute !== null) {
         setReleasedGameId(finishedGameIdFromRoute);
         enterRematchLobby(finishedGameIdFromRoute, leaveLobbyGameId);
       }
+
       void navigate(leavePath, { replace: true });
     }, LEAVE_OLD_GAME_DELAY_MS);
+
     return () => window.clearTimeout(timer);
   }, [finishedGameIdFromRoute, leaveLobbyGameId, leavePath, navigate]);
 
@@ -124,19 +134,23 @@ export function useGameSummaryPage(): UseGameSummaryPageResult {
       if (finishedGameIdFromRoute === null || actionInFlightRef.current !== null) {
         return;
       }
+
       const owner = { gameId: finishedGameIdFromRoute, active: true };
       actionInFlightRef.current = owner;
       setPendingGameId(finishedGameIdFromRoute);
       setActionError(null);
       const outcome = await runSummaryAction(action, finishedGameIdFromRoute, () => owner.active);
+
       if (!owner.active) {
         return;
       }
+
       if (outcome.kind === "navigate") {
         setReleasedGameId(finishedGameIdFromRoute);
         void navigate(outcome.path);
       } else {
         setActionError(outcome.message);
+
         if (outcome.kind === "leave") {
           setLeaveState({
             gameId: finishedGameIdFromRoute,

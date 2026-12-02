@@ -20,6 +20,7 @@ const BUST_ICON = <img src={bustIconX} alt="Bust icon" />;
 // CircularXX digits sit lower than its capitals, so the D/T ring letter is scaled to digit height.
 function renderSuggestion(label: string): React.ReactNode {
   const ring = /^[DT]/.test(label) ? label.slice(0, 1) : "";
+
   return (
     <span className={styles.suggestion}>
       {ring ? <span className={styles.suggestionRing}>{ring}</span> : null}
@@ -32,12 +33,15 @@ function renderSlotContent(slot: ThrowSlot): React.ReactNode {
   if (slot.kind === "value") {
     return slot.label;
   }
+
   if (slot.kind === "suggestion") {
     return renderSuggestion(slot.label);
   }
+
   if (slot.kind === "bust-icon") {
     return BUST_ICON;
   }
+
   return null;
 }
 
@@ -52,6 +56,7 @@ function GamePlayerItem({
   itemRef,
 }: GamePlayerItemProps): React.JSX.Element {
   const [slot1, slot2, slot3] = throwSlots;
+
   const suggestion = throwSlots
     .filter((slot) => slot.kind === "suggestion")
     .map((slot) => slot.label);

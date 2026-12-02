@@ -34,9 +34,11 @@ function ProtectedRoutes({
     if (pathname === ROUTES.start() || pathname.startsWith(ROUTES.start() + "/")) {
       return <StartPageSkeleton />;
     }
+
     if (pathname === ROUTES.joined || pathname.startsWith(ROUTES.joined + "/")) {
       return <LoginSuccessSkeleton />;
     }
+
     return <UniversalSkeleton />;
   }
 

@@ -3,6 +3,7 @@ import { FakeEventSource } from "@/test/FakeEventSource";
 
 vi.mock("react-router-dom", async (importOriginal) => {
   const original = await importOriginal<typeof import("react-router-dom")>();
+
   return {
     ...original,
     useRevalidator: () => ({ revalidate: vi.fn(), state: "idle" }),

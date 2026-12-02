@@ -40,16 +40,19 @@ export function useStartPage(): UseStartPageResult {
   const gameId = useMemo(() => parseRouteGameId(gameIdParam), [gameIdParam]);
   const [pageError, setPageError] = useState<string | null>(null);
   const clearPageError = useCallback((): void => setPageError(null), []);
+
   const { seats, add, remove, reorder } = useRoster(gameId, {
     onStreamClosed: revalidate,
     onError: setPageError,
   });
+
   const create = useCreateStartFlow({
     gameId,
     invitationGameId: invitation?.gameId,
     navigate,
     setPageError,
   });
+
   const guest = useGuestFlow({
     gameId,
     playerCount: seats.length,
@@ -59,6 +62,7 @@ export function useStartPage(): UseStartPageResult {
   // The loader can send /start/10 to /start (a finished or aborted game) without remounting the
   // page. A message about the old game must not stay on the new route.
   const [shownGameId, setShownGameId] = useState(gameId);
+
   if (shownGameId !== gameId) {
     setShownGameId(gameId);
     clearPageError();

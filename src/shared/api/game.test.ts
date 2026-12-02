@@ -386,6 +386,7 @@ describe("game api contract payloads", () => {
     it("returns the contract examples of TabletGameResponseDto", async () => {
       const started = { game: { id: 57, status: "started" }, lastFinishedGameId: 56 };
       const none = { game: null, lastFinishedGameId: 56 };
+
       const get = vi
         .spyOn(apiClient, "get")
         .mockImplementationOnce(respondWith(started))
@@ -414,6 +415,7 @@ describe("game api contract payloads", () => {
         tripleOut: false,
         status: "lobby",
       };
+
       vi.spyOn(apiClient, "patch").mockImplementationOnce(respondWith(settingsResponse));
 
       await expect(updateGameSettings(42, { doubleOut: true, tripleOut: false })).resolves.toEqual(

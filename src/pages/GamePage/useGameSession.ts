@@ -18,6 +18,7 @@ import {
 } from "./lib/gameSession.logic";
 
 type Session = ReturnType<typeof createGameSession>;
+
 interface UseGameSessionResult {
   view: GameSessionView;
   commands: Pick<
@@ -31,6 +32,7 @@ interface UseGameSessionResult {
     | "updateSettings"
   >;
 }
+
 const emptyView: GameSessionView = {
   status: "idle",
   canThrow: false,
@@ -61,18 +63,22 @@ export function useGameSession(gameId: number | null): UseGameSessionResult {
   useEffect(() => {
     const cached = $gameData.get();
     const cachedGame = cached?.id === gameId && cached.status !== "finished" ? cached : null;
+
     if (cachedGame === null) {
       resetGameStore();
     }
+
     if (gameId === null) {
       return;
     }
+
     const transport: GameSessionTransport = {
       loadGame: getGameThrows,
       recordThrow,
       undoLastThrow,
       finishGame,
     };
+
     const session = createGameSession({
       gameId,
       cachedGame,
@@ -86,14 +92,17 @@ export function useGameSession(gameId: number | null): UseGameSessionResult {
         queryClient.setQueryData(queryKey, summary);
       },
     });
+
     sessionRef.current = session;
     const unsubscribe = session.subscribe(() => setView(session.getView()));
+
     return () => {
       unsubscribe();
       session.dispose();
       sessionRef.current = null;
     };
   }, [gameId, queryClient]);
+
   return {
     view: gameId === null ? { ...emptyView, isLoading: false } : view,
     commands: {

@@ -40,9 +40,11 @@ test.describe("Registration after scanning an invitation", () => {
 
     await expect(page).toHaveURL("/joined");
     await expect(page.getByRole("heading", { name: /Joined game/ })).toBeVisible();
+
     const storedGameId = await page.evaluate(() =>
       window.sessionStorage.getItem("darts_current_game_id"),
     );
+
     expect(storedGameId).toBe(String(REMEMBERED_PLAYER_JOINED_RESPONSE.gameId));
   });
 

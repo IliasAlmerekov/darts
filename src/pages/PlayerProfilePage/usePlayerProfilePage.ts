@@ -29,6 +29,7 @@ export function usePlayerProfilePage(): UsePlayerProfilePageResult {
     setSearchParams(
       (params) => {
         params.set("tab", tab);
+
         return params;
       },
       { replace: true },

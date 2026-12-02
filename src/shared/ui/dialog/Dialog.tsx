@@ -52,6 +52,7 @@ function Dialog({
       if (event.key === "Escape") {
         event.preventDefault();
         onClose?.();
+
         return;
       }
 
@@ -60,36 +61,44 @@ function Dialog({
       }
 
       const dialogElement = dialogRef.current;
+
       if (!dialogElement) {
         return;
       }
 
       const focusableElements = getFocusableElements(dialogElement);
+
       if (focusableElements.length === 0) {
         event.preventDefault();
         dialogElement.focus();
+
         return;
       }
 
       const firstFocusableElement = focusableElements[0] ?? dialogElement;
       const lastFocusableElement = focusableElements[focusableElements.length - 1] ?? dialogElement;
+
       const activeElement =
         document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
       const isFocusInsideDialog = activeElement ? dialogElement.contains(activeElement) : false;
 
       if (!isFocusInsideDialog) {
         event.preventDefault();
         (event.shiftKey ? lastFocusableElement : firstFocusableElement).focus();
+
         return;
       }
 
       const activeIndex = activeElement ? focusableElements.indexOf(activeElement) : -1;
       const step = event.shiftKey ? -1 : 1;
       const fallbackIndex = event.shiftKey ? focusableElements.length - 1 : 0;
+
       const nextIndex =
         activeIndex === -1
           ? fallbackIndex
           : (activeIndex + step + focusableElements.length) % focusableElements.length;
+
       const nextFocusableElement = focusableElements[nextIndex] ?? dialogElement;
 
       event.preventDefault();
@@ -107,6 +116,7 @@ function Dialog({
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
     const dialogElement = dialogRef.current;
+
     if (!dialogElement) {
       return;
     }
@@ -117,6 +127,7 @@ function Dialog({
 
     return () => {
       const previousActiveElement = previousActiveElementRef.current;
+
       if (previousActiveElement && document.contains(previousActiveElement)) {
         previousActiveElement.focus();
       }

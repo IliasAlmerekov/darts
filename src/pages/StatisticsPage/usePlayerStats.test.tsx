@@ -357,6 +357,7 @@ describe("usePlayerStats", () => {
     let resolve: (value: Awaited<ReturnType<typeof getPlayerStats>>) => void = () => {
       throw new Error("Attempted to resolve promise before it was initialized");
     };
+
     getPlayerStatsMock.mockReturnValue(
       new Promise((res) => {
         resolve = res;

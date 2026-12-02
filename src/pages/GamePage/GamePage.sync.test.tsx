@@ -63,10 +63,12 @@ interface Deferred<T> {
 function createDeferred<T>(): Deferred<T> {
   let resolve!: (value: T) => void;
   let reject!: (cause: unknown) => void;
+
   const promise = new Promise<T>((promiseResolve, promiseReject) => {
     resolve = promiseResolve;
     reject = promiseReject;
   });
+
   return { promise, resolve, reject };
 }
 
@@ -145,6 +147,7 @@ function buildThrowAck(scores: { alice: number; bob: number }): ThrowAckResponse
 
 function buildUndoAck(scores: { alice: number; bob: number }): UndoAckResponse {
   const { type, success, gameId, stateVersion, scoreboardDelta, serverTs } = buildThrowAck(scores);
+
   return { type, success, gameId, stateVersion, scoreboardDelta, serverTs };
 }
 
@@ -179,6 +182,7 @@ function buildWinningAck(): ThrowAckResponse {
     status: "finished",
     currentRound: 1,
   };
+
   return ack;
 }
 
@@ -186,6 +190,7 @@ function buildWinningAck(): ThrowAckResponse {
 function SummaryProbe(): React.JSX.Element {
   const state = v.safeParse(v.object({ finishedGameId: v.number() }), useLocation().state);
   const finishedGameId = state.success ? String(state.output.finishedGameId) : "none";
+
   return <p>Summary page for game {finishedGameId}</p>;
 }
 
@@ -229,6 +234,7 @@ beforeAll(() => {
 afterAll(() => {
   if (originalScrollIntoView !== undefined) {
     HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+
     return;
   }
 
@@ -269,6 +275,7 @@ describe("GamePage throw sync", () => {
     const checkout = createDeferred<ThrowAckResponse>();
     recordThrowMock.mockReturnValueOnce(checkout.promise);
     const twoPlayerGame = buildGame({ alice: 19, bob: 301 });
+
     const game: GameThrowsResponse = {
       ...twoPlayerGame,
       players: [
@@ -276,6 +283,7 @@ describe("GamePage throw sync", () => {
         buildBackendPlayer({ id: 3, name: "Carol", score: 301, position: null }),
       ],
     };
+
     getGameThrowsMock.mockResolvedValue(game);
     await openGame(game);
 
@@ -334,6 +342,7 @@ describe("GamePage throw sync", () => {
     getGameThrowsMock.mockImplementation((id) =>
       Promise.resolve({ ...buildGame({ alice: 19, bob: 301 }), id }),
     );
+
     const router = createMemoryRouter(
       [
         { path: "/game/:id", element: <GamePage /> },
@@ -341,6 +350,7 @@ describe("GamePage throw sync", () => {
       ],
       { initialEntries: [`/game/${GAME_ID}`] },
     );
+
     render(<RouterProvider router={router} />, { wrapper: QueryClientWrapper });
     await screen.findByRole("group", { name: "Alice" });
 
@@ -651,9 +661,11 @@ describe("GamePage settings lock", () => {
     // The server lists the current round in both currentRoundThrows and roundHistory.
     const game = buildGame({ alice: 301, bob: 301 });
     const [alice] = game.players;
+
     if (alice === undefined) {
       throw new Error("Expected Alice");
     }
+
     const miss = { value: 0, isDouble: false, isTriple: false, isBust: false };
     alice.currentRoundThrows = [miss];
     alice.throwsInCurrentRound = 1;
@@ -681,9 +693,11 @@ describe("GamePage settings lock", () => {
   it("disables Settings for a loaded game whose only round was a bust", async () => {
     const game = buildGame({ alice: 301, bob: 301 });
     const [alice] = game.players;
+
     if (alice === undefined) {
       throw new Error("Expected Alice");
     }
+
     alice.roundHistory = [
       { round: 1, throws: [{ value: 20, isDouble: false, isTriple: true, isBust: true }] },
     ];

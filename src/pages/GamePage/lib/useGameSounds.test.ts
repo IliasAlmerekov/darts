@@ -71,6 +71,7 @@ describe("useGameSounds", () => {
 
   it("should not play a sound when it is the first snapshot or data becomes null", () => {
     const initialGame = createGame();
+
     const { rerender } = renderHook<void, SoundsHookProps>(({ game }) => useGameSounds(game), {
       initialProps: { game: null },
     });
@@ -84,6 +85,7 @@ describe("useGameSounds", () => {
 
   it("should play win sound once when the game gets a winner", () => {
     const initialGame = createGame();
+
     const finishedGame = createGame({
       status: "finished",
       winnerId: 2,
@@ -114,6 +116,7 @@ describe("useGameSounds", () => {
         createPlayer({ id: 2, name: "Bob" }),
       ],
     });
+
     const bustGame = createGame({
       players: [
         createPlayer({ id: 1, name: "Alice", isActive: true, isBust: true }),
@@ -146,6 +149,7 @@ describe("useGameSounds", () => {
         createPlayer({ id: 2, name: "Bob" }),
       ],
     });
+
     const updatedGame = createGame({
       currentThrowCount: 2,
       players: [
@@ -184,6 +188,7 @@ describe("useGameSounds", () => {
         createPlayer({ id: 2, name: "Bob", isActive: false }),
       ],
     });
+
     const updatedGame = createGame({
       currentThrowCount: 0,
       activePlayerId: 2,
@@ -224,6 +229,7 @@ describe("useGameSounds", () => {
         createPlayer({ id: 2, name: "Bob" }),
       ],
     });
+
     const correctedGame = createGame({
       currentThrowCount: 2,
       activePlayerId: 1,

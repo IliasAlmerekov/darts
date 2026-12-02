@@ -72,7 +72,9 @@ const undoAckResponseSchema = v.object({
 });
 
 export type ScoreboardDelta = v.InferOutput<typeof scoreboardDeltaSchema>;
+
 export type ThrowAckResponse = v.InferOutput<typeof throwAckResponseSchema>;
+
 export type UndoAckResponse = v.InferOutput<typeof undoAckResponseSchema>;
 
 // A type alias, not an interface: apiClient accepts it as a JsonValue body.

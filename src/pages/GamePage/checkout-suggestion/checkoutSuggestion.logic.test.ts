@@ -20,6 +20,7 @@ const examples: [number, number, GameMode, string[] | null][] = [
   [90, 2, "triple-out", ["T10", "T20"]],
   [2, 3, "triple-out", null],
 ];
+
 describe("checkout suggestion", () => {
   it.each(examples)("scores %i with %i darts in %s", (score, darts, mode, route) => {
     expect(getCheckoutSuggestion(score, darts, mode)).toEqual(route);
@@ -52,6 +53,7 @@ describe("checkout suggestion", () => {
       50,
       ...Array.from({ length: 20 }, (_, i) => (i + 1) * 3),
     ];
+
     for (const mode of ["single-out", "double-out", "triple-out"] as const) {
       const endings =
         mode === "single-out"
@@ -59,7 +61,9 @@ describe("checkout suggestion", () => {
           : mode === "double-out"
             ? [...Array.from({ length: 20 }, (_, i) => (i + 1) * 2), 50]
             : Array.from({ length: 20 }, (_, i) => (i + 1) * 3);
+
       const reachable: Set<number>[] = [new Set(), new Set(endings)];
+
       for (let length = 2; length <= 3; length += 1) {
         const previous = reachable[length - 1] ?? new Set<number>();
         reachable.push(
@@ -74,16 +78,21 @@ describe("checkout suggestion", () => {
           ),
         );
       }
+
       for (let score = 1; score <= 180; score += 1) {
         for (let darts = 1; darts <= 3; darts += 1) {
           const route = getCheckoutSuggestion(score, darts, mode);
+
           const shortest = [1, 2, 3].find(
             (length) => length <= darts && reachable[length]?.has(score),
           );
+
           expect(route?.length).toBe(shortest);
+
           if (!route) {
             continue;
           }
+
           let left = score;
           route.forEach((label, index) => {
             const ring = label.startsWith("D")
@@ -91,13 +100,16 @@ describe("checkout suggestion", () => {
               : label.startsWith("T")
                 ? "triple"
                 : "single";
+
             const number = Number(label.replace(/^[DT]/, ""));
             const points = number * (ring === "double" ? 2 : ring === "triple" ? 3 : 1);
             left -= points;
+
             if (index < route.length - 1) {
               expect(left).toBeGreaterThan(0);
               expect(mode !== "single-out" && left === 1).toBe(false);
               expect(mode === "triple-out" && left === 2).toBe(false);
+
               if (points <= 20 || points === 25) {
                 expect(ring).toBe("single");
               }

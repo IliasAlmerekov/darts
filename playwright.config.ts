@@ -18,13 +18,16 @@ if (existsSync(".env.local")) {
 // container on :5173 serves the main checkout, so a worktree runs its own Vite on :5174 and
 // never reuses a running server: a busy port fails the run instead of testing another branch.
 const isLinkedWorktree = existsSync(".git") && statSync(".git").isFile();
+
 const baseURL =
   process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${isLinkedWorktree ? 5174 : 5173}`;
+
 const baseUrlParts = new URL(baseURL);
 const devServerHost = baseUrlParts.hostname;
 const devServerPort = baseUrlParts.port || (baseUrlParts.protocol === "https:" ? "443" : "80");
 const ciWorkersRaw = process.env.PLAYWRIGHT_WORKERS;
 const ciWorkers = ciWorkersRaw === undefined ? 2 : Number.parseInt(ciWorkersRaw, 10);
+
 const workers =
   process.env.CI && Number.isFinite(ciWorkers) && ciWorkers > 0 ? ciWorkers : undefined;
 

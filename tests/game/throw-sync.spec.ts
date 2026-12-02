@@ -49,6 +49,7 @@ function gameState(gameId: number, scores: PlayerScore[]): GameThrowsResponse {
 
 function serverState(gameId: number, scores: PlayerScore[], finished = false): GameThrowsResponse {
   const state = gameState(gameId, scores);
+
   return {
     ...state,
     status: finished ? "finished" : "started",
@@ -69,6 +70,7 @@ async function installScript(
   const backend = createScriptedGameBackend();
   backend.loads.push(initial);
   await installScriptedTransportRoutes(page, gameId, backend, onThrow);
+
   return backend;
 }
 
@@ -113,12 +115,14 @@ test.describe("Throw sync on the game page", () => {
     const gameId = 1;
     await mockAdminSession(page);
     const answerTabletGame = await mockTabletGame(page, startedTabletGame(gameId));
+
     const backend = await installScript(
       page,
       gameId,
       gameState(gameId, playerScores(20, 301)),
       () => answerTabletGame({ game: null, lastFinishedGameId: gameId }),
     );
+
     backend.throws.push(serverState(gameId, playerScores(0, 301, "Bob"), true));
     await mockGameSettings(page, gameId);
     await mockFinishedGame(page, gameId);
@@ -141,10 +145,12 @@ test.describe("Throw sync on the game page", () => {
   // #395: the first checkout's overlay ends the game on the server.
   test.describe("Finish game in the finish overlay", () => {
     const gameId = 1;
+
     const threePlayers = (alice: number, active: "Alice" | "Bob"): PlayerScore[] => [
       ...playerScores(alice, 301, active),
       { ...CARA, score: 301, isActive: false },
     ];
+
     const finishOverlay = (page: Page): Locator =>
       page.getByRole("dialog", { name: "Player Finished!" });
 
@@ -160,9 +166,11 @@ test.describe("Throw sync on the game page", () => {
     }) => {
       const answerTabletGame = await mockTabletGame(page, startedTabletGame(gameId));
       let releaseThrow!: () => void;
+
       const throwReleased = new Promise<void>((resolve) => {
         releaseThrow = resolve;
       });
+
       backend.throws.push(throwReleased.then(() => serverState(gameId, threePlayers(0, "Bob"))));
       backend.finishes.push([
         {
@@ -241,9 +249,11 @@ test.describe("Throw sync on the game page", () => {
     const backend = await installScript(page, 1, gameState(1, playerScores(301, 301)));
     await installScript(page, 2, gameState(2, playerScores(301, 301)));
     let releaseThrow!: () => void;
+
     const throwReleased = new Promise<void>((resolve) => {
       releaseThrow = resolve;
     });
+
     backend.throws.push(throwReleased.then(() => serverState(1, playerScores(281, 301))));
 
     await page.goto("/game/1");
@@ -299,10 +309,12 @@ test.describe("Throw sync on the game page", () => {
     await mockAdminSession(page);
     await mockTabletGame(page, startedTabletGame(gameId));
     const backend = await installScript(page, gameId, gameState(gameId, playerScores(301, 301)));
+
     const delayed = (state: GameThrowsResponse): Promise<GameThrowsResponse> =>
       new Promise((resolve) => {
         setTimeout(() => resolve(state), delayMs);
       });
+
     backend.throws.push(...acks.map((scores) => () => delayed(serverState(gameId, scores))));
     backend.undos.push(() => delayed(serverState(gameId, playerScores(261, 301))));
 

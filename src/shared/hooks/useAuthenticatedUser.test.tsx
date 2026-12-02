@@ -43,6 +43,7 @@ function buildAuthenticatedUser(overrides: Partial<AuthenticatedUser> = {}): Aut
 
 function createDeferredAuth(): DeferredAuth {
   let resolvePromise: (value: AuthenticatedUser | null) => void = () => {};
+
   const promise = new Promise<AuthenticatedUser | null>((resolve) => {
     resolvePromise = resolve;
   });
@@ -110,6 +111,7 @@ describe("useAuthenticatedUser", () => {
     getAuthenticatedUserMock.mockImplementation(
       (options?: { signal?: AbortSignal; timeoutMs?: number }) => {
         capturedSignal = options?.signal;
+
         return deferred.promise;
       },
     );

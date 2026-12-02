@@ -24,6 +24,7 @@ function ViewToggleButton(): React.JSX.Element {
       : matchPath(ROUTES.statistics, location.pathname) !== null
         ? "players"
         : null;
+
   const [preview, setPreview] = useState<Preview | null>(null);
   const timerRef = useRef<number | null>(null);
 
@@ -31,6 +32,7 @@ function ViewToggleButton(): React.JSX.Element {
   if (preview !== null && preview.pathname !== location.pathname) {
     setPreview(null);
   }
+
   const displayedView = preview?.view ?? activeView ?? "players";
 
   // The cleanup runs on every route change and on unmount, and cancels the pending navigation.
@@ -51,6 +53,7 @@ function ViewToggleButton(): React.JSX.Element {
       }
 
       event.preventDefault();
+
       if (targetView === activeView) {
         return;
       }

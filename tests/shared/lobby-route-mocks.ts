@@ -49,6 +49,7 @@ function matchPath(pattern: RegExp): (url: URL) => boolean {
  */
 function nextPosition(players: LobbyPlayer[]): number {
   const positions = players.flatMap(({ position }) => (position === null ? [] : [position]));
+
   return positions.length > 0 ? Math.max(...positions) + 1 : players.length + 1;
 }
 
@@ -83,9 +84,11 @@ export async function mockLobbyApi(page: Page): Promise<void> {
 
   await page.route(matchPath(/^\/api\/room\/create$/), async (route) => {
     const patch = v.safeParse(lobbySettingsPatchSchema, route.request().postDataJSON());
+
     if (patch.success) {
       settings = { ...settings, ...patch.output };
     }
+
     await fulfillJson(route, { success: true, gameId: DEFAULT_LOBBY_GAME_ID });
   });
 
@@ -124,6 +127,7 @@ data: ${JSON.stringify({ players })}
   await page.route(matchPath(/^\/api\/room\/\d+\/guest$/), async (route) => {
     const guest = v.safeParse(guestRequestSchema, route.request().postDataJSON());
     const name = guest.success ? guest.output.username : "Guest";
+
     const player: LobbyPlayer = {
       id: FIRST_GUEST_PLAYER_ID + players.length,
       name,
@@ -136,6 +140,7 @@ data: ${JSON.stringify({ players })}
       currentRoundThrows: [],
       roundHistory: [],
     };
+
     players.push(player);
     await fulfillJson(route, {
       success: true,
@@ -145,24 +150,30 @@ data: ${JSON.stringify({ players })}
 
   await page.route(matchPath(/^\/api\/room\/\d+\/positions$/), async (route) => {
     const request = v.safeParse(positionsRequestSchema, route.request().postDataJSON());
+
     if (request.success) {
       // Keep the new order, so a later game read or stream event does not undo the reorder.
       for (const entry of request.output.positions) {
         const player = players.find((candidate) => candidate.id === entry.playerId);
+
         if (player) {
           player.position = entry.position;
         }
       }
+
       players.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
     }
+
     await fulfillJson(route, { success: true });
   });
 
   await page.route(matchPath(/^\/api\/game\/\d+\/settings$/), async (route) => {
     const patch = v.safeParse(lobbySettingsPatchSchema, route.request().postDataJSON());
+
     if (route.request().method() === "PATCH" && patch.success) {
       settings = { ...settings, ...patch.output };
     }
+
     const gameId = Number(new URL(route.request().url()).pathname.split("/").at(-2));
     await fulfillJson(route, { gameId, ...settings, status });
   });

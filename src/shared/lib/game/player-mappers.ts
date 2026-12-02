@@ -7,12 +7,15 @@ function mapThrowsToRound(throws: BackendRoundHistory["throws"]): UIRound {
 
   if (throw1) {
     round.throw1 = throw1.value;
+
     if (throw1.isBust !== undefined) {
       round.throw1IsBust = throw1.isBust;
     }
+
     if (throw1.isDouble) {
       round.throw1IsDouble = true;
     }
+
     if (throw1.isTriple) {
       round.throw1IsTriple = true;
     }
@@ -20,12 +23,15 @@ function mapThrowsToRound(throws: BackendRoundHistory["throws"]): UIRound {
 
   if (throw2) {
     round.throw2 = throw2.value;
+
     if (throw2.isBust !== undefined) {
       round.throw2IsBust = throw2.isBust;
     }
+
     if (throw2.isDouble) {
       round.throw2IsDouble = true;
     }
+
     if (throw2.isTriple) {
       round.throw2IsTriple = true;
     }
@@ -33,12 +39,15 @@ function mapThrowsToRound(throws: BackendRoundHistory["throws"]): UIRound {
 
   if (throw3) {
     round.throw3 = throw3.value;
+
     if (throw3.isBust !== undefined) {
       round.throw3IsBust = throw3.isBust;
     }
+
     if (throw3.isDouble) {
       round.throw3IsDouble = true;
     }
+
     if (throw3.isTriple) {
       round.throw3IsTriple = true;
     }
@@ -64,6 +73,7 @@ function mapRoundHistory(roundHistory: BackendRoundHistory[]): UIRound[] {
 
     const roundNumber =
       roundData.round !== undefined && roundData.round > 0 ? roundData.round : index + 1;
+
     rounds[roundNumber - 1] = mappedRound;
   });
 
@@ -96,6 +106,7 @@ function mapPlayerToUI(
 ): UIPlayer {
   const rounds = mapRoundHistory(player.roundHistory);
   const currentRoundData = mapCurrentRound(player.currentRoundThrows);
+
   const shouldPlaceCurrentRound =
     currentRoundNumber !== undefined && currentRoundNumber > 0 && hasAnyThrow(currentRoundData);
 
@@ -134,12 +145,15 @@ export function getFinishedPlayers(players: UIPlayer[]): UIPlayer[] {
       ) {
         return 0;
       }
+
       if (a.placement === null || a.placement === undefined) {
         return 1;
       }
+
       if (b.placement === null || b.placement === undefined) {
         return -1;
       }
+
       return a.placement - b.placement;
     });
 }

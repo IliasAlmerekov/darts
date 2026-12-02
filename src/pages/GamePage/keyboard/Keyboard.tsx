@@ -22,29 +22,34 @@ function KeyboardComponent({ onThrow, disabled }: KeyboardProps): React.JSX.Elem
     if (disabled) {
       return;
     }
+
     unlockSounds();
 
     if (btn === "Double") {
       setDoubleNext((prev) => !prev);
       setTripleNext(false);
+
       return;
     }
 
     if (btn === "Triple") {
       setTripleNext((prev) => !prev);
       setDoubleNext(false);
+
       return;
     }
 
     if (doubleNext) {
       onThrow(`D${btn}`);
       setDoubleNext(false);
+
       return;
     }
 
     if (tripleNext) {
       onThrow(`T${btn}`);
       setTripleNext(false);
+
       return;
     }
 
