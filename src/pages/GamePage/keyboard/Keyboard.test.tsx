@@ -2,31 +2,59 @@
 
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as soundPlayer from "@/shared/services/browser/soundPlayer";
-import { Keyboard } from "./Keyboard";
+import type { Keyboard as KeyboardComponent } from "./Keyboard";
+
+interface RecordedAudio {
+  src: string;
+  volume: number;
+  plays: number;
+}
 
 describe("Keyboard", () => {
-  let unlockSoundsMock: ReturnType<typeof vi.spyOn>;
-  beforeEach(() => {
-    vi.restoreAllMocks();
-    unlockSoundsMock = vi.spyOn(soundPlayer, "unlockSounds");
-    soundPlayer.setSoundEnabled(true);
+  let Keyboard: typeof KeyboardComponent;
+  let audios: RecordedAudio[];
+
+  beforeEach(async () => {
+    audios = [];
     vi.stubGlobal(
       "Audio",
       class {
-        volume = 0;
+        readonly recorded: RecordedAudio;
         currentTime = 0;
+
+        constructor(src: string) {
+          this.recorded = { src, volume: 1, plays: 0 };
+          audios.push(this.recorded);
+        }
+
+        set volume(value: number) {
+          this.recorded.volume = value;
+        }
+
         play() {
+          this.recorded.plays += 1;
+
           return Promise.resolve();
         }
+
         pause() {}
       },
     );
+    // soundPlayer unlocks audio once per page load, so every test gets a fresh module.
+    vi.resetModules();
+    const soundPlayer = await import("@/shared/services/browser/soundPlayer");
+    soundPlayer.setSoundEnabled(true);
+    ({ Keyboard } = await import("./Keyboard"));
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
+
+  /** The silent play that soundPlayer runs on the first tap to satisfy autoplay rules. */
+  function expectAudioUnlockedOnce(): void {
+    expect(audios).toEqual([{ src: "/sounds/throw-sound.mp3", volume: 0, plays: 1 }]);
+  }
 
   it("should send a doubled score and reset the toggle when double mode is active", () => {
     const onThrow = vi.fn();
@@ -39,7 +67,7 @@ describe("Keyboard", () => {
     expect(screen.getByRole("button", { name: "Double" }).getAttribute("aria-pressed")).toBe(
       "false",
     );
-    expect(unlockSoundsMock).toHaveBeenCalledTimes(2);
+    expectAudioUnlockedOnce();
   });
 
   it("should switch to triple mode and disable unsupported targets when triple is toggled after double", () => {
@@ -70,7 +98,7 @@ describe("Keyboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "18" }));
 
     expect(onThrow).toHaveBeenCalledWith(18);
-    expect(unlockSoundsMock).toHaveBeenCalledTimes(1);
+    expectAudioUnlockedOnce();
   });
 
   it("should do nothing when the keyboard is disabled", () => {
@@ -81,6 +109,6 @@ describe("Keyboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "20" }));
 
     expect(onThrow).not.toHaveBeenCalled();
-    expect(unlockSoundsMock).not.toHaveBeenCalled();
+    expect(audios).toEqual([]);
   });
 });
