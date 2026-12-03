@@ -702,6 +702,7 @@ describe("PlayerProfilePage", () => {
 
   it("opens a sector's card on click, with the hits of the selected games", async () => {
     renderPage();
+    await settleProfile();
     await screen.findByRole("group", { name: "Dartboard heatmap of all games" });
 
     const sector = screen.getByRole("button", { name: "Sector 20" });
