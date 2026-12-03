@@ -44,6 +44,7 @@ const logoutResponse = vi.fn<() => Promise<void>>();
 let getPlayerProfile: ReturnType<typeof vi.spyOn>;
 let logout: ReturnType<typeof vi.spyOn>;
 let initialUser: AuthenticatedUser;
+let fetchStub: ReturnType<typeof createFetchStub>;
 
 type Router = ReturnType<typeof createMemoryRouter>;
 
@@ -179,7 +180,7 @@ describe("PlayerProfilePage", () => {
     getPlayerProfile = vi.spyOn(playerApi, "getPlayerProfile");
     logout = vi.spyOn(authApi, "logout");
     vi.spyOn(clientLogger, "error").mockImplementation(() => {});
-    const fetchStub = createFetchStub();
+    fetchStub = createFetchStub();
     vi.stubGlobal("fetch", fetchStub.fetch);
     fetchStub.respond("GET", "/api/player/profile", async () => {
       try {
@@ -872,7 +873,8 @@ describe("PlayerProfilePage", () => {
   });
 
   it("shows the fallback message for a plain Error", async () => {
-    vi.spyOn(playerApi, "getPlayerProfile").mockRejectedValueOnce(new Error("boom"));
+    // A body that fails the profile schema makes the client throw ApiValidationError, a plain Error.
+    fetchStub.respond("GET", "/api/player/profile", { body: { unexpected: true } });
 
     renderPage();
 
