@@ -97,10 +97,6 @@ const rules = {
   ),
 
   // typescript.md
-  "no-chained-as": selectorRule(
-    ["TSAsExpression > TSAsExpression.expression"],
-    "Do not chain `as X as Y`. Narrow the value or validate it at runtime (docs/convention/typescript.md, Forbidden).",
-  ),
   "no-as-unknown": selectorRule(
     ["TSAsExpression > TSUnknownKeyword.typeAnnotation"],
     "Do not cast to unknown in production code. Validate the value at runtime instead (docs/convention/typescript.md, Forbidden).",

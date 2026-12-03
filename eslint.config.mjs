@@ -343,6 +343,7 @@ export default [
     plugins: { "anti-slop": antiSlop },
     rules: {
       "anti-slop/no-array-filter-map": "error",
+      "anti-slop/no-chained-type-assertions": "error",
       "anti-slop/no-conditional-empty-object-spread": "error",
       "anti-slop/no-known-value-widening": "error",
       "anti-slop/no-module-mocking": "error",
@@ -378,7 +379,6 @@ export default [
       "conventions/no-ui-deep-import": "error",
       "conventions/no-types-deep-import": "error",
       "conventions/no-test-support-import": "error",
-      "conventions/no-chained-as": "error",
       "conventions/no-as-unknown": "error",
       "conventions/no-global-jsx": "error",
       "conventions/no-react-fc": "error",
