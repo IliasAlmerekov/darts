@@ -4,10 +4,11 @@ import { FakeEventSource } from "@/test/FakeEventSource";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { createFetchStub } from "@/test/fetchStub";
+import { settleQueries } from "@/test/settleQueries";
 import { createMockResponse } from "@/shared/api/test-utils";
 import type { GameThrowsResponse, GameSettingsResponse } from "@/shared/api/game";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { createQueryClient } from "@/shared/query/queryClient";
 import { queryClient } from "@/shared/query/queryClient";
 import StartPage from "./StartPage";
@@ -41,13 +42,16 @@ class MockAudio {
 // Helpers
 // ---------------------------------------------------------------------------
 
-// shortcut: waits on lobby players allow 3000 ms because the full parallel suite can delay
-// the mocked lobby fetch past Testing Library's 1000 ms default. Move to a global
-// `asyncUtilTimeout` once other test files flake on the same default.
-const LOBBY_LOAD_TIMEOUT_MS = 3000;
+// The query client of the last renderStartPage call, which findSeat waits on.
+let currentClient: QueryClient | null = null;
 
-function findSeat(name: string): Promise<HTMLElement> {
-  return screen.findByText(name, undefined, { timeout: LOBBY_LOAD_TIMEOUT_MS });
+/** Waits in `act` until the lobby players answered, then finds the seat of `name` (#552). */
+async function findSeat(name: string): Promise<HTMLElement> {
+  if (currentClient !== null) {
+    await settleQueries(currentClient);
+  }
+
+  return screen.findByText(name);
 }
 
 function renderStartPage(path: string): void {
@@ -55,8 +59,11 @@ function renderStartPage(path: string): void {
     initialEntries: [path],
   });
 
+  const client = createQueryClient();
+  currentClient = client;
+
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
@@ -68,6 +75,7 @@ function renderStartPage(path: string): void {
 
 describe("StartPage", () => {
   beforeEach(() => {
+    currentClient = null;
     vi.clearAllMocks();
     FakeEventSource.last = null;
     sessionStorage.clear();
