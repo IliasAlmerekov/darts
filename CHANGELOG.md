@@ -25,6 +25,7 @@ and this project does **not** yet follow [Semantic Versioning](https://semver.or
 
 ### Fixed
 
+- Tests: the games overview page tests wait in `act()` until the router's loader finishes (`src/test/settleRouter.ts`) before they query the page, so a slow first render under a busy CPU no longer runs out the 1-second `findBy` timeout (#546)
 - Tests: the keyboard reorder spec waits until dnd-kit binds its keydown listener, a `setTimeout(0)` after the pick-up, before it presses Arrow Down. In CI it sometimes pressed the key too early and passed only on retry (#547)
 - Tests: the Public profile and tablet game gate render tests wait in `act()` until the router's loaders finish (`src/test/settleRouter.ts`), so a slow first render under a busy CPU no longer runs out the 1-second `findBy` timeout (#532)
 
