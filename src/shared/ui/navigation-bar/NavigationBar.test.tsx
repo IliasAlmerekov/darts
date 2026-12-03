@@ -19,7 +19,7 @@ function LocationProbe(): React.JSX.Element {
       screen
         .getAllByRole("link")
         .filter((link) => link.classList.contains(styles.active ?? ""))
-        .map((link) => link.textContent ?? "")
+        .map((link) => link.textContent)
         .join(","),
     );
   }, [location.pathname]);
@@ -186,7 +186,7 @@ describe("NavigationBar", () => {
       const gameLink = screen.getByRole("link", { name: "Game" });
       const click = new MouseEvent("click", { bubbles: true, cancelable: true, ...init });
       // jsdom cannot open new tabs, so swallow the native default after React has seen the event.
-      const allowedByApp = vi.fn((event: Event) => event.defaultPrevented === false);
+      const allowedByApp = vi.fn((event: Event) => !event.defaultPrevented);
       document.addEventListener(
         "click",
         (event) => {

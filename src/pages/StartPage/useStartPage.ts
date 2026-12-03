@@ -39,7 +39,10 @@ export function useStartPage(): UseStartPageResult {
 
   const gameId = useMemo(() => parseRouteGameId(gameIdParam), [gameIdParam]);
   const [pageError, setPageError] = useState<string | null>(null);
-  const clearPageError = useCallback((): void => setPageError(null), []);
+
+  const clearPageError = useCallback((): void => {
+    setPageError(null);
+  }, []);
 
   const { seats, add, remove, reorder } = useRoster(gameId, {
     onStreamClosed: revalidate,

@@ -85,7 +85,9 @@ function ViewToggleButton(): React.JSX.Element {
         className={clsx(styles.viewButton, {
           [styles.activeBtn ?? ""]: displayedView === "players",
         })}
-        onClick={(event) => handleSwitch(event, "players")}
+        onClick={(event) => {
+          handleSwitch(event, "players");
+        }}
       >
         Players
       </Link>
@@ -95,7 +97,9 @@ function ViewToggleButton(): React.JSX.Element {
         className={clsx(styles.viewButton, {
           [styles.activeBtn ?? ""]: displayedView === "games",
         })}
-        onClick={(event) => handleSwitch(event, "games")}
+        onClick={(event) => {
+          handleSwitch(event, "games");
+        }}
       >
         Games
       </Link>

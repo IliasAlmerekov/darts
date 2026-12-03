@@ -11,6 +11,12 @@ export function rejectOnAbort(signal: AbortSignal): Promise<never> {
       return;
     }
 
-    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    signal.addEventListener(
+      "abort",
+      () => {
+        reject(signal.reason);
+      },
+      { once: true },
+    );
   });
 }

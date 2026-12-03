@@ -214,7 +214,7 @@ describe("useLoginPage", () => {
             answerSessionCheck = resolve;
           }),
       );
-      const sessionCheck = queryClient.prefetchQuery(authQueries.me());
+      const sessionCheck = queryClient.query(authQueries.me()).catch(() => undefined);
       expect(getAuthenticatedUserMock).toHaveBeenCalledOnce();
       fetchStub.respond("POST", "/api/login", { body: { ...joinedPlayer } });
 

@@ -620,7 +620,7 @@ describe("useRoster", () => {
     const { result } = renderGamePlayers(5);
     const drag = { active: { id: 2 }, over: { id: 1 } };
     act(() => {
-      result.current.reorder(Number(drag.active.id), Number(drag.over?.id));
+      result.current.reorder(drag.active.id, drag.over.id);
     });
     act(() => {
       FakeEventSource.last?.dispatch(
@@ -704,7 +704,7 @@ describe("useRoster", () => {
     const drag = { active: { id: 2 }, over: { id: 1 } };
     const previousPosts = requestsFor("POST").length;
     await act(async () => {
-      result.current.reorder(Number(drag.active.id), Number(drag.over?.id));
+      result.current.reorder(drag.active.id, drag.over.id);
     });
     expect(requestsFor("POST")).toHaveLength(previousPosts + 1);
   });
@@ -731,7 +731,7 @@ describe("useRoster", () => {
 
     const drag = { active: { id: 20 }, over: { id: 10 } };
     await act(async () => {
-      result.current.reorder(Number(drag.active.id), Number(drag.over?.id));
+      result.current.reorder(drag.active.id, drag.over.id);
     });
     expect(requestsFor("POST")).toEqual(
       expect.arrayContaining([
@@ -1282,14 +1282,14 @@ describe("useRoster", () => {
     const drag = { active: { id: 2 }, over: { id: 1 } };
     postResponse.mockRejectedValueOnce(error);
     await act(async () => {
-      result.current.reorder(Number(drag.active.id), Number(drag.over?.id));
+      result.current.reorder(drag.active.id, drag.over.id);
     });
     await waitFor(() => expect(result.current.seats.map(({ id }) => id)).toEqual([1, 2]));
     expect(onError).toHaveBeenCalledOnce();
     onError.mockClear();
     postResponse.mockReturnValueOnce(pending.promise);
     act(() => {
-      result.current.reorder(Number(drag.active.id), Number(drag.over?.id));
+      result.current.reorder(drag.active.id, drag.over.id);
     });
     rerender({ gameId: 6 });
     await act(async () => {

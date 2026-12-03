@@ -76,7 +76,9 @@ describe("usePlayerStats", () => {
 
   it("reuses a prefetched first page instead of requesting it again", async () => {
     responseForStats.mockResolvedValue({ items: PLAYERS, total: 2 });
-    await queryClient.prefetchQuery(statsQueries.players(INITIAL_PLAYER_STATS_PARAMS));
+    await queryClient
+      .query(statsQueries.players(INITIAL_PLAYER_STATS_PARAMS))
+      .catch(() => undefined);
     expect(getPlayerStatsMock).toHaveBeenCalledTimes(1);
 
     const { result } = renderHook(() => usePlayerStats(INITIAL_PLAYER_STATS_PARAMS), { wrapper });

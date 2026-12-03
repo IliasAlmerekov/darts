@@ -97,7 +97,7 @@ export async function createRoom(payload?: CreateGamePayload): Promise<RoomInvit
       payload.doubleOut !== undefined ||
       payload.tripleOut !== undefined);
 
-  const body = hasPayload && payload ? payload : {};
+  const body = hasPayload ? payload : {};
 
   const room = await apiClient.post(CREATE_ROOM_ENDPOINT, body, {
     validate: createRoomResponseSchema,

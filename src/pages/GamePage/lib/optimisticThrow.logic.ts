@@ -20,12 +20,12 @@ function getSpentPointsInCurrentRound(currentRoundThrows: readonly PlayerThrow[]
 function clonePlayers(players: GameThrowsResponse["players"]): GameThrowsResponse["players"] {
   return players.map((player) => ({
     ...player,
-    currentRoundThrows: (player.currentRoundThrows ?? []).map((currentThrow) => ({
+    currentRoundThrows: player.currentRoundThrows.map((currentThrow) => ({
       ...currentThrow,
     })),
-    roundHistory: (player.roundHistory ?? []).map((round) => ({
+    roundHistory: player.roundHistory.map((round) => ({
       ...round,
-      throws: (round.throws ?? []).map((currentThrow) => ({ ...currentThrow })),
+      throws: round.throws.map((currentThrow) => ({ ...currentThrow })),
     })),
   }));
 }
@@ -135,7 +135,7 @@ export function applyOptimisticThrow(
   };
 
   const currentRoundThrows =
-    activePlayer.throwsInCurrentRound > 0 ? [...(activePlayer.currentRoundThrows ?? [])] : [];
+    activePlayer.throwsInCurrentRound > 0 ? [...activePlayer.currentRoundThrows] : [];
 
   const updatedRoundThrows = [...currentRoundThrows, throwRecord];
   const finalizedRound = { round: currentGameData.currentRound, throws: updatedRoundThrows };
@@ -147,7 +147,7 @@ export function applyOptimisticThrow(
     const spentPoints = getSpentPointsInCurrentRound(currentRoundThrows);
     activePlayer.score += spentPoints;
     activePlayer.isBust = true;
-    activePlayer.roundHistory = [...(activePlayer.roundHistory ?? []), finalizedRound];
+    activePlayer.roundHistory = [...activePlayer.roundHistory, finalizedRound];
     activePlayer.currentRoundThrows = [];
     activePlayer.throwsInCurrentRound = 0;
 
@@ -198,7 +198,7 @@ export function applyOptimisticThrow(
     return updatedState;
   }
 
-  activePlayer.roundHistory = [...(activePlayer.roundHistory ?? []), finalizedRound];
+  activePlayer.roundHistory = [...activePlayer.roundHistory, finalizedRound];
   activePlayer.currentRoundThrows = [];
   activePlayer.throwsInCurrentRound = 0;
 

@@ -8,9 +8,7 @@ function mapThrowsToRound(throws: BackendRoundHistory["throws"]): UIRound {
   if (throw1) {
     round.throw1 = throw1.value;
 
-    if (throw1.isBust !== undefined) {
-      round.throw1IsBust = throw1.isBust;
-    }
+    round.throw1IsBust = throw1.isBust;
 
     if (throw1.isDouble) {
       round.throw1IsDouble = true;
@@ -24,9 +22,7 @@ function mapThrowsToRound(throws: BackendRoundHistory["throws"]): UIRound {
   if (throw2) {
     round.throw2 = throw2.value;
 
-    if (throw2.isBust !== undefined) {
-      round.throw2IsBust = throw2.isBust;
-    }
+    round.throw2IsBust = throw2.isBust;
 
     if (throw2.isDouble) {
       round.throw2IsDouble = true;
@@ -40,9 +36,7 @@ function mapThrowsToRound(throws: BackendRoundHistory["throws"]): UIRound {
   if (throw3) {
     round.throw3 = throw3.value;
 
-    if (throw3.isBust !== undefined) {
-      round.throw3IsBust = throw3.isBust;
-    }
+    round.throw3IsBust = throw3.isBust;
 
     if (throw3.isDouble) {
       round.throw3IsDouble = true;
@@ -54,7 +48,7 @@ function mapThrowsToRound(throws: BackendRoundHistory["throws"]): UIRound {
   }
 
   if (throws.length > 0) {
-    round.isRoundBust = throws.some((throwData) => throwData.isBust === true);
+    round.isRoundBust = throws.some((throwData) => throwData.isBust);
   }
 
   return round;
@@ -68,7 +62,7 @@ function mapRoundHistory(roundHistory: BackendRoundHistory[]): UIRound[] {
   const rounds: UIRound[] = [];
 
   roundHistory.forEach((roundData, index) => {
-    const throws = roundData.throws || [];
+    const throws = roundData.throws;
     const mappedRound = mapThrowsToRound(throws);
 
     const roundNumber =
@@ -139,18 +133,15 @@ export function getFinishedPlayers(players: UIPlayer[]): UIPlayer[] {
   return players
     .filter((p) => p.score === 0)
     .sort((a, b) => {
-      if (
-        (a.placement === null || a.placement === undefined) &&
-        (b.placement === null || b.placement === undefined)
-      ) {
+      if (a.placement === null && b.placement === null) {
         return 0;
       }
 
-      if (a.placement === null || a.placement === undefined) {
+      if (a.placement === null) {
         return 1;
       }
 
-      if (b.placement === null || b.placement === undefined) {
+      if (b.placement === null) {
         return -1;
       }
 

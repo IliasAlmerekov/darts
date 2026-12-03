@@ -30,9 +30,8 @@ function canUseSessionStorage(): boolean {
   }
 
   try {
-    void window.sessionStorage;
-
-    return true;
+    // Reading the property throws a SecurityError when the browser blocks storage.
+    return window.sessionStorage instanceof Storage;
   } catch (error) {
     if (isSessionStorageSecurityError(error)) {
       return false;

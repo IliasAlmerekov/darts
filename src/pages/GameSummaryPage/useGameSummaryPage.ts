@@ -121,7 +121,9 @@ export function useGameSummaryPage(): UseGameSummaryPageResult {
       void navigate(leavePath, { replace: true });
     }, LEAVE_OLD_GAME_DELAY_MS);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, [finishedGameIdFromRoute, leaveLobbyGameId, leavePath, navigate]);
 
   const { podiumData, leaderBoardList } = summaryQuery.data ?? {

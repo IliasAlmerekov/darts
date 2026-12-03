@@ -17,7 +17,7 @@ export async function gamesOverviewLoader({ request }: LoaderFunctionArgs): Prom
   // A failed read is logged by the query function and leaves the query in an error state,
   // which the page shows with its Retry action.
   await queryClient
-    .ensureQueryData(statsQueries.games({ limit: GAMES_OVERVIEW_LIMIT, offset }))
+    .query({ ...statsQueries.games({ limit: GAMES_OVERVIEW_LIMIT, offset }), staleTime: "static" })
     .catch(() => undefined);
 
   return null;

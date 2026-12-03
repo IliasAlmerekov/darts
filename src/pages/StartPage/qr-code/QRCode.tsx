@@ -3,6 +3,12 @@ import clsx from "clsx";
 import { QRCodeSVG } from "qrcode.react";
 import styles from "./QRCode.module.css";
 
+// lib.dom types navigator.clipboard as always present, but browsers leave it out of
+// insecure contexts (plain HTTP).
+function getClipboard(): Clipboard | undefined {
+  return navigator.clipboard;
+}
+
 interface QRCodeProps {
   invitationLink: string;
   gameId: number | undefined;
@@ -20,9 +26,11 @@ function QRCode({ invitationLink, gameId, isLobbyFull, children }: QRCodeProps):
       return;
     }
 
+    const clipboard = getClipboard();
+
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(invitationLink);
+      if (clipboard) {
+        await clipboard.writeText(invitationLink);
       } else {
         const tempInput = document.createElement("input");
         tempInput.value = invitationLink;
@@ -81,7 +89,9 @@ function QRCode({ invitationLink, gameId, isLobbyFull, children }: QRCodeProps):
             aria-label="Invitation link"
             aria-describedby={copyFeedbackId}
             className={styles.invitationLinkInput}
-            onFocus={(event) => event.currentTarget.select()}
+            onFocus={(event) => {
+              event.currentTarget.select();
+            }}
           />
           <button
             type="button"

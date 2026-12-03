@@ -76,7 +76,7 @@ function GamePlayerItem({
       <div>
         <div
           className={clsx(styles.playeritemName, {
-            [styles.activePlayerItemName ?? ""]: isActive === true,
+            [styles.activePlayerItemName ?? ""]: isActive,
           })}
         >
           {name}

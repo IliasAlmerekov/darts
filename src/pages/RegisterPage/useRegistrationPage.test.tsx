@@ -218,7 +218,7 @@ describe("useRegistrationPage", () => {
           answerSessionCheck = resolve;
         }),
     );
-    const sessionCheck = queryClient.prefetchQuery(authQueries.me());
+    const sessionCheck = queryClient.query(authQueries.me()).catch(() => undefined);
     fetchStub.respond("POST", "/api/register", { body: { ...joinedPlayer } });
 
     await register();

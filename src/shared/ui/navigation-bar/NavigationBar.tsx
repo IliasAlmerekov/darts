@@ -150,7 +150,9 @@ function NavigationBar({ className, tabletGame = null }: NavigationBarProps): Re
               key={item.id}
               to={item.path}
               aria-current={getAriaCurrent(item.id, item.path)}
-              onClick={(event) => handleTabClick(event, item.path, item.id)}
+              onClick={(event) => {
+                handleTabClick(event, item.path, item.id);
+              }}
               className={clsx(styles.tabButton, {
                 [styles.active ?? ""]: displayedTabId === item.id,
                 [styles.inactive ?? ""]: displayedTabId !== item.id,

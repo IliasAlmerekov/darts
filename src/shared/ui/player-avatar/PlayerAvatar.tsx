@@ -28,7 +28,9 @@ export function PlayerAvatar({ playerId, className }: PlayerAvatarProps): React.
           className={styles.picture}
           src={playerAvatarUrl(playerId)}
           alt=""
-          onError={() => setFailedPlayerId(playerId)}
+          onError={() => {
+            setFailedPlayerId(playerId);
+          }}
         />
       ) : (
         <img className={styles.fallbackIcon} src={fallbackIcon} alt="" />

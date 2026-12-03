@@ -10,13 +10,13 @@ interface ThrowLike {
 }
 
 function getPlayerThrowCount(player: GameThrowsResponse["players"][number]): number {
-  const historyCount = (player.roundHistory ?? []).reduce((sum, round) => {
-    return sum + (round.throws?.length ?? 0);
+  const historyCount = player.roundHistory.reduce((sum, round) => {
+    return sum + round.throws.length;
   }, 0);
 
-  const currentRoundThrowsCount = player.currentRoundThrows?.length ?? 0;
+  const currentRoundThrowsCount = player.currentRoundThrows.length;
   // Some backends keep `throwsInCurrentRound` in sync even if `currentRoundThrows` is not populated yet.
-  const currentRoundCount = Math.max(currentRoundThrowsCount, player.throwsInCurrentRound ?? 0);
+  const currentRoundCount = Math.max(currentRoundThrowsCount, player.throwsInCurrentRound);
 
   return historyCount + currentRoundCount;
 }
@@ -26,13 +26,13 @@ function getTotalThrowCount(game: GameThrowsResponse): number {
 }
 
 function getLastThrow(player: GameThrowsResponse["players"][number]): ThrowLike | null {
-  const current = player.currentRoundThrows ?? [];
+  const current = player.currentRoundThrows;
 
   if (current.length > 0) {
     return current[current.length - 1] ?? null;
   }
 
-  const history = player.roundHistory ?? [];
+  const history = player.roundHistory;
 
   for (let i = history.length - 1; i >= 0; i -= 1) {
     const throws = history[i]?.throws ?? [];
@@ -113,8 +113,8 @@ export function useGameSounds(gameData: GameThrowsResponse | null): void {
 
     const previousTotalThrows = getTotalThrowCount(previousGame);
     const nextTotalThrows = getTotalThrowCount(gameData);
-    const previousServerThrowCount = previousGame.currentThrowCount ?? null;
-    const nextServerThrowCount = gameData.currentThrowCount ?? null;
+    const previousServerThrowCount = previousGame.currentThrowCount;
+    const nextServerThrowCount = gameData.currentThrowCount;
 
     // Bust may be reflected via `player.isBust` even when the bust throw itself is not persisted.
     // In that case total throw count can stay the same, so we check bust transitions explicitly.
@@ -174,9 +174,7 @@ export function useGameSounds(gameData: GameThrowsResponse | null): void {
 
     // Fallback: backend applied a throw but didn't update arrays in a way we can count.
     const serverThrowChanged =
-      (previousServerThrowCount !== null &&
-        nextServerThrowCount !== null &&
-        nextServerThrowCount !== previousServerThrowCount) ||
+      nextServerThrowCount !== previousServerThrowCount ||
       gameData.activePlayerId !== previousGame.activePlayerId ||
       gameData.currentRound !== previousGame.currentRound;
 
@@ -184,9 +182,7 @@ export function useGameSounds(gameData: GameThrowsResponse | null): void {
       // If the active player changed (or throwCount reset), the throw belongs to the previous active player.
       const likelyThrowerId =
         gameData.activePlayerId !== previousGame.activePlayerId ||
-        (previousServerThrowCount !== null &&
-          nextServerThrowCount !== null &&
-          nextServerThrowCount < previousServerThrowCount)
+        nextServerThrowCount < previousServerThrowCount
           ? previousGame.activePlayerId
           : gameData.activePlayerId;
 
@@ -195,9 +191,9 @@ export function useGameSounds(gameData: GameThrowsResponse | null): void {
         gameData.id,
         likelyThrowerId,
         previousGame.currentRound,
-        previousServerThrowCount ?? "x",
+        previousServerThrowCount,
         gameData.currentRound,
-        nextServerThrowCount ?? "x",
+        nextServerThrowCount,
       ].join(":");
 
       if (key !== lastKeyRef.current) {

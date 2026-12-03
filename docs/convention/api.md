@@ -182,16 +182,18 @@ game id, room store, game store) stays in Nanostores (`state.md`).
 ### Reading
 
 - Data that depends on route params is loaded in the route loader with
-  `await queryClient.ensureQueryData(builder)`, and the page hook reads the same builder with
-  `useQuery` (`gameDetailLoader` / `useGameDetailPage`). When the page shows its own error
+  `await queryClient.query({ ...builder, staleTime: "static" })`, which fetches only when the
+  cache is empty, and the page hook reads the same builder with `useQuery` (`gameDetailLoader` / `useGameDetailPage`). When the page shows its own error
   state, the loader swallows the rejection: `.catch(() => undefined)` (`gamesOverviewLoader`).
-- One exception: the admin routes read the tablet game with `queryClient.fetchQuery`, so it
+- One exception: the admin routes read the tablet game with `queryClient.query(builder)`, so it
   is fresh on every navigation, and the target of a redirect reuses that read
   (`tabletGameLoader`, `startPageLoader`, [ADR 0004](../adr/0004-tablet-game-from-server.md)).
 - Data whose key changes inside the page uses `useQuery` alone (`usePlayerStats`, with
   `placeholderData: keepPreviousData`).
-- Prefetch goes through `queryClient.prefetchQuery` (`src/app/routeWarmup.ts`, scheduled by
-  `src/app/useStatisticsPrefetch.ts`).
+- Prefetch goes through `queryClient.query(builder).catch(() => undefined)`
+  (`src/app/routeWarmup.ts`, scheduled by `src/app/useStatisticsPrefetch.ts`).
+- TanStack Query 5 deprecates `ensureQueryData`, `fetchQuery` and `prefetchQuery`; the
+  `no-deprecated` lint rule rejects them.
 - The query cache is the single source for a server value that only queries hold (the
   authenticated user has no `$user` mirror). The game store is the exception: it holds the
   game state the client owns (ADR 0001). The game store writes the settings and lobby players

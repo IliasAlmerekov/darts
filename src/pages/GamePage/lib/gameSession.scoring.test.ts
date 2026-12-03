@@ -185,7 +185,7 @@ function expectBustAtTurnStart({
     isBust: true,
   });
   expect(nextState?.activePlayerId).toBe(gameState.players[otherIndex]?.id);
-  expect(nextState?.players[otherIndex]?.isActive).toBe(true);
+  expect(nextState?.players[otherIndex]).toMatchObject({ isActive: true });
   expect(nextState?.currentThrowCount).toBe(0);
   expect(nextState?.currentRound).toBe(gameState.currentRound + (wrapped ? 1 : 0));
 }

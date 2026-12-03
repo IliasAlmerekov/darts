@@ -49,7 +49,7 @@ describe("apiClient unauthorized handling", () => {
   it("should throw when registering the unauthorized handler twice without clearing", () => {
     setUnauthorizedHandler(vi.fn());
 
-    expect(() => setUnauthorizedHandler(vi.fn())).toThrowError(
+    expect(() => setUnauthorizedHandler(vi.fn())).toThrow(
       "Unauthorized handler is already registered",
     );
   });

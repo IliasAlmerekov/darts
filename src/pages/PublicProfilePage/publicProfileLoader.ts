@@ -13,7 +13,9 @@ import { queryClient } from "@/shared/query/queryClient";
 export async function publicProfileLoader({ params }: LoaderFunctionArgs): Promise<null> {
   const playerId = routeIdOrNotFound(params.id);
 
-  const user = await queryClient.ensureQueryData(authQueries.me()).catch(() => null);
+  const user = await queryClient
+    .query({ ...authQueries.me(), staleTime: "static" })
+    .catch(() => null);
 
   // ProtectedRoutes sends a visitor without a player session away, so they need no read.
   if (user === null || !user.roles.includes("ROLE_PLAYER")) {
@@ -24,7 +26,9 @@ export async function publicProfileLoader({ params }: LoaderFunctionArgs): Promi
     throw replace(ROUTES.playerProfile);
   }
 
-  await queryClient.ensureQueryData(playerQueries.publicProfile(playerId)).catch(() => undefined);
+  await queryClient
+    .query({ ...playerQueries.publicProfile(playerId), staleTime: "static" })
+    .catch(() => undefined);
 
   return null;
 }

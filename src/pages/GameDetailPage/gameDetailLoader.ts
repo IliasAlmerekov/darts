@@ -18,7 +18,7 @@ export async function gameDetailLoader({ params }: LoaderFunctionArgs): Promise<
     throw new Response(null, { status: 404, statusText: "Not Found" });
   }
 
-  await queryClient.ensureQueryData(gameQueries.finished(gameId));
+  await queryClient.query({ ...gameQueries.finished(gameId), staleTime: "static" });
 
   return null;
 }

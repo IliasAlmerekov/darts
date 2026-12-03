@@ -647,11 +647,11 @@ describe("SettingsPage", () => {
 
     const loadSignal = v.parse(v.instance(AbortSignal), getGameSettingsMock.mock.calls[0]?.[1]);
 
-    expect(loadSignal?.aborted).toBe(false);
+    expect(loadSignal.aborted).toBe(false);
 
     unmount();
 
-    expect(loadSignal?.aborted).toBe(true);
+    expect(loadSignal.aborted).toBe(true);
 
     await act(async () => {
       pendingLoad.resolve(createSettingsResponse());

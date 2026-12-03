@@ -94,7 +94,10 @@ export function useGameSession(gameId: number | null): UseGameSessionResult {
     });
 
     sessionRef.current = session;
-    const unsubscribe = session.subscribe(() => setView(session.getView()));
+
+    const unsubscribe = session.subscribe(() => {
+      setView(session.getView());
+    });
 
     return () => {
       unsubscribe();

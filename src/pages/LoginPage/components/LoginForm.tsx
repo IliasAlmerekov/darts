@@ -32,7 +32,9 @@ export function LoginForm({
       setAnnouncedSuccess(success ?? null);
     });
 
-    return () => window.cancelAnimationFrame(frameId);
+    return () => {
+      window.cancelAnimationFrame(frameId);
+    };
   }, [success]);
 
   function handleTogglePassword(): void {

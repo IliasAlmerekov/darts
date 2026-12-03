@@ -15,7 +15,7 @@ function SelectedModeProbe(): null {
       screen
         .getAllByRole("button")
         .filter((button) => button.classList.contains(groupStyles.active ?? ""))
-        .map((button) => button.textContent ?? "")
+        .map((button) => button.textContent)
         .join(","),
     );
   });

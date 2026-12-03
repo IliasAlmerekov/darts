@@ -30,7 +30,9 @@ export async function gameSummaryLoader({
 
   // A failed fetch is logged by the query function. The page then mounts, fetches again and
   // shows its Retry action, so the failure does not reach the route error boundary.
-  await queryClient.ensureQueryData(gameQueries.finished(gameId)).catch(() => undefined);
+  await queryClient
+    .query({ ...gameQueries.finished(gameId), staleTime: "static" })
+    .catch(() => undefined);
 
   return null;
 }
