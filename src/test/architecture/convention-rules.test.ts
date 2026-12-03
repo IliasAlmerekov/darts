@@ -2,8 +2,6 @@ import { ESLint } from "eslint";
 import tseslint from "typescript-eslint";
 import { beforeAll, describe, expect, it } from "vitest";
 
-// Each case proves that a rule from eslint/conventions.mjs fires where the former rg check
-// did, and stays quiet on the allowed form, so a rule cannot pass by matching nothing.
 const eslint = new ESLint({ overrideConfig: tseslint.configs.disableTypeChecked });
 
 async function ruleIds(code: string, filePath: string): Promise<string[]> {
@@ -63,10 +61,22 @@ const cases: RuleCase[] = [
     valid: "export interface UseGameSessionResult { ready: boolean }",
   },
   {
-    rule: "conventions/no-chained-as",
+    rule: "anti-slop/no-chained-type-assertions",
     filePath: "src/shared/lib/x.ts",
     invalid: "export const x = (1 as unknown) as string;",
     valid: "export const x = 1 as const;",
+  },
+  {
+    rule: "anti-slop/no-chained-type-assertions",
+    filePath: "src/example.test.ts",
+    invalid: "export const x = (1 as unknown) as string;",
+    valid: "export const x = 1 as const;",
+  },
+  {
+    rule: "anti-slop/no-chained-type-assertions",
+    filePath: "src/shared/lib/x.ts",
+    invalid: "export const x = <string>(<unknown>1);",
+    valid: "export const x = <const>[1];",
   },
   {
     rule: "conventions/no-as-unknown",

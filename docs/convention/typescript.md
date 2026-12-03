@@ -93,11 +93,12 @@ Validate `Number(...)` and `parseInt(..., 10)` results before use.
 
 `npm run typecheck` and `npm run eslint` check these rules. Next to the `typescript-eslint`
 rules (`no-explicit-any`, `no-non-null-assertion`, `ban-ts-comment`), the local rules in
-`eslint/conventions.mjs` reject chained `as`, `as unknown`, bare `JSX.Element`, `React.FC`
-and `Dispatch<SetStateAction>` in production code. The vendored anti-slop rules
-(`eslint/anti-slop/`) check production and test code: an assertion without `SAFETY:`,
-`typeof` narrowing, `unknown` and `object` parameters and returns, `Record<string, unknown>`,
-conditional empty-object spreads, `Reflect.get` and `Reflect.apply`, a filter and a map over
-the same array, and symbol names with `shape`. Each message names the fix.
+`eslint/conventions.mjs` reject `as unknown`, bare `JSX.Element`, `React.FC` and
+`Dispatch<SetStateAction>` in production code. The vendored anti-slop rules
+(`eslint/anti-slop/`) check production and test code: chained type assertions
+(`no-chained-type-assertions`), an assertion without `SAFETY:`, `typeof` narrowing, `unknown`
+and `object` parameters and returns, `Record<string, unknown>`, conditional empty-object
+spreads, `Reflect.get` and `Reflect.apply`, a filter and a map over the same array, and symbol
+names with `shape`. Each message names the fix.
 `require-readable-spacing` wants a blank line around functions, types, multi-line
 declarations, blocks and control statements; `eslint --fix` inserts it.
