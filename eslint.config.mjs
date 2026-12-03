@@ -170,12 +170,15 @@ export default [
       "@typescript-eslint/no-unsafe-assignment": "off",
       "@typescript-eslint/no-unsafe-member-access": "off",
       "@typescript-eslint/only-throw-error": "off",
-      // A fake fetch or EventSource rejects with the abort reason, as the real one does.
-      "@typescript-eslint/prefer-promise-reject-errors": "off",
       "@typescript-eslint/unbound-method": "off",
       // typescript.md allows isolated assertions when a test builds a mock.
       "@typescript-eslint/no-unsafe-type-assertion": "off",
     },
+  },
+  {
+    // A fake fetch rejects with the abort reason, whatever its type, as the real one does.
+    files: ["src/shared/api/client.test.ts"],
+    rules: { "@typescript-eslint/prefer-promise-reject-errors": "off" },
   },
   {
     // The Vitest console guard replaces console.error and console.warn, and its test calls them.
@@ -183,9 +186,9 @@ export default [
     rules: { "no-console": "off" },
   },
   {
-    // readResponseData rejects with signal.reason as is: request() tells its own timeout
-    // apart by TIMEOUT_REASON, and a caller's abort keeps the caller's reason.
-    files: ["src/shared/api/client.ts"],
+    // rejectOnAbort rejects with signal.reason as is: request() tells its own timeout apart
+    // by TIMEOUT_REASON, and a caller's abort keeps the caller's reason.
+    files: ["src/shared/api/abortRejection.ts"],
     rules: { "@typescript-eslint/prefer-promise-reject-errors": "off" },
   },
   {

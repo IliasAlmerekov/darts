@@ -56,7 +56,9 @@ Rules:
   depends on CPU load. Fix the cause anyway: wait for async updates inside `act()` or
   `waitFor`, unmount with `cleanup()` before an `afterEach` resets a store the page reads,
   and give loader routes `hydrateFallbackElement` as `App.tsx` does. When a log is the
-  behavior under test, spy on the console method and assert the call.
+  behavior under test, replace the method with
+  `vi.spyOn(console, "error").mockImplementation(() => {})` and assert the call. A spy
+  without a mock implementation calls through, and the test still fails.
 
 For API examples, read [`src/shared/api/get-game.test.ts`](../../src/shared/api/get-game.test.ts).
 It uses `respondWith` to run each supplied `validate` schema against valid and malformed

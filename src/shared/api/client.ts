@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import { rejectOnAbort } from "./abortRejection";
 import { ApiError, ForbiddenError, NetworkError, TimeoutError, UnauthorizedError } from "./errors";
 import type { ApiRequestConfig, JsonValue, QueryParams, RequestBody } from "./types";
 
@@ -134,18 +135,7 @@ async function parseResponseData(response: Response): Promise<JsonValue> {
 // still streaming would look like a malformed body. Racing the signal keeps the
 // abort reason, and also settles a stalled body that never reacts to the abort.
 function readResponseData(response: Response, signal: AbortSignal): Promise<JsonValue> {
-  const abortRejection = new Promise<never>((_resolve, reject) => {
-    // The abort reason passes through as is: request() tells its own timeout by TIMEOUT_REASON.
-    if (signal.aborted) {
-      reject(signal.reason);
-
-      return;
-    }
-
-    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-  });
-
-  return Promise.race([parseResponseData(response), abortRejection]);
+  return Promise.race([parseResponseData(response), rejectOnAbort(signal)]);
 }
 
 const TOO_MANY_REQUESTS = 429;
