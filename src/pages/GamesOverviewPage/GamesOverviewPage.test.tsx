@@ -5,6 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createFetchStub } from "@/test/fetchStub";
+import { settleRouter } from "@/test/settleRouter";
 import * as statisticsApi from "@/shared/api/statistics";
 import { queryClient } from "@/shared/query/queryClient";
 import { buildFinishedGame } from "@/shared/types/game.test-support";
@@ -30,7 +31,9 @@ const GAMES = [
   }),
 ];
 
-function renderPage(path = "/games"): ReturnType<typeof render> {
+type Router = ReturnType<typeof createMemoryRouter>;
+
+async function renderPage(path = "/games"): Promise<Router> {
   const router = createMemoryRouter(
     [
       {
@@ -43,11 +46,14 @@ function renderPage(path = "/games"): ReturnType<typeof render> {
     { initialEntries: [path] },
   );
 
-  return render(
+  render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  await settleRouter(router);
+
+  return router;
 }
 
 describe("GamesOverviewPage", () => {
@@ -65,7 +71,7 @@ describe("GamesOverviewPage", () => {
     fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", {
       body: { limit: 9, offset: 0, items: GAMES.map((game) => ({ ...game })), total: 20 },
     });
-    renderPage();
+    await renderPage();
     await screen.findByText("Alice");
 
     fetchStub.respond("GET", "/api/games/overview?limit=9&offset=9", () => new Promise(() => {}));
@@ -80,7 +86,7 @@ describe("GamesOverviewPage", () => {
     fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", {
       body: { limit: 9, offset: 0, items: GAMES.map((game) => ({ ...game })), total: 2 },
     });
-    renderPage();
+    await renderPage();
 
     expect(await screen.findByText("Alice")).toBeTruthy();
     expect(screen.getByText("Bob")).toBeTruthy();
@@ -90,7 +96,7 @@ describe("GamesOverviewPage", () => {
     fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", () =>
       Promise.reject(new Error("Network error")),
     );
-    renderPage();
+    await renderPage();
 
     expect(await screen.findByText("Could not load games overview")).toBeTruthy();
   });
@@ -99,7 +105,7 @@ describe("GamesOverviewPage", () => {
     fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", () =>
       Promise.reject(new Error("Network error")),
     );
-    renderPage();
+    await renderPage();
 
     expect(await screen.findByRole("button", { name: /retry/i })).toBeTruthy();
   });
@@ -108,7 +114,7 @@ describe("GamesOverviewPage", () => {
     fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", () =>
       Promise.reject(new Error("Network error")),
     );
-    renderPage();
+    await renderPage();
 
     const retry = await screen.findByRole("button", { name: /retry/i });
     fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", {
@@ -124,7 +130,7 @@ describe("GamesOverviewPage", () => {
     fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", {
       body: { limit: 9, offset: 0, items: [], total: 0 },
     });
-    renderPage();
+    await renderPage();
 
     expect(await screen.findByText(/no games/i)).toBeTruthy();
   });
@@ -133,7 +139,7 @@ describe("GamesOverviewPage", () => {
     fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", {
       body: { limit: 9, offset: 0, items: GAMES.map((game) => ({ ...game })), total: 2 },
     });
-    renderPage();
+    await renderPage();
 
     await screen.findByText("Alice");
 
@@ -150,7 +156,7 @@ describe("GamesOverviewPage", () => {
         total: 1,
       },
     });
-    renderPage();
+    await renderPage();
 
     await screen.findByText("Alice");
 
@@ -167,7 +173,7 @@ describe("GamesOverviewPage", () => {
         total: 1,
       },
     });
-    renderPage();
+    await renderPage();
 
     await screen.findByText("Alice");
 
@@ -189,7 +195,7 @@ describe("GamesOverviewPage", () => {
         total: 1,
       },
     });
-    renderPage();
+    await renderPage();
 
     expect(await screen.findByText("Could not load games overview")).toBeTruthy();
     expect(screen.queryByRole("link", { name: /details/i })).toBeNull();
@@ -201,7 +207,7 @@ describe("GamesOverviewPage", () => {
     fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", {
       body: { limit: 9, offset: 0, items: GAMES.map((game) => ({ ...game })), total: 2 },
     });
-    renderPage();
+    await renderPage();
 
     await screen.findByText("Alice");
 
@@ -216,7 +222,7 @@ describe("GamesOverviewPage", () => {
     fetchStub.respond("GET", "/api/games/overview?limit=9&offset=9", {
       body: { limit: 9, offset: 9, items: GAMES.map((game) => ({ ...game })), total: 27 },
     });
-    renderPage();
+    await renderPage();
 
     // Page 1 of 3 (27 items, limit=9)
     expect(await screen.findByText(/page 1 of/i)).toBeTruthy();
@@ -229,7 +235,7 @@ describe("GamesOverviewPage", () => {
     fetchStub.respond("GET", "/api/games/overview?limit=9&offset=9", {
       body: { limit: 9, offset: 9, items: GAMES.map((game) => ({ ...game })), total: 27 },
     });
-    renderPage("/games?offset=abc");
+    await renderPage("/games?offset=abc");
 
     expect(await screen.findByText(/page 1 of 3/i)).toBeTruthy();
 
