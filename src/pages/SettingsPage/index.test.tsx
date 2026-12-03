@@ -34,6 +34,7 @@ import {
 } from "@/shared/store";
 import type { GameSettingsResponse, GameThrowsResponse } from "@/shared/api/game";
 import SettingsPage from ".";
+import { UniversalSkeleton } from "@/shared/ui/skeletons";
 
 const getGameSettingsResponse = vi.fn<typeof gameApi.getGameSettings>();
 const saveGameSettingsResponse = vi.fn<typeof gameApi.saveGameSettings>();
@@ -221,7 +222,14 @@ function renderSettingsRouter(initialEntry: string): ReturnType<typeof createMem
 // The route of App.tsx: the loader follows the tablet game. It reads through the app's client.
 function renderTabletSettingsRouter(initialEntry: string): ReturnType<typeof createMemoryRouter> {
   const router = createMemoryRouter(
-    [{ path: "/settings/:id?", element: <SettingsPage />, loader: tabletGameLoader("settings") }],
+    [
+      {
+        path: "/settings/:id?",
+        element: <SettingsPage />,
+        hydrateFallbackElement: <UniversalSkeleton />,
+        loader: tabletGameLoader("settings"),
+      },
+    ],
     { initialEntries: [initialEntry] },
   );
 

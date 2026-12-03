@@ -20,6 +20,11 @@ export default [
     // eslint/anti-slop/ is vendored Oxlint plugin code (eslint/anti-slop/README.md).
     ignores: ["commitlint.config.mjs", "dist/**", "eslint/anti-slop/**"],
   },
+  {
+    // ESLint ignores eslint-disable and other config comments and warns about each one, and
+    // `npm run eslint` fails on warnings. An exception goes in this file, scoped and explained.
+    linterOptions: { noInlineConfig: true },
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -43,6 +48,10 @@ export default [
     rules: {
       ...reactPlugin.configs.recommended.rules,
       ...reactHooks.configs.recommended.rules,
+      // The recommended preset only warns on these.
+      "react-hooks/exhaustive-deps": "error",
+      "react-hooks/incompatible-library": "error",
+      "react-hooks/unsupported-syntax": "error",
       ...jsxA11y.configs.recommended.rules,
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
@@ -161,10 +170,23 @@ export default [
       "@typescript-eslint/no-unsafe-assignment": "off",
       "@typescript-eslint/no-unsafe-member-access": "off",
       "@typescript-eslint/only-throw-error": "off",
+      // A fake fetch or EventSource rejects with the abort reason, as the real one does.
+      "@typescript-eslint/prefer-promise-reject-errors": "off",
       "@typescript-eslint/unbound-method": "off",
       // typescript.md allows isolated assertions when a test builds a mock.
       "@typescript-eslint/no-unsafe-type-assertion": "off",
     },
+  },
+  {
+    // The Vitest console guard replaces console.error and console.warn, and its test calls them.
+    files: ["src/test/failOnConsole.ts", "src/test/failOnConsole.test.ts"],
+    rules: { "no-console": "off" },
+  },
+  {
+    // readResponseData rejects with signal.reason as is: request() tells its own timeout
+    // apart by TIMEOUT_REASON, and a caller's abort keeps the caller's reason.
+    files: ["src/shared/api/client.ts"],
+    rules: { "@typescript-eslint/prefer-promise-reject-errors": "off" },
   },
   {
     files: [
@@ -267,7 +289,6 @@ export default [
     ignores: [
       // Tests run mappers as the real store does, so their expectations follow the mapper.
       "src/pages/**/*.test.{ts,tsx}",
-      // Existing debt: this hook calls a mapper inside a useMemo.
     ],
     rules: {
       "no-restricted-imports": [

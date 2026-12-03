@@ -7,7 +7,7 @@ import { FakeEventSource } from "@/test/FakeEventSource";
  * matched it to the tablet game; the store ($invitation) is cache/preload only.
  */
 
-import { renderHook } from "@testing-library/react";
+import { cleanup, renderHook } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -84,6 +84,8 @@ function sharedBeforeEach(): void {
 }
 
 function sharedAfterEach(): void {
+  // Unmount before the store resets: a mounted page would re-render outside act().
+  cleanup();
   vi.unstubAllGlobals();
   sessionStorage.clear();
   resetRoomStore();

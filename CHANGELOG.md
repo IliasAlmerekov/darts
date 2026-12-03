@@ -9,6 +9,9 @@ and this project does **not** yet follow [Semantic Versioning](https://semver.or
 
 ### Changed
 
+- Lint: ESLint ignores `eslint-disable` and other config comments (`noInlineConfig`) and `npm run eslint` fails on any warning (`--max-warnings 0`), so a comment can no longer switch a rule off. The three exceptions moved to `eslint.config.mjs`. `react-hooks/exhaustive-deps`, `incompatible-library` and `unsupported-syntax` are errors. Stylelint reports needless, invalid-scope and description-less disables (#547)
+- Tests: a Vitest test that logs `console.error` or `console.warn` fails (`src/test/failOnConsole.ts`). `clientLogger` lines and React's "not wrapped in act(...)" warning, which depends on CPU load, still pass. Tests that logged unmatched routes, a missing `HydrateFallback` or `act()` warnings now wait inside `act()`, unmount before resetting stores, and give loader routes the fallback `App.tsx` uses. CI fails a Playwright spec that passes only on retry (#547)
+- Build: CI and `validate:push` run unit tests with coverage, and the thresholds rise from 75/70/65/75 to 93/95/85/93 (lines, functions, branches, statements). `tsconfig.json` turns on `noImplicitReturns`, `noImplicitOverride`, `verbatimModuleSyntax` and rejects unreachable code and unused labels. `knip` checks `tests/` and fails on unlisted dependencies (#547)
 - Tests: use strict fetch stubs, real routers and browser boundaries instead of module mocks. ESLint rejects module mocking (#538)
 - Tests: the keyboard test checks the audio unlock through a stubbed `Audio`, and the profile error test reaches its fallback through a response that fails the schema, not a replaced API function (#538)
 

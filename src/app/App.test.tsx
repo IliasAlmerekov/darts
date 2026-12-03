@@ -175,12 +175,19 @@ describe("App routing", () => {
       throw new Error("Crash");
     }
 
+    // React and React Router report the caught render error on console.error.
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
     window.history.pushState({}, "", "/statistics");
     await renderApp(<Throws />);
     expect(await screen.findByRole("link", { name: "Statistics" })).toBeTruthy();
     expect(screen.getByRole("alert")).toBeTruthy();
     expect(screen.getByText("Something went wrong")).toBeTruthy();
     expect(screen.getByText("Please try refreshing the page.")).toBeTruthy();
+    expect(consoleError).toHaveBeenCalledWith(
+      "React Router caught the following error during render",
+      expect.objectContaining({ message: "Crash" }),
+    );
   });
   it("should not render the admin layout route when the current route is an active game page", async () => {
     fetchStub.respond("GET", "/api/tablet/game", {

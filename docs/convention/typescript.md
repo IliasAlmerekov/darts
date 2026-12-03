@@ -27,6 +27,9 @@ Keep all six on. Two of them change how code is written:
 - `Dispatch<SetStateAction<T>>` in public interfaces; use `(value: T) => void`
 - `I`-prefixed interfaces (`IGameState`); the ESLint `naming-convention` rule rejects them
 - `string[]` for a domain whose members are known; use a literal union
+- `eslint-disable` and other ESLint config comments. ESLint ignores them (`noInlineConfig`) and
+  `npm run eslint` fails on the warning. A real exception goes in `eslint.config.mjs`, scoped
+  to its files and with a comment that says why
 
 ## Required
 

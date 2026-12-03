@@ -137,18 +137,12 @@ function readResponseData(response: Response, signal: AbortSignal): Promise<Json
   const abortRejection = new Promise<never>((_resolve, reject) => {
     // The abort reason passes through as is: request() tells its own timeout by TIMEOUT_REASON.
     if (signal.aborted) {
-      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- see above
       reject(signal.reason);
 
       return;
     }
 
-    signal.addEventListener(
-      "abort",
-      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- see above
-      () => reject(signal.reason),
-      { once: true },
-    );
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
   });
 
   return Promise.race([parseResponseData(response), abortRejection]);

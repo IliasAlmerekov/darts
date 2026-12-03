@@ -40,6 +40,8 @@ const config = defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
+  // A retry still collects a trace, but a test that passes only on retry fails the CI run.
+  failOnFlakyTests: !!process.env.CI,
   reporter: "html",
   use: {
     baseURL,

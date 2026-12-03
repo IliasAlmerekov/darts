@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { ESLint } from "eslint";
 import tseslint from "typescript-eslint";
 import { beforeAll, describe, expect, it } from "vitest";
+import * as v from "valibot";
 
 const GLOBAL_IGNORES = ["commitlint.config.mjs", "dist/**", "eslint/anti-slop/**"];
 const TS_FILES = ["**/*.ts", "**/*.tsx"];
@@ -209,5 +212,33 @@ describe("Playwright URL restrictions", () => {
     expect(result?.messages.some((message) => message.ruleId === "no-restricted-syntax")).toBe(
       true,
     );
+  });
+});
+
+describe("ESLint config comments", () => {
+  const eslint = new ESLint({ overrideConfig: UNTYPED_LINT });
+
+  it.each([
+    "/* eslint-disable */\nconsole.log(1);\n",
+    "// eslint-disable-next-line no-console -- a reason\nconsole.log(1);\n",
+    "console.log(1); // eslint-disable-line no-console\n",
+    "/* eslint no-console: off */\nconsole.log(1);\n",
+  ])("ignores the comment and still reports the rule in %j", async (code) => {
+    const [result] = await eslint.lintText(code, { filePath: "src/app/App.tsx" });
+    const messages = result?.messages ?? [];
+
+    expect(messages.some((message) => message.ruleId === "no-console")).toBe(true);
+    expect(messages.some((message) => message.ruleId === null && message.severity === 1)).toBe(
+      true,
+    );
+  });
+
+  it("fails the npm script on any warning, so an ignored comment fails the run", () => {
+    const packageJson = v.parse(
+      v.object({ scripts: v.object({ eslint: v.string() }) }),
+      JSON.parse(readFileSync(resolve(process.cwd(), "package.json"), "utf8")),
+    );
+
+    expect(packageJson.scripts.eslint).toMatch(/^eslint --max-warnings 0 /);
   });
 });

@@ -17,6 +17,7 @@ import { createFetchStub } from "@/test/fetchStub";
 import { settleRouter } from "@/test/settleRouter";
 import PublicProfilePage from ".";
 import { publicProfileLoader } from "./publicProfileLoader";
+import { UniversalSkeleton } from "@/shared/ui/skeletons";
 
 type Router = ReturnType<typeof createMemoryRouter>;
 
@@ -26,6 +27,7 @@ async function renderPage(playerId = 7): Promise<Router> {
       { path: ROUTES.playerProfile, element: <p>Own Player profile</p> },
       {
         path: ROUTES.publicProfilePattern,
+        hydrateFallbackElement: <UniversalSkeleton />,
         loader: publicProfileLoader,
         element: <PublicProfilePage />,
       },

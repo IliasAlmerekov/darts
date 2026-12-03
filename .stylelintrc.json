@@ -1,5 +1,8 @@
 {
   "extends": ["stylelint-config-standard"],
+  "reportDescriptionlessDisables": true,
+  "reportInvalidScopeDisables": true,
+  "reportNeedlessDisables": true,
   "rules": {
     "value-no-vendor-prefix": null,
     "selector-class-pattern": null,

@@ -11,6 +11,7 @@ import { buildFinishedGame } from "@/shared/types/game.test-support";
 import styles from "./GamesOverviewPage.module.css";
 import GamesOverviewPage from "./GamesOverviewPage";
 import { gamesOverviewLoader } from "./gamesOverviewLoader";
+import { UniversalSkeleton } from "@/shared/ui/skeletons";
 
 const GAMES = [
   buildFinishedGame({
@@ -35,6 +36,7 @@ function renderPage(path = "/games"): ReturnType<typeof render> {
       {
         path: "/games",
         element: <GamesOverviewPage />,
+        hydrateFallbackElement: <UniversalSkeleton />,
         loader: gamesOverviewLoader,
       },
     ],

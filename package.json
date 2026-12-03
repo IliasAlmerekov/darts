@@ -24,7 +24,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "prettier:check": "prettier --check .",
-    "eslint": "eslint ./src ./tests playwright.config.ts",
+    "eslint": "eslint --max-warnings 0 ./src ./tests playwright.config.ts",
     "stylelint": "stylelint \"src/**/*.css\"",
     "stylelint:fix": "stylelint \"src/**/*.css\" --fix",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.eslint.json --noEmit",
@@ -34,7 +34,7 @@
     "test:e2e": "playwright test --project=mocked",
     "test:e2e:live": "playwright test --project=live",
     "secrets:check": "node ./scripts/check-secrets.mjs",
-    "validate:push": "npm run build && npm run eslint && npm run stylelint && npm run prettier:check && npm run typecheck && npm run knip && npm run secrets:check && npm run test && npm run test:scripts",
+    "validate:push": "npm run build && npm run eslint && npm run stylelint && npm run prettier:check && npm run typecheck && npm run knip && npm run secrets:check && npm run coverage && npm run test:scripts",
     "test:scripts": "bash scripts/test-worktree.sh && bash scripts/test-playwright-port.sh",
     "prepare": "husky",
     "commitlint": "commitlint --edit",
@@ -83,7 +83,7 @@
   "lint-staged": {
     "*.{js,ts,jsx,tsx}": [
       "prettier --write",
-      "eslint --fix"
+      "eslint --fix --max-warnings 0"
     ],
     "*.css": [
       "stylelint --fix",

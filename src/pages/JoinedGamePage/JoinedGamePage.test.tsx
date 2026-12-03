@@ -90,6 +90,16 @@ function renderPage(): RenderedPage {
   return { unmount, router };
 }
 
+// Lets the first current-game answer reach React inside act(), so a test that checks only
+// the first render does not end while that update is still on its way.
+async function settleFirstAnswer(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+  });
+}
+
 async function advancePolling(times = 1): Promise<void> {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(CURRENT_GAME_POLL_INTERVAL_MS * times);
@@ -173,24 +183,30 @@ describe("JoinedGamePage", () => {
     onlineManager.setOnline(true);
   });
 
-  it("should render the page title", () => {
+  it("should render the page title", async () => {
     renderPage();
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Joined game");
+
+    await settleFirstAnswer();
   });
 
-  it("should show generic welcome when user is null", () => {
+  it("should show generic welcome when user is null", async () => {
     renderPage();
 
     expect(screen.getByText("Welcome!")).toBeTruthy();
+
+    await settleFirstAnswer();
   });
 
-  it("should show username in welcome message when user is authenticated", () => {
+  it("should show username in welcome message when user is authenticated", async () => {
     initialUser = buildAuthenticatedUser({ username: "Alice" });
 
     renderPage();
 
     expect(screen.getByText("Welcome, Alice!")).toBeTruthy();
+
+    await settleFirstAnswer();
   });
 
   it("should show the spinner until the first answer arrives", async () => {

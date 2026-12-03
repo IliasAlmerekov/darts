@@ -42,6 +42,7 @@ export default defineConfig(({ mode }) => {
       unstubGlobals: true,
       restoreMocks: true,
       include: ["src/**/*.test.{ts,tsx}"],
+      setupFiles: ["src/test/failOnConsole.ts"],
       // Unit tests expect the default `/api` base, so a VITE_API_BASE_URL
       // from the shell or a .env file must not reach them.
       env: { VITE_API_BASE_URL: "" },
@@ -51,11 +52,13 @@ export default defineConfig(({ mode }) => {
         reportsDirectory: "coverage",
         include: ["src/**/*.{ts,tsx}"],
         exclude: ["src/**/*.test.{ts,tsx}", "src/**/*.d.ts", "src/main.tsx", "src/vite-env.d.ts"],
+        // Just below the coverage of main (95/97/87/95 on 2026-12-03), so new code without
+        // tests fails the run. Raise them as coverage grows; do not lower them.
         thresholds: {
-          lines: 75,
-          functions: 70,
-          branches: 65,
-          statements: 75,
+          lines: 93,
+          functions: 95,
+          branches: 85,
+          statements: 93,
         },
       },
     },

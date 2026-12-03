@@ -3,7 +3,7 @@ import type { NavigateFunction } from "react-router-dom";
 import { FakeEventSource } from "@/test/FakeEventSource";
 
 import { setSoundEnabled } from "@/shared/services/browser/soundPlayer";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -248,6 +248,8 @@ describe("useStartPage action guards", () => {
   });
 
   afterEach(() => {
+    // Unmount before the store resets: a mounted page would re-render outside act().
+    cleanup();
     vi.unstubAllGlobals();
     sessionStorage.clear();
     resetRoomStore();

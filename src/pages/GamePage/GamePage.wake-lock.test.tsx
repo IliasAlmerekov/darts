@@ -140,6 +140,7 @@ describe("GamePage wake-lock wiring", () => {
       <MemoryRouter initialEntries={["/game/1"]}>
         <Routes>
           <Route path="/game/:id" element={<GamePage />} />
+          <Route path="/summary/:id" element={<h1>Game summary</h1>} />
         </Routes>
       </MemoryRouter>,
       { wrapper: QueryClientWrapper },
@@ -169,6 +170,7 @@ describe("GamePage wake-lock wiring", () => {
       <MemoryRouter initialEntries={["/game/1"]}>
         <Routes>
           <Route path="/game/:id" element={<GamePage />} />
+          <Route path="/summary/:id" element={<h1>Game summary</h1>} />
         </Routes>
       </MemoryRouter>,
       { wrapper: QueryClientWrapper },
@@ -201,6 +203,7 @@ describe("GamePage wake-lock wiring", () => {
       <MemoryRouter initialEntries={["/game/1"]}>
         <Routes>
           <Route path="/game/:id" element={<GamePage />} />
+          <Route path="/summary/:id" element={<h1>Game summary</h1>} />
         </Routes>
       </MemoryRouter>,
       { wrapper: QueryClientWrapper },
@@ -240,6 +243,7 @@ describe("GamePage wake-lock wiring", () => {
       <MemoryRouter initialEntries={["/game/1"]}>
         <Routes>
           <Route path="/game/:id" element={<GamePage />} />
+          <Route path="/summary/:id" element={<h1>Game summary</h1>} />
         </Routes>
       </MemoryRouter>,
       { wrapper: QueryClientWrapper },
@@ -270,6 +274,7 @@ describe("GamePage wake-lock wiring", () => {
       <MemoryRouter initialEntries={["/game/1"]}>
         <Routes>
           <Route path="/game/:id" element={<GamePage />} />
+          <Route path="/summary/:id" element={<h1>Game summary</h1>} />
         </Routes>
       </MemoryRouter>,
       { wrapper: QueryClientWrapper },

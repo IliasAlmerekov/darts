@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -40,7 +40,7 @@ describe("AdminLayoutRoute", () => {
     renderStatistics();
 
     expect(screen.getByText("Statistics Page")).toBeTruthy();
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(screen.getByRole("link", { name: "Game" }).getAttribute("href")).toBe("/start/42");
     });
     expect(screen.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe(

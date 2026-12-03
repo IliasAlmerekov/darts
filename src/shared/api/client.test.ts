@@ -178,7 +178,6 @@ describe("apiClient request timeout", () => {
         new Promise((_resolve, reject) => {
           init?.signal?.addEventListener("abort", () => {
             // A real fetch rejects with the abort reason, whatever its type.
-            // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
             reject(init.signal?.reason);
           });
         }),
