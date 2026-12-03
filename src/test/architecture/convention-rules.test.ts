@@ -2,8 +2,8 @@ import { ESLint } from "eslint";
 import tseslint from "typescript-eslint";
 import { beforeAll, describe, expect, it } from "vitest";
 
-// Each case proves that a rule from eslint/conventions.mjs fires where the former rg check
-// did, and stays quiet on the allowed form, so a rule cannot pass by matching nothing.
+// Each case proves that a convention rule, local or vendored anti-slop, reports the violation
+// and stays quiet on the allowed form, so a rule cannot pass by matching nothing.
 const eslint = new ESLint({ overrideConfig: tseslint.configs.disableTypeChecked });
 
 async function ruleIds(code: string, filePath: string): Promise<string[]> {
