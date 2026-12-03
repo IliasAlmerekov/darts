@@ -5,6 +5,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import ErrorBoundary from "@/app/ErrorBoundary";
 import { clientLogger } from "@/shared/services/browser/clientLogger";
+import { UniversalSkeleton } from "@/shared/ui/skeletons";
 
 const ThrowingRoute = (): React.JSX.Element => {
   throw new Error("Crash");
@@ -77,6 +78,7 @@ describe("ErrorBoundary", () => {
     const router = createRouter([
       {
         path: "/",
+        hydrateFallbackElement: <UniversalSkeleton />,
         loader: () => {
           throw data({ message: "No access" }, { status: 403, statusText: "Forbidden" });
         },
@@ -96,6 +98,7 @@ describe("ErrorBoundary", () => {
     const router = createRouter([
       {
         path: "/",
+        hydrateFallbackElement: <UniversalSkeleton />,
         loader: () => {
           throw new Response(null, { status: 404, statusText: "Not Found" });
         },
@@ -115,6 +118,7 @@ describe("ErrorBoundary", () => {
     const router = createRouter([
       {
         path: "/",
+        hydrateFallbackElement: <UniversalSkeleton />,
         loader: () => {
           throw data(null, { status: 500, statusText: "Server Error" });
         },

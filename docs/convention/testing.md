@@ -10,6 +10,7 @@ src/test/loaderArgs.ts              # makeLoaderArgs() for calling a route loade
 src/test/fetchStub.ts               # strict fetch stub, response setup, and request recording
 src/test/QueryClientWrapper.tsx     # render/renderHook wrapper with a fresh query client per mount
 src/test/settleRouter.ts            # settleRouter(): wait in act() until a memory router's loaders finish
+src/test/failOnConsole.ts           # Vitest setup: a test that logs console.error or console.warn fails
 src/test/architecture/              # repo-wide checks (import aliases, ESLint/Stylelint config, clientLogger adoption)
 src/test/playwright/                # Playwright helper logic that needs unit tests (credentials, live preflight)
 src/shared/types/*.test-support.ts  # shared builders for API DTOs and client types
@@ -49,6 +50,15 @@ Rules:
 - Use `describe()` and `it()`; no `test()` in Vitest files.
 - Reset mocks in `beforeEach`. Use `afterEach` only for mandatory cleanup such as
   restoring spies or browser globals.
+- A test fails when it logs `console.error` or `console.warn` (`src/test/failOnConsole.ts`),
+  which catches unmatched routes, a missing `HydrateFallback`, key warnings and render errors.
+  `clientLogger` lines pass, and so does React's "not wrapped in act(...)" warning, because it
+  depends on CPU load. Fix the cause anyway: wait for async updates inside `act()` or
+  `waitFor`, unmount with `cleanup()` before an `afterEach` resets a store the page reads,
+  and give loader routes `hydrateFallbackElement` as `App.tsx` does. When a log is the
+  behavior under test, replace the method with
+  `vi.spyOn(console, "error").mockImplementation(() => {})` and assert the call. A spy
+  without a mock implementation calls through, and the test still fails.
 
 For API examples, read [`src/shared/api/get-game.test.ts`](../../src/shared/api/get-game.test.ts).
 It uses `respondWith` to run each supplied `validate` schema against valid and malformed
@@ -122,7 +132,9 @@ Rules:
   are missing.
 - Navigate with paths relative to `baseURL`; do not hardcode a host or port.
 - ESLint enforces the shared `test` import and relative URLs; `npm run typecheck` covers
-  `tests/`.
+  `tests/`, and `npm run knip` reports unused files and exports there.
+- CI retries a failed spec twice to record a trace, but a spec that passes only on retry
+  fails the run (`failOnFlakyTests`). Fix the race; do not raise timeouts.
 - Use `page.locator()` only for generated markup, CSS-module checks, or layout checks that
   have no accessible target.
 - Keep `// spec:` and `// seed:` comments when a spec is derived from a test plan.
@@ -130,6 +142,8 @@ Rules:
 ## Coverage
 
 `npm run coverage` fails below the thresholds in `vite.config.mts` (`test.coverage.thresholds`).
+CI and `npm run validate:push` run it, so new code without tests fails the gate. Raise a
+threshold when coverage grows; do not lower one.
 
 Rules:
 

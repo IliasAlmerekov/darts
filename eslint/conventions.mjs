@@ -63,7 +63,7 @@ function importSourceRule(source, message) {
 const rules = {
   // architecture.md
   "no-api-internal-import": importSourceRule(
-    /^@\/shared\/api\/(client|errors|types|endpoints|schemas|throws|rematch)(\.ts)?$/,
+    /^@\/shared\/api\/(client|abortRejection|errors|types|endpoints|schemas|throws|rematch)(\.ts)?$/,
     "Import from @/shared/api or a domain module (@/shared/api/game, ...). This file is internal to shared/api (docs/convention/architecture.md, shared/api).",
   ),
   "no-ui-deep-import": importSourceRule(

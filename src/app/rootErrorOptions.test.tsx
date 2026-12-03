@@ -25,10 +25,16 @@ describe("createRootErrorOptions", () => {
   });
 
   afterEach(() => {
-    act(() => {
-      root?.unmount();
-    });
+    const mounted = root;
+
     root = null;
+
+    if (mounted !== null) {
+      act(() => {
+        mounted.unmount();
+      });
+    }
+
     container.remove();
     vi.restoreAllMocks();
   });
@@ -48,6 +54,10 @@ describe("createRootErrorOptions", () => {
       error: expect.objectContaining({ name: "Error", message: "Root crash" }),
     });
     expect(sink.warn).not.toHaveBeenCalled();
+
+    // This root never ran inside act(), so it unmounts outside act() as well.
+    root.unmount();
+    root = null;
   });
 
   it("logs a recoverable error once as root.render.recovered with its cause", () => {

@@ -5,12 +5,16 @@ Rules for TypeScript code. Check them against `src` before changing.
 ## Compiler flags
 
 `tsconfig.json` enables `strict`, `noUnusedLocals`, `noUnusedParameters`,
-`noFallthroughCasesInSwitch`, `noUncheckedIndexedAccess`, and `exactOptionalPropertyTypes`.
-Keep all six on. Two of them change how code is written:
+`noFallthroughCasesInSwitch`, `noImplicitReturns`, `noImplicitOverride`,
+`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` and `verbatimModuleSyntax`, and sets
+`allowUnreachableCode` and `allowUnusedLabels` to `false`. Keep them all. Three of them change
+how code is written:
 
 - `noUncheckedIndexedAccess`: index access yields `T | undefined`; narrow before use.
 - `exactOptionalPropertyTypes`: `foo?: string` is not `foo: string | undefined`; omit the
   key instead of assigning `undefined`.
+- `verbatimModuleSyntax`: import a type-only name with `import type` or an inline `type`
+  modifier.
 
 ## Forbidden
 
@@ -27,6 +31,9 @@ Keep all six on. Two of them change how code is written:
 - `Dispatch<SetStateAction<T>>` in public interfaces; use `(value: T) => void`
 - `I`-prefixed interfaces (`IGameState`); the ESLint `naming-convention` rule rejects them
 - `string[]` for a domain whose members are known; use a literal union
+- `eslint-disable` and other ESLint config comments. ESLint ignores them (`noInlineConfig`) and
+  `npm run eslint` fails on the warning. A real exception goes in `eslint.config.mjs`, scoped
+  to its files and with a comment that says why
 
 ## Required
 

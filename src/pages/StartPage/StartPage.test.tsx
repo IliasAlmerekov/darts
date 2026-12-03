@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { FakeEventSource } from "@/test/FakeEventSource";
 
-import { fireEvent, render, screen, waitFor, act } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { createFetchStub } from "@/test/fetchStub";
 import { createMockResponse } from "@/shared/api/test-utils";
@@ -102,6 +102,8 @@ describe("StartPage", () => {
   });
 
   afterEach(() => {
+    // Unmount before the store resets: a mounted page would re-render outside act().
+    cleanup();
     vi.unstubAllGlobals();
     sessionStorage.clear();
     resetRoomStore();

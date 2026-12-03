@@ -10,6 +10,7 @@ import { resetGameStore } from "@/shared/store";
 import { buildFinishedPlayerResponses } from "@/shared/types/game.test-support";
 import GameSummaryPage from ".";
 import { gameSummaryLoader } from "./gameSummaryLoader";
+import { UniversalSkeleton } from "@/shared/ui/skeletons";
 
 let fetchStub: ReturnType<typeof createFetchStub>;
 
@@ -30,6 +31,7 @@ function renderSummaryRoute(path = "/summary/42"): ReturnType<typeof render> {
       {
         path: "/summary/:id",
         element: <GameSummaryPage />,
+        hydrateFallbackElement: <UniversalSkeleton />,
         loader: gameSummaryLoader,
         errorElement: <h1>Route error</h1>,
       },

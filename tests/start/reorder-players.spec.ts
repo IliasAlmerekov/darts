@@ -73,10 +73,17 @@ test.describe("Reorder selected players", () => {
 
     const firstHandle = page.getByRole("button", { name: "Move player" }).first();
     await firstHandle.focus();
-    // dnd-kit binds its key listener a tick after the pick-up, so each key waits for the
-    // state the key before produced.
+    // dnd-kit's KeyboardSensor sets the pick-up state, which React renders as aria-pressed,
+    // and binds its keydown listener in a later setTimeout(0). A zero-delay timeout queued
+    // after aria-pressed shows runs after that one, so ArrowDown reaches the listener.
     await page.keyboard.press("Space");
     await expect(firstHandle).toHaveAttribute("aria-pressed", "true");
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          setTimeout(resolve, 0);
+        }),
+    );
     await page.keyboard.press("ArrowDown");
     await expect(
       page.getByRole("status").filter({ hasText: "moved over droppable area 1002" }),

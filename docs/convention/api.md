@@ -30,6 +30,7 @@ factory.
 ```
 src/shared/api/
   client.ts            # apiClient + ApiValidationError + setUnauthorizedHandler
+  abortRejection.ts    # rejectOnAbort: rejects with the abort reason, for client.ts
   errors.ts            # typed error classes
   endpoints.ts         # paths shared by 2+ files in shared/api/ (currently GAME_ENDPOINT)
   schemas.ts           # Valibot schemas shared by 2+ files in shared/api/, integerSchema

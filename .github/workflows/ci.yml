@@ -68,8 +68,8 @@ jobs:
       - name: Secrets check
         run: npm run secrets:check
 
-      - name: Unit tests
-        run: npm run test
+      - name: Unit tests with coverage thresholds
+        run: npm run coverage
 
       - name: Script tests
         run: npm run test:scripts
