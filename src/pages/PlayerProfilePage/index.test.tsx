@@ -7,7 +7,7 @@ vi.hoisted(() => {
 });
 
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import type { AuthenticatedUser } from "@/shared/api/auth";
 import { ApiError, NetworkError } from "@/shared/api";
@@ -28,6 +28,8 @@ import { BOARD_ORDER } from "@/shared/ui/profile-statistics/boardFieldSpot";
 import * as authApi from "@/shared/api/auth";
 import * as playerApi from "@/shared/api/player";
 import { createFetchStub } from "@/test/fetchStub";
+import { settleQueries } from "@/test/settleQueries";
+import { settleRouter } from "@/test/settleRouter";
 import { createMockResponse } from "@/shared/api/test-utils";
 import { playerQueries } from "@/shared/query/player.queries";
 import { toPlayerProfile } from "@/lib/player/profile";
@@ -48,6 +50,16 @@ let fetchStub: ReturnType<typeof createFetchStub>;
 
 type Router = ReturnType<typeof createMemoryRouter>;
 
+// The query client of the last renderPage call, which settleProfile waits on.
+let currentClient: QueryClient | null = null;
+
+/** Waits in `act` until the profile and auth requests of the last renderPage call answered. */
+async function settleProfile(): Promise<void> {
+  if (currentClient !== null) {
+    await settleQueries(currentClient);
+  }
+}
+
 function renderPage(search = "", cachedProfile?: PlayerProfileResponse): Router {
   const router = createMemoryRouter(
     [
@@ -60,6 +72,7 @@ function renderPage(search = "", cachedProfile?: PlayerProfileResponse): Router 
   );
 
   const client = createQueryClient();
+  currentClient = client;
   client.setQueryData(authQueries.me().queryKey, initialUser);
 
   if (cachedProfile !== undefined) {
@@ -169,6 +182,7 @@ function dotsInField(field: HitDot["field"]): Element[] {
 
 describe("PlayerProfilePage", () => {
   beforeEach(() => {
+    currentClient = null;
     vi.restoreAllMocks();
     profileResponse
       .mockReset()
@@ -224,6 +238,7 @@ describe("PlayerProfilePage", () => {
 
   it("shows the player's name and the stats from the profile request", async () => {
     renderPage();
+    await settleProfile();
 
     expect(screen.getByRole("heading", { level: 1, name: "Player Profile" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Alice" })).toBeTruthy();
@@ -495,6 +510,7 @@ describe("PlayerProfilePage", () => {
     );
 
     renderPage();
+    await settleProfile();
 
     expect(
       await screen.findByRole("group", { name: "Dartboard heatmap of all games" }),
@@ -668,6 +684,7 @@ describe("PlayerProfilePage", () => {
 
   it("keeps an out rule without games selectable, with an empty board", async () => {
     renderPage();
+    await settleProfile();
     await screen.findByRole("group", { name: "Dartboard heatmap of all games" });
 
     fireEvent.click(
@@ -893,9 +910,11 @@ describe("PlayerProfilePage", () => {
 
   it("opens the login page when the player logs out", async () => {
     logoutResponse.mockResolvedValueOnce(undefined);
-    renderPage();
+    const router = renderPage();
+    await settleProfile();
 
     fireEvent.click(screen.getByRole("button", { name: "Log out" }));
+    await settleRouter(router, ROUTES.login);
 
     expect(await screen.findByText("Login form")).toBeTruthy();
     expect(logout).toHaveBeenCalledTimes(1);

@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeAll, beforeEach, afterAll, describe, expect, it, vi } from "vitest";
 import type { GameThrowsResponse } from "@/shared/api/game";
 import * as gameStore from "@/shared/store/game-state";
+import { $gameData } from "@/shared/store";
 import * as roomStore from "@/shared/store/game-session";
 import { QueryClientWrapper } from "@/test/QueryClientWrapper";
 import GamePage from ".";
@@ -73,6 +74,30 @@ function renderGamePage(initialEntry: string): ReturnType<typeof render> {
   );
 }
 
+/**
+ * Waits inside `act` until the page has loaded game `id` into the game store. Leaving `act`
+ * renders the game right away, so a query after it does not race a slow render (#552).
+ */
+async function settleGameLoad(id: number): Promise<void> {
+  await act(
+    () =>
+      new Promise<void>((resolve) => {
+        if ($gameData.get()?.id === id) {
+          resolve();
+
+          return;
+        }
+
+        const unsubscribe = $gameData.listen((game) => {
+          if (game?.id === id) {
+            unsubscribe();
+            resolve();
+          }
+        });
+      }),
+  );
+}
+
 let originalScrollIntoView: typeof HTMLElement.prototype.scrollIntoView | undefined;
 
 beforeAll(() => {
@@ -105,6 +130,7 @@ describe("GamePage", () => {
     fetchStub.respond("GET", "/api/game/3", { body: buildGameData({ id: 3 }) });
 
     renderGamePage("/game/3");
+    await settleGameLoad(3);
 
     expect(await screen.findByRole("button", { name: "Back to Home" })).toBeTruthy();
     expect(FakeEventSource.instances).toHaveLength(0);

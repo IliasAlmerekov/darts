@@ -10,6 +10,7 @@ src/test/loaderArgs.ts              # makeLoaderArgs() for calling a route loade
 src/test/fetchStub.ts               # strict fetch stub, response setup, and request recording
 src/test/QueryClientWrapper.tsx     # render/renderHook wrapper with a fresh query client per mount
 src/test/settleRouter.ts            # settleRouter(): wait in act() until a memory router's loaders finish
+src/test/settleQueries.ts           # settleQueries(): wait in act() until a query client has no request in flight
 src/test/failOnConsole.ts           # Vitest setup: a test that logs console.error or console.warn fails
 src/test/architecture/              # repo-wide checks (import aliases, ESLint/Stylelint config, clientLogger adoption)
 src/test/playwright/                # Playwright helper logic that needs unit tests (credentials, live preflight)
@@ -84,6 +85,9 @@ Rules:
   `createMockResponse` for `Response` objects.
 - Use `createMemoryRouter` and `settleRouter` for routes with loaders. Use `MemoryRouter`
   otherwise. Assert the destination or rendered page.
+- Before the first query, wait in `act()` for the page's async boundary: `settleRouter`
+  for loaders and navigations, `settleQueries` for `useQuery` reads. A wait inside `act()`
+  has only the test timeout, so a slow render under a busy CPU cannot run out a `findBy`.
 - Spy on the real `clientLogger` object. Stub browser APIs at the boundary, including
   `Audio`, `FakeEventSource`, `Storage`, `scrollTo`, wake lock, clipboard, and timers.
 - Use real components, hooks, stores, and third-party packages. Reset Nanostores through
