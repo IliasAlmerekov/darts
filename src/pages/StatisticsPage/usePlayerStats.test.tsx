@@ -11,13 +11,13 @@ import {
   type PlayerStatsParams,
 } from "@/shared/query/statistics.queries";
 import type { PlayerProps } from "@/types";
+import * as statisticsApi from "@/shared/api/statistics";
+import { createFetchStub } from "@/test/fetchStub";
+import { createMockResponse } from "@/shared/api/test-utils";
 import { usePlayerStats } from "./usePlayerStats";
 
-const getPlayerStatsMock = vi.fn();
-
-vi.mock("@/shared/api/statistics", () => ({
-  getPlayerStats: (...args: unknown[]) => getPlayerStatsMock(...args),
-}));
+const responseForStats = vi.fn<typeof getPlayerStats>();
+let getPlayerStatsMock: ReturnType<typeof vi.spyOn>;
 
 const PLAYERS = [
   { id: 1, playerId: 1, name: "Alice", scoreAverage: 55.5, gamesPlayed: 10 },
@@ -30,12 +30,39 @@ function wrapper({ children }: { children: ReactNode }): React.JSX.Element {
 
 describe("usePlayerStats", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
+    responseForStats.mockReset();
     queryClient.clear();
+    getPlayerStatsMock = vi.spyOn(statisticsApi, "getPlayerStats");
+    const fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
+
+    for (const [limit, offset, sort] of [
+      [10, 0, "name:asc"],
+      [10, 10, "name:asc"],
+      [10, 0, "average:desc"],
+      [5, 15, "average:desc"],
+    ] as const) {
+      const params = new URLSearchParams({ limit: String(limit), offset: String(offset), sort });
+      fetchStub.respond("GET", `/api/players/stats?${params}`, async () => {
+        const signal = fetchStub.requests.at(-1)?.init?.signal ?? undefined;
+        const data = await responseForStats(limit, offset, sort, signal);
+
+        return createMockResponse({
+          body: {
+            limit,
+            offset,
+            items: data.items.map((item) => ({ ...item })),
+            total: data.total,
+          },
+          headers: { "content-type": "application/json" },
+        });
+      });
+    }
   });
 
   it("should start with loading true and no data", () => {
-    getPlayerStatsMock.mockReturnValue(new Promise(() => {})); // never resolves
+    responseForStats.mockReturnValue(new Promise(() => {}));
 
     const { result } = renderHook(
       () => usePlayerStats({ limit: 10, offset: 0, sortParam: "name:asc" }),
@@ -48,7 +75,7 @@ describe("usePlayerStats", () => {
   });
 
   it("reuses a prefetched first page instead of requesting it again", async () => {
-    getPlayerStatsMock.mockResolvedValue({ items: PLAYERS, total: 2 });
+    responseForStats.mockResolvedValue({ items: PLAYERS, total: 2 });
     await queryClient.prefetchQuery(statsQueries.players(INITIAL_PLAYER_STATS_PARAMS));
     expect(getPlayerStatsMock).toHaveBeenCalledTimes(1);
 
@@ -60,7 +87,7 @@ describe("usePlayerStats", () => {
   });
 
   it("should expose fetched stats and total when API succeeds", async () => {
-    getPlayerStatsMock.mockResolvedValue({ items: PLAYERS, total: 2 });
+    responseForStats.mockResolvedValue({ items: PLAYERS, total: 2 });
 
     const { result } = renderHook(
       () => usePlayerStats({ limit: 10, offset: 0, sortParam: "name:asc" }),
@@ -77,7 +104,7 @@ describe("usePlayerStats", () => {
   });
 
   it("should handle paginated response with items array", async () => {
-    getPlayerStatsMock.mockResolvedValue({ items: PLAYERS, total: 42 });
+    responseForStats.mockResolvedValue({ items: PLAYERS, total: 42 });
 
     const { result } = renderHook(
       () => usePlayerStats({ limit: 10, offset: 0, sortParam: "name:asc" }),
@@ -91,7 +118,7 @@ describe("usePlayerStats", () => {
   });
 
   it("should expose empty stats when API returns empty items array", async () => {
-    getPlayerStatsMock.mockResolvedValue({ items: [], total: 0 });
+    responseForStats.mockResolvedValue({ items: [], total: 0 });
 
     const { result } = renderHook(
       () => usePlayerStats({ limit: 10, offset: 0, sortParam: "name:asc" }),
@@ -105,7 +132,7 @@ describe("usePlayerStats", () => {
   });
 
   it("should set error message and stop loading when API rejects", async () => {
-    getPlayerStatsMock.mockRejectedValue(new Error("Network error"));
+    responseForStats.mockRejectedValue(new Error("Network error"));
 
     const { result } = renderHook(
       () => usePlayerStats({ limit: 10, offset: 0, sortParam: "name:asc" }),
@@ -119,8 +146,8 @@ describe("usePlayerStats", () => {
   });
 
   it("should re-fetch data and clear error when retry is called", async () => {
-    getPlayerStatsMock.mockRejectedValueOnce(new Error("fail"));
-    getPlayerStatsMock.mockResolvedValueOnce({ items: PLAYERS, total: 2 });
+    responseForStats.mockRejectedValueOnce(new Error("fail"));
+    responseForStats.mockResolvedValueOnce({ items: PLAYERS, total: 2 });
 
     const { result } = renderHook(
       () => usePlayerStats({ limit: 10, offset: 0, sortParam: "name:asc" }),
@@ -142,8 +169,8 @@ describe("usePlayerStats", () => {
   it("keeps previous data visible while retry is reloading the same query", async () => {
     let resolveRetry: ((value: { items: PlayerProps[]; total: number }) => void) | undefined;
 
-    getPlayerStatsMock.mockResolvedValueOnce({ items: PLAYERS, total: 20 });
-    getPlayerStatsMock.mockImplementationOnce(
+    responseForStats.mockResolvedValueOnce({ items: PLAYERS, total: 20 });
+    responseForStats.mockImplementationOnce(
       () =>
         new Promise<{ items: PlayerProps[]; total: number }>((resolve) => {
           resolveRetry = resolve;
@@ -181,7 +208,7 @@ describe("usePlayerStats", () => {
   });
 
   it("should re-fetch when offset changes", async () => {
-    getPlayerStatsMock.mockResolvedValue({ items: PLAYERS, total: 2 });
+    responseForStats.mockResolvedValue({ items: PLAYERS, total: 2 });
 
     const { result, rerender } = renderHook(
       ({ offset }: { offset: number }) =>
@@ -199,7 +226,7 @@ describe("usePlayerStats", () => {
   });
 
   it("should re-fetch when sortParam changes", async () => {
-    getPlayerStatsMock.mockResolvedValue({ items: PLAYERS, total: 2 });
+    responseForStats.mockResolvedValue({ items: PLAYERS, total: 2 });
 
     const { result, rerender } = renderHook(
       ({ sortParam }: Pick<PlayerStatsParams, "sortParam">) =>
@@ -219,8 +246,8 @@ describe("usePlayerStats", () => {
   it("keeps previous data while the next page is loading", async () => {
     let resolveNextPage: ((value: { items: PlayerProps[]; total: number }) => void) | undefined;
 
-    getPlayerStatsMock.mockResolvedValueOnce({ items: PLAYERS, total: 20 });
-    getPlayerStatsMock.mockImplementationOnce(
+    responseForStats.mockResolvedValueOnce({ items: PLAYERS, total: 20 });
+    responseForStats.mockImplementationOnce(
       () =>
         new Promise<{ items: PlayerProps[]; total: number }>((resolve) => {
           resolveNextPage = resolve;
@@ -255,7 +282,7 @@ describe("usePlayerStats", () => {
   });
 
   it("serves a recently loaded page from cache when returning to it", async () => {
-    getPlayerStatsMock.mockResolvedValueOnce({ items: PLAYERS, total: 20 }).mockResolvedValueOnce({
+    responseForStats.mockResolvedValueOnce({ items: PLAYERS, total: 20 }).mockResolvedValueOnce({
       items: [{ id: 3, playerId: 3, name: "Carol", scoreAverage: 62.1, gamesPlayed: 8 }],
       total: 20,
     });
@@ -284,7 +311,7 @@ describe("usePlayerStats", () => {
     let resolveFirstPage: ((value: { items: PlayerProps[]; total: number }) => void) | undefined;
     const carol = { id: 3, playerId: 3, name: "Carol", scoreAverage: 62.1, gamesPlayed: 8 };
 
-    getPlayerStatsMock
+    responseForStats
       .mockImplementationOnce(
         () =>
           new Promise<{ items: PlayerProps[]; total: number }>((resolve) => {
@@ -314,7 +341,7 @@ describe("usePlayerStats", () => {
     let resolveFirstSort: ((value: { items: PlayerProps[]; total: number }) => void) | undefined;
     const carol = { id: 3, playerId: 3, name: "Carol", scoreAverage: 62.1, gamesPlayed: 8 };
 
-    getPlayerStatsMock
+    responseForStats
       .mockImplementationOnce(
         () =>
           new Promise<{ items: PlayerProps[]; total: number }>((resolve) => {
@@ -341,7 +368,7 @@ describe("usePlayerStats", () => {
   });
 
   it("should pass limit, offset and sortParam to the API call", async () => {
-    getPlayerStatsMock.mockResolvedValue({ items: [], total: 0 });
+    responseForStats.mockResolvedValue({ items: [], total: 0 });
 
     const { result } = renderHook(
       () => usePlayerStats({ limit: 5, offset: 15, sortParam: "average:desc" }),
@@ -358,7 +385,7 @@ describe("usePlayerStats", () => {
       throw new Error("Attempted to resolve promise before it was initialized");
     };
 
-    getPlayerStatsMock.mockReturnValue(
+    responseForStats.mockReturnValue(
       new Promise((res) => {
         resolve = res;
       }),

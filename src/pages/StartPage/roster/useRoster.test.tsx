@@ -1,19 +1,15 @@
 // @vitest-environment jsdom
 import { FakeEventSource } from "@/test/FakeEventSource";
 
-vi.mock("@/shared/api/client", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/shared/api/client")>()),
-  apiClient: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
-}));
-
 import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
 import { ApiError } from "@/shared/api";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { useRoster, type AddGuestResult } from "./useRoster";
-import { apiClient } from "@/shared/api/client";
-import { respondWith } from "@/shared/api/test-utils";
+import { createMockResponse } from "@/shared/api/test-utils";
+import { createFetchStub } from "@/test/fetchStub";
+import type { JsonValue } from "@/shared/api/types";
 import { clientLogger } from "@/shared/services/browser/clientLogger";
 
 import type { GameThrowsResponse } from "@/shared/api/game";
@@ -31,7 +27,20 @@ import { buildBackendPlayer, buildGameThrowsResponse } from "@/shared/types/game
 // Helpers
 // ---------------------------------------------------------------------------
 
+const getResponse = vi.fn<(...args: unknown[]) => Promise<JsonValue | void>>();
+const postResponse = vi.fn<(...args: unknown[]) => Promise<JsonValue | void>>();
+const deleteResponse = vi.fn<(...args: unknown[]) => Promise<JsonValue | void>>();
+
+function responseBody(payload: JsonValue): (...args: unknown[]) => Promise<JsonValue> {
+  return () => Promise.resolve(payload);
+}
+
 let testQueryClient: QueryClient;
+let fetchStub: ReturnType<typeof createFetchStub>;
+
+function requestsFor(method: string) {
+  return fetchStub.requests.filter((request) => request.method === method);
+}
 
 function Providers({ children }: { children: React.ReactNode }): React.JSX.Element {
   return <QueryClientProvider client={testQueryClient}>{children}</QueryClientProvider>;
@@ -77,7 +86,48 @@ function deferred<T>() {
 describe("useRoster", () => {
   beforeEach(() => {
     FakeEventSource.last = null;
-    vi.resetAllMocks();
+    vi.restoreAllMocks();
+    getResponse.mockReset();
+    postResponse.mockReset();
+    deleteResponse.mockReset();
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
+
+    async function response(
+      action: () => Promise<JsonValue | void>,
+      empty: JsonValue,
+    ): Promise<Response> {
+      try {
+        return createMockResponse({
+          headers: { "Content-Type": "application/json" },
+          body: (await action()) ?? empty,
+        });
+      } catch (error) {
+        if (error instanceof ApiError && error.status > 0) {
+          return createMockResponse({
+            status: error.status,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(error.data),
+          });
+        }
+
+        throw error;
+      }
+    }
+
+    for (const id of [1, 2, 5, 6, 7, 42]) {
+      fetchStub.respond("GET", `/api/game/${id}`, () => response(() => getResponse(), {}));
+      fetchStub.respond("POST", `/api/room/${id}/positions`, () =>
+        response(() => postResponse(), { success: true }),
+      );
+      fetchStub.respond("POST", `/api/room/${id}/guest`, () =>
+        response(() => postResponse(), { success: true }),
+      );
+      fetchStub.respond("DELETE", `/api/room/${id}?playerId=1`, () =>
+        response(() => deleteResponse(), { success: true, message: "Removed" }),
+      );
+    }
+
     queryClient.clear();
     testQueryClient = queryClient;
     resetGameStore();
@@ -94,7 +144,7 @@ describe("useRoster", () => {
       { id: 1, name: "A", position: 0 },
       { id: 2, name: "B", position: 1 },
     ]);
-    vi.mocked(apiClient.post).mockImplementationOnce(respondWith({ success: true }));
+    postResponse.mockImplementationOnce(responseBody({ success: true }));
     const { result } = renderGamePlayers(5);
     await act(async () => {
       result.current.reorder(2, 1);
@@ -115,10 +165,10 @@ describe("useRoster", () => {
 
   it("preserves the dragged order and updates membership when the loader revalidates", async () => {
     const pending = deferred<void>();
-    vi.mocked(apiClient.post).mockImplementationOnce(async (...args) => {
+    postResponse.mockImplementationOnce(async (...args) => {
       await pending.promise;
 
-      return respondWith({ success: true })(...args);
+      return responseBody({ success: true })(...args);
     });
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, [
       { id: 1, name: "A", position: 0 },
@@ -149,10 +199,10 @@ describe("useRoster", () => {
 
   it("keeps the dragged order while the stream removes and adds seats", async () => {
     const pending = deferred<void>();
-    vi.mocked(apiClient.post).mockImplementationOnce(async (...args) => {
+    postResponse.mockImplementationOnce(async (...args) => {
       await pending.promise;
 
-      return respondWith({ success: true })(...args);
+      return responseBody({ success: true })(...args);
     });
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, [
       { id: 1, name: "A", position: 0 },
@@ -195,30 +245,30 @@ describe("useRoster", () => {
       { initialProps: { gameId: 5 }, wrapper: Providers },
     );
 
-    vi.mocked(apiClient.post).mockImplementationOnce(
-      respondWith({ success: true, player: { id: 1, name: "A", position: 0, isGuest: true } }),
+    postResponse.mockImplementationOnce(
+      responseBody({ success: true, player: { id: 1, name: "A", position: 0, isGuest: true } }),
     );
     await act(async () => {
       expect(await result.current.add({ username: "A" })).toEqual({ status: "added" });
     });
-    vi.mocked(apiClient.post).mockRejectedValueOnce(error);
+    postResponse.mockRejectedValueOnce(error);
     await act(async () => {
       expect(await result.current.add({ username: "A" })).toEqual({
         status: "seats-not-editable",
-        error,
+        error: expect.objectContaining({ status: error.status, data: error.data ?? null }),
       });
     });
     expect(revalidate).toHaveBeenCalledTimes(1);
     const failure = new Error("network");
-    vi.mocked(apiClient.post).mockRejectedValueOnce(failure);
+    postResponse.mockRejectedValueOnce(failure);
     await act(async () => {
       expect(await result.current.add({ username: "A" })).toEqual({
         status: "failed",
-        error: failure,
+        error: expect.objectContaining({ name: "NetworkError", originalError: failure }),
       });
     });
     const pending = deferred<never>();
-    vi.mocked(apiClient.post).mockReturnValueOnce(pending.promise);
+    postResponse.mockReturnValueOnce(pending.promise);
     let answer: Promise<unknown>;
     act(() => {
       answer = result.current.add({ username: "A" });
@@ -226,7 +276,10 @@ describe("useRoster", () => {
     rerender({ gameId: 6 });
     await act(async () => {
       pending.reject(failure);
-      expect(await answer).toEqual({ status: "stale", error: failure });
+      expect(await answer).toEqual({
+        status: "stale",
+        error: expect.objectContaining({ name: "NetworkError", originalError: failure }),
+      });
     });
   });
 
@@ -248,14 +301,20 @@ describe("useRoster", () => {
       },
     );
 
-    vi.mocked(apiClient.post).mockRejectedValueOnce(error);
+    postResponse.mockRejectedValueOnce(error);
 
     await act(async () => {
-      expect(await result.current.add({ username: "A" })).toEqual({ status: "lobby-full", error });
+      expect(await result.current.add({ username: "A" })).toEqual({
+        status: "lobby-full",
+        error: expect.objectContaining({ status: error.status, data: error.data ?? null }),
+      });
     });
 
     expect(revalidate).not.toHaveBeenCalled();
-    expect(warn).toHaveBeenCalledWith("room.guest.lobby-full", { context: { gameId: 5 }, error });
+    expect(warn).toHaveBeenCalledWith("room.guest.lobby-full", {
+      context: { gameId: 5 },
+      error: expect.objectContaining({ status: error.status, data: error.data ?? null }),
+    });
   });
 
   it("reports a taken username on add with the server message and suggestions", async () => {
@@ -268,9 +327,7 @@ describe("useRoster", () => {
         data: { success: false, error: "USERNAME_TAKEN", ...data },
       });
 
-    vi.mocked(apiClient.post).mockRejectedValueOnce(
-      taken({ message: "Taken.", suggestions: ["A2", "A3"] }),
-    );
+    postResponse.mockRejectedValueOnce(taken({ message: "Taken.", suggestions: ["A2", "A3"] }));
     await act(async () => {
       expect(await result.current.add({ username: "A" })).toEqual({
         status: "username-taken",
@@ -279,7 +336,7 @@ describe("useRoster", () => {
       });
     });
 
-    vi.mocked(apiClient.post).mockRejectedValueOnce(taken({ message: "" }));
+    postResponse.mockRejectedValueOnce(taken({ message: "" }));
     await act(async () => {
       expect(await result.current.add({ username: "A" })).toEqual({
         status: "username-taken",
@@ -289,11 +346,11 @@ describe("useRoster", () => {
     });
 
     const malformed = taken({ suggestions: ["A2", 3] });
-    vi.mocked(apiClient.post).mockRejectedValueOnce(malformed);
+    postResponse.mockRejectedValueOnce(malformed);
     await act(async () => {
       expect(await result.current.add({ username: "A" })).toEqual({
         status: "failed",
-        error: malformed,
+        error: expect.objectContaining({ status: malformed.status, data: malformed.data ?? null }),
       });
     });
   });
@@ -312,7 +369,7 @@ describe("useRoster", () => {
 
     async function staleAnswer(error: Error): Promise<AddGuestResult | undefined> {
       const pending = deferred<never>();
-      vi.mocked(apiClient.post).mockReturnValueOnce(pending.promise);
+      postResponse.mockReturnValueOnce(pending.promise);
       let answer: Promise<AddGuestResult | undefined> = Promise.resolve(undefined);
       act(() => {
         answer = result.current.add({ username: "A" });
@@ -329,23 +386,32 @@ describe("useRoster", () => {
     }
 
     const full = conflict("GAME_ROOM_FULL");
-    expect(await staleAnswer(full)).toEqual({ status: "stale", error: full });
+    expect(await staleAnswer(full)).toEqual({
+      status: "stale",
+      error: expect.objectContaining({ status: full.status, data: full.data ?? null }),
+    });
     expect(warn).toHaveBeenCalledWith("room.guest.lobby-full", {
       context: { gameId: 5 },
-      error: full,
+      error: expect.objectContaining({ status: full.status, data: full.data ?? null }),
     });
     const locked = conflict("GAME_SEATS_NOT_EDITABLE");
-    expect(await staleAnswer(locked)).toEqual({ status: "stale", error: locked });
+    expect(await staleAnswer(locked)).toEqual({
+      status: "stale",
+      error: expect.objectContaining({ status: locked.status, data: locked.data ?? null }),
+    });
     expect(warn.mock.calls.map(([event]) => event)).toEqual([
       "room.guest.lobby-full",
       "room.guest.seats-not-editable",
     ]);
 
     const taken = conflict("USERNAME_TAKEN");
-    expect(await staleAnswer(taken)).toEqual({ status: "stale", error: taken });
+    expect(await staleAnswer(taken)).toEqual({
+      status: "stale",
+      error: expect.objectContaining({ status: taken.status, data: taken.data ?? null }),
+    });
     expect(warn).toHaveBeenLastCalledWith("room.guest.stale-answer", {
       context: { gameId: 5 },
-      error: taken,
+      error: expect.objectContaining({ status: taken.status, data: taken.data ?? null }),
     });
   });
 
@@ -366,7 +432,7 @@ describe("useRoster", () => {
       wrapper: Providers,
     });
 
-    vi.mocked(apiClient.delete).mockRejectedValueOnce(error);
+    deleteResponse.mockRejectedValueOnce(error);
     await act(async () => {
       await result.current.remove(1);
     });
@@ -380,7 +446,7 @@ describe("useRoster", () => {
 
   it("restores a seat received immediately before a failed removal", async () => {
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, []);
-    vi.mocked(apiClient.delete).mockRejectedValueOnce(new Error("network"));
+    deleteResponse.mockRejectedValueOnce(new Error("network"));
     const { result } = renderGamePlayers(5);
     await act(async () => {
       FakeEventSource.last?.dispatch(
@@ -397,7 +463,7 @@ describe("useRoster", () => {
       { id: 1, name: "A", position: null },
       { id: 2, name: "B", position: null },
     ]);
-    vi.mocked(apiClient.delete).mockRejectedValueOnce(new Error("network"));
+    deleteResponse.mockRejectedValueOnce(new Error("network"));
     const { result } = renderGamePlayers(5);
     await act(async () => {
       await result.current.remove(1);
@@ -411,7 +477,7 @@ describe("useRoster", () => {
   it("logs unexpected removal failures", async () => {
     const error = new Error("network");
     const log = vi.spyOn(clientLogger, "error").mockImplementation(() => {});
-    vi.mocked(apiClient.delete).mockRejectedValueOnce(error);
+    deleteResponse.mockRejectedValueOnce(error);
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, [
       { id: 1, name: "A", position: 0 },
     ]);
@@ -419,7 +485,10 @@ describe("useRoster", () => {
     await act(async () => {
       await result.current.remove(1);
     });
-    expect(log).toHaveBeenCalledWith("room.leave.failed", { context: { gameId: 5 }, error });
+    expect(log).toHaveBeenCalledWith("room.leave.failed", {
+      context: { gameId: 5 },
+      error: expect.objectContaining({ name: "NetworkError", originalError: error }),
+    });
     log.mockRestore();
   });
 
@@ -439,7 +508,7 @@ describe("useRoster", () => {
     testQueryClient.setQueryData(gameQueries.roster(6).queryKey, [
       { id: 2, name: "B", position: 0 },
     ]);
-    vi.mocked(apiClient.delete).mockReturnValueOnce(pending);
+    deleteResponse.mockReturnValueOnce(pending);
 
     const { result, rerender } = renderHook(
       ({ gameId }) => useRoster(gameId, { onStreamClosed: revalidate, onError }),
@@ -450,9 +519,8 @@ describe("useRoster", () => {
     act(() => {
       removal = result.current.remove(1);
     });
-    expect(apiClient.delete).toHaveBeenCalledWith(
-      "/room/5",
-      expect.objectContaining({ query: { playerId: 1 } }),
+    expect(requestsFor("DELETE")).toEqual(
+      expect.arrayContaining([expect.objectContaining({ path: "/api/room/5?playerId=1" })]),
     );
     rerender({ gameId: 6 });
     const error = new Error("network");
@@ -463,7 +531,10 @@ describe("useRoster", () => {
     expect(result.current.seats).toEqual([{ id: 2, name: "B", position: 0 }]);
     expect(onError).not.toHaveBeenCalled();
     expect(revalidate).not.toHaveBeenCalled();
-    expect(log).toHaveBeenCalledWith("room.leave.stale-answer", { context: { gameId: 5 }, error });
+    expect(log).toHaveBeenCalledWith("room.leave.stale-answer", {
+      context: { gameId: 5 },
+      error: expect.objectContaining({ name: "NetworkError", originalError: error }),
+    });
   });
 
   it("ignores a seat conflict from a removal after the game changes", async () => {
@@ -474,7 +545,7 @@ describe("useRoster", () => {
 
     let rejectRemoval: (cause: Error) => void = () => {};
 
-    vi.mocked(apiClient.delete).mockReturnValueOnce(
+    deleteResponse.mockReturnValueOnce(
       new Promise((_resolve, reject) => {
         rejectRemoval = reject;
       }),
@@ -512,7 +583,7 @@ describe("useRoster", () => {
 
   it("keeps a newer stream roster when a removal fails", async () => {
     let rejectRemoval!: (error: Error) => void;
-    vi.mocked(apiClient.delete).mockReturnValueOnce(
+    deleteResponse.mockReturnValueOnce(
       new Promise<void>((_resolve, reject) => {
         rejectRemoval = reject;
       }),
@@ -537,7 +608,7 @@ describe("useRoster", () => {
 
   it("reconciles a failed reorder with a newer stream roster", async () => {
     let rejectOrder!: (error: Error) => void;
-    vi.mocked(apiClient.post).mockReturnValueOnce(
+    postResponse.mockReturnValueOnce(
       new Promise<void>((_resolve, reject) => {
         rejectOrder = reject;
       }),
@@ -575,7 +646,7 @@ describe("useRoster", () => {
       { id: 2, name: "B", position: 1 },
       { id: 3, name: "C", position: 2 },
     ]);
-    vi.mocked(apiClient.post).mockReturnValue(new Promise(() => {}));
+    postResponse.mockReturnValue(new Promise(() => {}));
     const { result } = renderGamePlayers(5);
 
     // A synchronous act runs no timers, like the render in which dnd-kit clears the row
@@ -593,7 +664,7 @@ describe("useRoster", () => {
       { id: 2, name: "B", position: 1 },
       { id: 3, name: "C", position: 2 },
     ]);
-    vi.mocked(apiClient.post).mockReturnValue(new Promise(() => {}));
+    postResponse.mockReturnValue(new Promise(() => {}));
     const { result } = renderGamePlayers(5);
 
     act(() => {
@@ -617,7 +688,7 @@ describe("useRoster", () => {
       { id: 1, name: "A", position: 0 },
       { id: 2, name: "B", position: 1 },
     ]);
-    vi.mocked(apiClient.post).mockImplementation(respondWith({ success: true }));
+    postResponse.mockImplementation(responseBody({ success: true }));
 
     const { result } = renderHook(
       () => useRoster(5, { onStreamClosed: vi.fn(), onError: vi.fn() }),
@@ -631,11 +702,11 @@ describe("useRoster", () => {
     );
 
     const drag = { active: { id: 2 }, over: { id: 1 } };
-    vi.mocked(apiClient.post).mockClear();
+    const previousPosts = requestsFor("POST").length;
     await act(async () => {
       result.current.reorder(Number(drag.active.id), Number(drag.over?.id));
     });
-    expect(apiClient.post).toHaveBeenCalledTimes(1);
+    expect(requestsFor("POST")).toHaveLength(previousPosts + 1);
   });
 
   it("sends the reordered positions and rolls back when seats are locked", async () => {
@@ -652,7 +723,7 @@ describe("useRoster", () => {
       { id: 20, name: "B", position: 1 },
       { id: 30, name: "C", position: 2 },
     ]);
-    vi.mocked(apiClient.post).mockRejectedValueOnce(error);
+    postResponse.mockRejectedValueOnce(error);
 
     const { result } = renderHook(() => useRoster(7, { onStreamClosed: revalidate, onError }), {
       wrapper: Providers,
@@ -662,27 +733,34 @@ describe("useRoster", () => {
     await act(async () => {
       result.current.reorder(Number(drag.active.id), Number(drag.over?.id));
     });
-    expect(apiClient.post).toHaveBeenCalledWith(
-      "/room/7/positions",
-      {
-        positions: [
-          { playerId: 20, position: 0 },
-          { playerId: 10, position: 1 },
-          { playerId: 30, position: 2 },
-        ],
-      },
-      expect.anything(),
+    expect(requestsFor("POST")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: "/api/room/7/positions",
+          init: expect.objectContaining({
+            body: JSON.stringify({
+              positions: [
+                { playerId: 20, position: 0 },
+                { playerId: 10, position: 1 },
+                { playerId: 30, position: 2 },
+              ],
+            }),
+          }),
+        }),
+      ]),
     );
-    expect(result.current.seats.map(({ id }) => id)).toEqual([10, 20, 30]);
-    expect(revalidate).toHaveBeenCalledOnce();
-    expect(onError).toHaveBeenCalledOnce();
+    await waitFor(() => {
+      expect(result.current.seats.map(({ id }) => id)).toEqual([10, 20, 30]);
+      expect(revalidate).toHaveBeenCalledOnce();
+      expect(onError).toHaveBeenCalledOnce();
+    });
   });
 
   it("keeps a newer reorder when an earlier request fails and merges an SSE update", async () => {
     const first = deferred<void>();
     const second = deferred<void>();
-    vi.mocked(apiClient.get).mockImplementationOnce(
-      respondWith(
+    getResponse.mockImplementationOnce(
+      responseBody(
         buildGameThrowsResponse({
           id: 5,
           players: [
@@ -694,13 +772,11 @@ describe("useRoster", () => {
         }),
       ),
     );
-    vi.mocked(apiClient.post)
-      .mockReturnValueOnce(first.promise)
-      .mockImplementationOnce(async (...args) => {
-        await second.promise;
+    postResponse.mockReturnValueOnce(first.promise).mockImplementationOnce(async (...args) => {
+      await second.promise;
 
-        return respondWith({ success: true })(...args);
-      });
+      return responseBody({ success: true })(...args);
+    });
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, [
       { id: 1, name: "A", position: 0 },
       { id: 2, name: "B", position: 1 },
@@ -741,8 +817,8 @@ describe("useRoster", () => {
   it("keeps the dragged order until every overlapping reorder has settled", async () => {
     const first = deferred<void>();
     const second = deferred<void>();
-    vi.mocked(apiClient.get).mockImplementationOnce(
-      respondWith(
+    getResponse.mockImplementationOnce(
+      responseBody(
         buildGameThrowsResponse({
           id: 5,
           players: [
@@ -753,16 +829,16 @@ describe("useRoster", () => {
         }),
       ),
     );
-    vi.mocked(apiClient.post)
+    postResponse
       .mockImplementationOnce(async (...args) => {
         await first.promise;
 
-        return respondWith({ success: true })(...args);
+        return responseBody({ success: true })(...args);
       })
       .mockImplementationOnce(async (...args) => {
         await second.promise;
 
-        return respondWith({ success: true })(...args);
+        return responseBody({ success: true })(...args);
       });
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, [
       { id: 1, name: "A", position: 0 },
@@ -811,11 +887,9 @@ describe("useRoster", () => {
   it("reloads the server order after both overlapping reorders fail", async () => {
     const first = deferred<void>();
     const second = deferred<void>();
-    vi.mocked(apiClient.post)
-      .mockReturnValueOnce(first.promise)
-      .mockReturnValueOnce(second.promise);
-    vi.mocked(apiClient.get).mockImplementationOnce(
-      respondWith(
+    postResponse.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    getResponse.mockImplementationOnce(
+      responseBody(
         buildGameThrowsResponse({
           id: 5,
           status: "lobby",
@@ -844,28 +918,32 @@ describe("useRoster", () => {
       await first.promise.catch(() => {});
     });
     await waitFor(() => expect(result.current.seats.map(({ id }) => id)).toEqual([1, 2, 3]));
-    expect(apiClient.get).toHaveBeenCalledWith(
-      "/game/5",
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    expect(requestsFor("GET")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: "/api/game/5",
+          init: expect.objectContaining({ signal: expect.any(AbortSignal) }),
+        }),
+      ]),
     );
   });
 
   it("reloads the final server order when successful requests finish out of order", async () => {
     const first = deferred<void>();
     const second = deferred<void>();
-    vi.mocked(apiClient.post)
+    postResponse
       .mockImplementationOnce(async (...args) => {
         await first.promise;
 
-        return respondWith({ success: true })(...args);
+        return responseBody({ success: true })(...args);
       })
       .mockImplementationOnce(async (...args) => {
         await second.promise;
 
-        return respondWith({ success: true })(...args);
+        return responseBody({ success: true })(...args);
       });
-    vi.mocked(apiClient.get).mockImplementationOnce(
-      respondWith(
+    getResponse.mockImplementationOnce(
+      responseBody(
         buildGameThrowsResponse({
           id: 5,
           players: [
@@ -893,17 +971,15 @@ describe("useRoster", () => {
       await first.promise;
     });
     await waitFor(() => expect(result.current.seats.map(({ id }) => id)).toEqual([2, 1, 3]));
-    expect(apiClient.get).toHaveBeenCalledOnce();
+    expect(requestsFor("GET")).toHaveLength(1);
   });
 
   it("keeps stream membership when recovery returns an older player list", async () => {
     const first = deferred<void>();
     const second = deferred<void>();
-    vi.mocked(apiClient.post)
-      .mockReturnValueOnce(first.promise)
-      .mockReturnValueOnce(second.promise);
-    vi.mocked(apiClient.get).mockImplementationOnce(
-      respondWith(
+    postResponse.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    getResponse.mockImplementationOnce(
+      responseBody(
         buildGameThrowsResponse({
           id: 5,
           players: [
@@ -949,11 +1025,9 @@ describe("useRoster", () => {
     const first = deferred<void>();
     const second = deferred<void>();
     const read = deferred<GameThrowsResponse>();
-    vi.mocked(apiClient.post)
-      .mockReturnValueOnce(first.promise)
-      .mockReturnValueOnce(second.promise);
-    vi.mocked(apiClient.get).mockImplementationOnce(async (...args) =>
-      respondWith(await read.promise)(...args),
+    postResponse.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    getResponse.mockImplementationOnce(async (...args) =>
+      responseBody(await read.promise)(...args),
     );
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, [
       { id: 1, name: "A", position: 0 },
@@ -971,7 +1045,7 @@ describe("useRoster", () => {
       first.reject(new Error("first"));
       await first.promise.catch(() => {});
     });
-    await waitFor(() => expect(apiClient.get).toHaveBeenCalledOnce());
+    await waitFor(() => expect(requestsFor("GET")).toHaveLength(1));
     act(() =>
       FakeEventSource.last?.dispatch(
         "players",
@@ -1003,15 +1077,15 @@ describe("useRoster", () => {
   it("reloads an older successful reorder when the newer reorder fails first", async () => {
     const first = deferred<void>();
     const second = deferred<void>();
-    vi.mocked(apiClient.post)
+    postResponse
       .mockImplementationOnce(async (...args) => {
         await first.promise;
 
-        return respondWith({ success: true })(...args);
+        return responseBody({ success: true })(...args);
       })
       .mockReturnValueOnce(second.promise);
-    vi.mocked(apiClient.get).mockImplementationOnce(
-      respondWith(
+    getResponse.mockImplementationOnce(
+      responseBody(
         buildGameThrowsResponse({
           id: 5,
           players: [
@@ -1038,7 +1112,7 @@ describe("useRoster", () => {
       first.resolve();
       await first.promise;
     });
-    await waitFor(() => expect(apiClient.get).toHaveBeenCalledOnce());
+    await waitFor(() => expect(requestsFor("GET")).toHaveLength(1));
     await waitFor(() => expect(result.current.seats.map(({ id }) => id)).toEqual([2, 1, 3]));
   });
 
@@ -1046,12 +1120,12 @@ describe("useRoster", () => {
     const first = deferred<void>();
     const second = deferred<void>();
     const read = deferred<GameThrowsResponse>();
-    vi.mocked(apiClient.post)
+    postResponse
       .mockReturnValueOnce(first.promise)
       .mockReturnValueOnce(second.promise)
-      .mockImplementationOnce(respondWith({ success: true }));
-    vi.mocked(apiClient.get).mockImplementationOnce(async (...args) =>
-      respondWith(await read.promise)(...args),
+      .mockImplementationOnce(responseBody({ success: true }));
+    getResponse.mockImplementationOnce(async (...args) =>
+      responseBody(await read.promise)(...args),
     );
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, [
       { id: 1, name: "A", position: 0 },
@@ -1069,7 +1143,7 @@ describe("useRoster", () => {
       first.reject(new Error("first"));
       await first.promise.catch(() => {});
     });
-    await waitFor(() => expect(apiClient.get).toHaveBeenCalledOnce());
+    await waitFor(() => expect(requestsFor("GET")).toHaveLength(1));
     await act(async () => result.current.reorder(3, 2));
     await act(async () => {
       read.resolve(
@@ -1091,16 +1165,19 @@ describe("useRoster", () => {
     const first = deferred<void>();
     const second = deferred<void>();
     const read = deferred<GameThrowsResponse>();
-    vi.mocked(apiClient.post)
+    postResponse
       .mockReturnValueOnce(first.promise)
       .mockReturnValueOnce(second.promise)
       .mockImplementationOnce(
-        respondWith({ success: true, player: { id: 4, name: "D", position: null, isGuest: true } }),
+        responseBody({
+          success: true,
+          player: { id: 4, name: "D", position: null, isGuest: true },
+        }),
       );
-    vi.mocked(apiClient.get)
-      .mockImplementationOnce(async (...args) => respondWith(await read.promise)(...args))
+    getResponse
+      .mockImplementationOnce(async (...args) => responseBody(await read.promise)(...args))
       .mockImplementationOnce(
-        respondWith(
+        responseBody(
           buildGameThrowsResponse({
             id: 5,
             players: [
@@ -1128,7 +1205,7 @@ describe("useRoster", () => {
       first.reject(new Error("first"));
       await first.promise.catch(() => {});
     });
-    await waitFor(() => expect(apiClient.get).toHaveBeenCalledOnce());
+    await waitFor(() => expect(requestsFor("GET")).toHaveLength(1));
     await act(async () => {
       await result.current.add({ username: "D" });
     });
@@ -1145,18 +1222,16 @@ describe("useRoster", () => {
       );
       await read.promise;
     });
-    await waitFor(() => expect(apiClient.get).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(requestsFor("GET")).toHaveLength(2));
     await waitFor(() => expect(result.current.seats.map(({ id }) => id)).toEqual([1, 2, 3, 4]));
   });
 
   it("reports a failed recovery read", async () => {
     const first = deferred<void>();
     const second = deferred<void>();
-    const readError = new Error("read failed");
-    vi.mocked(apiClient.post)
-      .mockReturnValueOnce(first.promise)
-      .mockReturnValueOnce(second.promise);
-    vi.mocked(apiClient.get).mockRejectedValueOnce(readError);
+    const readError = new ApiError("read failed", { status: 400 });
+    postResponse.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    getResponse.mockRejectedValueOnce(readError);
     const log = vi.spyOn(clientLogger, "error").mockImplementation(() => {});
     const onError = vi.fn();
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, [
@@ -1180,7 +1255,9 @@ describe("useRoster", () => {
       await first.promise.catch(() => {});
     });
     await waitFor(() =>
-      expect(log).toHaveBeenCalledWith("room.player-order.reload.failed", { error: readError }),
+      expect(log).toHaveBeenCalledWith("room.player-order.reload.failed", {
+        error: expect.objectContaining({ status: readError.status, data: readError.data ?? null }),
+      }),
     );
     expect(onError).toHaveBeenCalledWith("Could not refresh player order. Please try again.");
   });
@@ -1203,14 +1280,14 @@ describe("useRoster", () => {
     );
 
     const drag = { active: { id: 2 }, over: { id: 1 } };
-    vi.mocked(apiClient.post).mockRejectedValueOnce(error);
+    postResponse.mockRejectedValueOnce(error);
     await act(async () => {
       result.current.reorder(Number(drag.active.id), Number(drag.over?.id));
     });
-    expect(result.current.seats.map(({ id }) => id)).toEqual([1, 2]);
+    await waitFor(() => expect(result.current.seats.map(({ id }) => id)).toEqual([1, 2]));
     expect(onError).toHaveBeenCalledOnce();
     onError.mockClear();
-    vi.mocked(apiClient.post).mockReturnValueOnce(pending.promise);
+    postResponse.mockReturnValueOnce(pending.promise);
     act(() => {
       result.current.reorder(Number(drag.active.id), Number(drag.over?.id));
     });
@@ -1226,7 +1303,7 @@ describe("useRoster", () => {
   it("ignores a reorder from before leaving and returning to the same game", async () => {
     let rejectOrder: (error: Error) => void = () => {};
 
-    vi.mocked(apiClient.post).mockReturnValueOnce(
+    postResponse.mockReturnValueOnce(
       new Promise((_resolve, reject) => {
         rejectOrder = reject;
       }),
@@ -1270,7 +1347,7 @@ describe("useRoster", () => {
   it("does not roll back a reorder after the hook unmounts", async () => {
     let rejectOrder: (error: Error) => void = () => {};
 
-    vi.mocked(apiClient.post).mockReturnValueOnce(
+    postResponse.mockReturnValueOnce(
       new Promise((_resolve, reject) => {
         rejectOrder = reject;
       }),
@@ -1301,7 +1378,7 @@ describe("useRoster", () => {
   it("does not restore a removed seat after the hook unmounts", async () => {
     let rejectRemoval: (error: Error) => void = () => {};
 
-    vi.mocked(apiClient.delete).mockReturnValueOnce(
+    deleteResponse.mockReturnValueOnce(
       new Promise((_resolve, reject) => {
         rejectRemoval = reject;
       }),
@@ -1325,7 +1402,7 @@ describe("useRoster", () => {
 
   it("ignores a removal failure after leaving and returning to the same game", async () => {
     const pending = deferred<void>();
-    vi.mocked(apiClient.delete).mockReturnValueOnce(pending.promise);
+    deleteResponse.mockReturnValueOnce(pending.promise);
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, [
       { id: 1, name: "A", position: 0 },
       { id: 2, name: "B", position: 1 },
@@ -1349,10 +1426,10 @@ describe("useRoster", () => {
 
   it("ignores an add response after leaving and returning to the same game", async () => {
     const pending = deferred<void>();
-    vi.mocked(apiClient.post).mockImplementationOnce(async (...args) => {
+    postResponse.mockImplementationOnce(async (...args) => {
       await pending.promise;
 
-      return respondWith({
+      return responseBody({
         success: true,
         player: { id: 1, name: "A", position: null, isGuest: true },
       })(...args);
@@ -1378,8 +1455,8 @@ describe("useRoster", () => {
     const old = deferred<void>();
     const first = deferred<void>();
     const second = deferred<void>();
-    vi.mocked(apiClient.get).mockImplementationOnce(
-      respondWith(
+    getResponse.mockImplementationOnce(
+      responseBody(
         buildGameThrowsResponse({
           id: 5,
           players: [
@@ -1390,17 +1467,17 @@ describe("useRoster", () => {
         }),
       ),
     );
-    vi.mocked(apiClient.post)
+    postResponse
       .mockReturnValueOnce(old.promise)
       .mockImplementationOnce(async (...args) => {
         await first.promise;
 
-        return respondWith({ success: true })(...args);
+        return responseBody({ success: true })(...args);
       })
       .mockImplementationOnce(async (...args) => {
         await second.promise;
 
-        return respondWith({ success: true })(...args);
+        return responseBody({ success: true })(...args);
       });
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, [
       { id: 1, name: "A", position: 0 },
@@ -1424,12 +1501,12 @@ describe("useRoster", () => {
       second.resolve();
       await second.promise;
     });
-    await waitFor(() => expect(apiClient.get).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(requestsFor("GET")).toHaveLength(1));
   });
 
   it("should clear players when SSE sends an empty list", async () => {
-    vi.mocked(apiClient.get).mockImplementation(
-      respondWith(
+    getResponse.mockImplementation(
+      responseBody(
         buildGameThrowsResponse({
           players: [buildBackendPlayer({ id: 1, name: "Player 1", isActive: true, position: 0 })],
         }),
@@ -1462,7 +1539,7 @@ describe("useRoster", () => {
   });
 
   it("should not update player count when fetch fails", async () => {
-    vi.mocked(apiClient.get).mockRejectedValue(new Error("fetch failed"));
+    getResponse.mockRejectedValue(new Error("fetch failed"));
 
     renderHookConsumer(42);
 
@@ -1473,7 +1550,7 @@ describe("useRoster", () => {
   });
 
   it("should continue streaming after malformed SSE payload and process valid payloads", async () => {
-    vi.mocked(apiClient.get).mockImplementation(respondWith(buildGameThrowsResponse()));
+    getResponse.mockImplementation(responseBody(buildGameThrowsResponse()));
 
     renderHookConsumer(7);
 
@@ -1542,7 +1619,7 @@ describe("useRoster", () => {
       expect(log).toHaveBeenCalledWith("room.players.sse-invalid-payload", {
         context: { raw: malformed },
       });
-      expect(apiClient.get).not.toHaveBeenCalled();
+      expect(requestsFor("GET")).toHaveLength(0);
       expect(stream?.close).not.toHaveBeenCalled();
       expect(FakeEventSource.last).toBe(stream);
 
@@ -1566,11 +1643,11 @@ describe("useRoster", () => {
     const { result } = renderGamePlayers(5);
 
     expect(result.current.seats).toEqual([{ id: 1, name: "Alice", position: 0 }]);
-    expect(apiClient.get).not.toHaveBeenCalled();
+    expect(requestsFor("GET")).toHaveLength(0);
   });
 
   it("should start from the game store when it holds the same game", () => {
-    vi.mocked(apiClient.get).mockReturnValue(new Promise<GameThrowsResponse>(() => {}));
+    getResponse.mockReturnValue(new Promise<GameThrowsResponse>(() => {}));
     acceptGame(
       buildGameThrowsResponse({
         id: 5,
@@ -1615,8 +1692,11 @@ describe("useRoster", () => {
     ]);
     const { result } = renderGamePlayers(5);
 
-    vi.mocked(apiClient.post).mockImplementationOnce(
-      respondWith({ success: true, player: { id: 2, name: "Bob", position: null, isGuest: true } }),
+    postResponse.mockImplementationOnce(
+      responseBody({
+        success: true,
+        player: { id: 2, name: "Bob", position: null, isGuest: true },
+      }),
     );
     await act(async () => {
       await result.current.add({ username: "Bob" });
@@ -1630,9 +1710,7 @@ describe("useRoster", () => {
       expect(result.current.seats.length).toBe(2);
     });
 
-    vi.mocked(apiClient.delete).mockImplementationOnce(
-      respondWith({ success: true, message: "Removed" }),
-    );
+    deleteResponse.mockImplementationOnce(responseBody({ success: true, message: "Removed" }));
     await act(async () => {
       await result.current.remove(1);
     });
@@ -1645,10 +1723,10 @@ describe("useRoster", () => {
   it("should show game B's players when game A's response arrives after B's", async () => {
     const gameA = deferred<GameThrowsResponse>();
     const gameB = deferred<GameThrowsResponse>();
-    vi.mocked(apiClient.get).mockImplementation(async (...args) => {
+    getResponse.mockImplementation(async (...args) => {
       const game = await (args[0] === "/game/1" ? gameA.promise : gameB.promise);
 
-      return respondWith(game)(...args);
+      return responseBody(game)(...args);
     });
     const { result, rerender } = renderGamePlayers(1);
 
@@ -1676,14 +1754,18 @@ describe("useRoster", () => {
 
   it("should keep an SSE players event when the first read resolves after it", async () => {
     const firstRead = deferred<GameThrowsResponse>();
-    vi.mocked(apiClient.get).mockImplementation(async (...args) =>
-      respondWith(await firstRead.promise)(...args),
+    getResponse.mockImplementation(async (...args) =>
+      responseBody(await firstRead.promise)(...args),
     );
     const { result } = renderGamePlayers(5);
     await waitFor(() => {
-      expect(apiClient.get).toHaveBeenCalledWith(
-        "/game/5",
-        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      expect(requestsFor("GET")).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            path: "/api/game/5",
+            init: expect.objectContaining({ signal: expect.any(AbortSignal) }),
+          }),
+        ]),
       );
     });
 
@@ -1703,8 +1785,8 @@ describe("useRoster", () => {
     });
   });
   it("uses the same null position for HTTP and stream seats", async () => {
-    vi.mocked(apiClient.get).mockImplementationOnce(
-      respondWith(
+    getResponse.mockImplementationOnce(
+      responseBody(
         buildGameThrowsResponse({
           id: 5,
           players: [buildBackendPlayer({ id: 1, name: "A", position: null })],

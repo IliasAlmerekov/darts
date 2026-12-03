@@ -11,10 +11,24 @@ function importedName(node: ESTree.Node): string | null {
   return node.imported.type === "Identifier" ? node.imported.name : node.imported.value;
 }
 
-function isTestFrameworkObject(
-  sourceCode: SourceCode,
-  expression: ESTree.Expression,
-): expression is ESTree.IdentifierReference {
+function isTestFrameworkObject(sourceCode: SourceCode, expression: ESTree.Expression): boolean {
+  if (expression.type === "MemberExpression" && expression.object.type === "Identifier") {
+    const property = expression.property;
+    const isVi = expression.computed
+      ? property.type === "Literal" && property.value === "vi"
+      : property.type === "Identifier" && property.name === "vi";
+    if (!isVi) return false;
+    const variable = resolveVariable(sourceCode, expression.object);
+    return (
+      variable?.defs.some(
+        (definition) =>
+          definition.type === "ImportBinding" &&
+          definition.node.type === "ImportNamespaceSpecifier" &&
+          definition.parent?.type === "ImportDeclaration" &&
+          definition.parent.source.value === "vitest",
+      ) ?? false
+    );
+  }
   if (expression.type !== "Identifier") return false;
   if (
     (expression.name === "vi" || expression.name === "jest") &&

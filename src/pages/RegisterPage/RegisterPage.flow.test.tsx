@@ -5,17 +5,15 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import RegisterPage from "./index";
-import { ApiError } from "@/shared/api";
-import { getAuthenticatedUser, registerUser, type AuthenticatedUser } from "@/shared/api/auth";
+import type { AuthenticatedUser } from "@/shared/api/auth";
+import { createFetchStub } from "@/test/fetchStub";
+import { createMockResponse } from "@/shared/api/test-utils";
 import { ROUTES } from "@/lib/router/routes";
 import { authQueries } from "@/shared/query/auth.queries";
 import { queryClient } from "@/shared/query/queryClient";
 import { setCurrentGameId } from "@/shared/store";
 
-vi.mock("@/shared/api/auth", () => ({
-  registerUser: vi.fn(),
-  getAuthenticatedUser: vi.fn(),
-}));
+let fetchStub: ReturnType<typeof createFetchStub>;
 
 function renderRegisterRoute(): void {
   render(
@@ -64,14 +62,19 @@ describe("RegisterPage with a Remembered login", () => {
     vi.clearAllMocks();
     queryClient.clear();
     setCurrentGameId(null);
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
   });
 
   it("shows the login check while the session check runs, then opens the Waiting room", async () => {
-    let answerSessionCheck: (user: AuthenticatedUser) => void = () => undefined;
-    vi.mocked(getAuthenticatedUser).mockReturnValueOnce(
-      new Promise((resolve) => {
-        answerSessionCheck = resolve;
-      }),
+    let answerSessionCheck: (response: Response) => void = () => undefined;
+    fetchStub.respond(
+      "GET",
+      "/api/login/success",
+      () =>
+        new Promise((resolve) => {
+          answerSessionCheck = resolve;
+        }),
     );
 
     renderRegisterRoute();
@@ -79,7 +82,12 @@ describe("RegisterPage with a Remembered login", () => {
     expect(screen.getByRole("status").textContent).toBe("Checking your login…");
     expect(screen.queryByRole("button", { name: "Create account" })).toBeNull();
 
-    answerSessionCheck(joinedPlayer);
+    answerSessionCheck(
+      createMockResponse({
+        body: { ...joinedPlayer },
+        headers: { "content-type": "application/json" },
+      }),
+    );
 
     expect(await screen.findByRole("heading", { name: "Waiting room" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Create account" })).toBeNull();
@@ -92,7 +100,7 @@ describe("RegisterPage with a Remembered login", () => {
 
     expect(await screen.findByRole("heading", { name: "Waiting room" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Create account" })).toBeNull();
-    expect(getAuthenticatedUser).not.toHaveBeenCalled();
+    expect(fetchStub.requests).toEqual([]);
   });
 });
 
@@ -101,27 +109,27 @@ describe("RegisterPage form registration", () => {
     vi.clearAllMocks();
     queryClient.clear();
     setCurrentGameId(null);
-    vi.mocked(getAuthenticatedUser).mockResolvedValueOnce(null);
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
+    fetchStub.respond("GET", "/api/login/success", { status: 401 });
   });
 
   it("shows the domain message and keeps the typed values after a gmail registration", async () => {
-    vi.mocked(registerUser).mockRejectedValueOnce(
-      new ApiError("REQUEST_VALIDATION_FAILED", {
-        status: 422,
-        data: {
-          success: false,
-          error: "REQUEST_VALIDATION_FAILED",
-          message: "The request body failed validation.",
-          violations: [
-            {
-              field: "email",
-              code: "EMAIL_DOMAIN_NOT_ALLOWED",
-              message: "Please register with your @db-n.com email address",
-            },
-          ],
-        },
-      }),
-    );
+    fetchStub.respond("POST", "/api/register", {
+      status: 422,
+      body: {
+        success: false,
+        error: "REQUEST_VALIDATION_FAILED",
+        message: "The request body failed validation.",
+        violations: [
+          {
+            field: "email",
+            code: "EMAIL_DOMAIN_NOT_ALLOWED",
+            message: "Please register with your @db-n.com email address",
+          },
+        ],
+      },
+    });
 
     renderRegisterRoute();
     await submitRegistrationForm("ton@gmail.com");
@@ -135,11 +143,14 @@ describe("RegisterPage form registration", () => {
   });
 
   it("disables the fields and the button while the registration request runs", async () => {
-    let finishRegistration: (cause: unknown) => void = () => undefined;
-    vi.mocked(registerUser).mockReturnValueOnce(
-      new Promise((_resolve, reject) => {
-        finishRegistration = reject;
-      }),
+    let finishRegistration: (response: Response) => void = () => undefined;
+    fetchStub.respond(
+      "POST",
+      "/api/register",
+      () =>
+        new Promise((resolve) => {
+          finishRegistration = resolve;
+        }),
     );
 
     renderRegisterRoute();
@@ -153,7 +164,7 @@ describe("RegisterPage form registration", () => {
     expect(screen.getByLabelText<HTMLInputElement>(/^email/i).disabled).toBe(true);
     expect(screen.getByLabelText<HTMLInputElement>(/^password/i).disabled).toBe(true);
 
-    finishRegistration(new ApiError("Server error", { status: 500 }));
+    finishRegistration(createMockResponse({ status: 500 }));
 
     await waitFor(() => {
       expect(screen.getByLabelText<HTMLInputElement>(/^username/i).disabled).toBe(false);
@@ -161,11 +172,9 @@ describe("RegisterPage form registration", () => {
   });
 
   it("opens the start page after a successful registration", async () => {
-    vi.mocked(registerUser).mockResolvedValueOnce({
-      success: true,
-      roles: ["ROLE_ADMIN"],
-      id: 5,
-      redirect: "/start",
+    fetchStub.respond("POST", "/api/register", {
+      status: 201,
+      body: { success: true, roles: ["ROLE_ADMIN"], id: 5, redirect: "/start" },
     });
 
     renderRegisterRoute();
@@ -175,11 +184,14 @@ describe("RegisterPage form registration", () => {
   });
 
   it("opens the Player profile after a failed invitation, and a later visit redirects there", async () => {
-    vi.mocked(registerUser).mockResolvedValueOnce({
-      ...joinedPlayer,
-      redirect: "http://localhost:3000/playerprofile",
-      gameId: null,
-      invitationError: "GAME_ROOM_FULL",
+    fetchStub.respond("POST", "/api/register", {
+      status: 201,
+      body: {
+        ...joinedPlayer,
+        redirect: "http://localhost:3000/playerprofile",
+        gameId: null,
+        invitationError: "GAME_ROOM_FULL",
+      },
     });
 
     renderRegisterRoute();
@@ -196,8 +208,12 @@ describe("RegisterPage form registration", () => {
   });
 
   it("hides the previous error while the next registration request runs", async () => {
-    vi.mocked(registerUser).mockRejectedValueOnce(new ApiError("Server error", { status: 500 }));
-    vi.mocked(registerUser).mockReturnValueOnce(new Promise(() => {}));
+    const register = vi
+      .fn<() => Promise<Response>>()
+      .mockResolvedValueOnce(createMockResponse({ status: 500 }))
+      .mockReturnValueOnce(new Promise(() => {}));
+
+    fetchStub.respond("POST", "/api/register", register);
 
     renderRegisterRoute();
     await submitRegistrationForm();

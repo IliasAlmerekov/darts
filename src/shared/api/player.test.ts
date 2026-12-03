@@ -1,10 +1,4 @@
 // @vitest-environment node
-vi.mock("@/shared/api/client", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./client")>()),
-  apiClient: {
-    get: vi.fn(),
-  },
-}));
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -21,6 +15,11 @@ import { BOARD_FIELDS, buildEmptyPlayerProfileStats } from "@/shared/types/playe
 // Contract examples: GET /api/player/current-game
 const lobbyExample = { gameId: 12, status: "lobby" };
 const noneExample = { gameId: null, status: null };
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  vi.spyOn(apiClient, "get");
+});
 
 describe("getCurrentGame", () => {
   beforeEach(() => {

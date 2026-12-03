@@ -7,6 +7,7 @@ Use this file when adding or changing Vitest, Testing Library, or Playwright tes
 ```text
 src/**/<name>.test.ts(x)            # Vitest, next to the source file
 src/test/loaderArgs.ts              # makeLoaderArgs() for calling a route loader in a test
+src/test/fetchStub.ts               # strict fetch stub, response setup, and request recording
 src/test/QueryClientWrapper.tsx     # render/renderHook wrapper with a fresh query client per mount
 src/test/settleRouter.ts            # settleRouter(): wait in act() until a memory router's loaders finish
 src/test/architecture/              # repo-wide checks (import aliases, ESLint/Stylelint config, clientLogger adoption)
@@ -46,7 +47,6 @@ Rules:
 - Rely on the Vite default `jsdom` environment only for test-infra and architecture checks
   where the environment is not part of the behavior.
 - Use `describe()` and `it()`; no `test()` in Vitest files.
-- Use `vi.mocked()` when configuring mocked module functions.
 - Reset mocks in `beforeEach`. Use `afterEach` only for mandatory cleanup such as
   restoring spies or browser globals.
 
@@ -66,23 +66,22 @@ Rules:
 
 Rules:
 
-- Mock API domain modules when testing pages, hooks, and components. Workflow integration
-  tests may mock `apiClient` with `respondWith` to exercise the workflow and its API calls.
-- Mock `apiClient` when testing API domain functions.
-- Mock `fetch` only when testing `apiClient` itself or auth bootstrap code that
-  intentionally bypasses `apiClient`.
-- Mock browser APIs at the boundary: `EventSource`, `Audio`, `Storage`, `scrollTo`, wake
-  lock, clipboard, and timers.
-- Mock router hooks only when the test owns navigation behavior.
-- Do not mock pure business logic from the same domain under test.
-- Do not spy on Nanostore atom `.set()` methods. Assert Nanostore effects through exported
-  actions, final store state, or rendered output.
-- Use `createMockResponse` for mocked `Response` objects.
+- Pages, hooks, components, and workflows use the real API domain functions, `apiClient`,
+  and response schemas. Install `createFetchStub()` with `vi.stubGlobal("fetch", stub.fetch)`.
+  Define each method and path with `stub.respond()` and assert requests through
+  `stub.requests`. An undefined request fails the test, even when the caller catches its error.
+- API domain tests may spy on `apiClient` methods with `respondWith`. Use
+  `createMockResponse` for `Response` objects.
+- Use `createMemoryRouter` and `settleRouter` for routes with loaders. Use `MemoryRouter`
+  otherwise. Assert the destination or rendered page.
+- Spy on the real `clientLogger` object. Stub browser APIs at the boundary, including
+  `Audio`, `FakeEventSource`, `Storage`, `scrollTo`, wake lock, clipboard, and timers.
+- Use real components, hooks, stores, and third-party packages. Reset Nanostores through
+  their exported reset actions and assert store state or rendered output.
+- Do not use module mocking or spy on Nanostore atom `.set()` methods.
 
-Rationale:
-
-The codebase tests domain behavior through public seams. Spying on atom internals or
-mocking pure logic makes tests pass against implementation details instead of behavior.
+The fetch boundary exercises response validation and exposes the method, path, and body of
+each request. A real router exercises navigation and route loaders.
 
 ## Test data
 

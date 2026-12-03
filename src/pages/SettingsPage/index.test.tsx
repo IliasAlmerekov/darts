@@ -1,37 +1,5 @@
 // @vitest-environment jsdom
 
-const getGameSettingsMock = vi.hoisted(() => vi.fn());
-const saveGameSettingsMock = vi.hoisted(() => vi.fn());
-const getTabletGameMock = vi.hoisted(() => vi.fn());
-const isSoundEnabledMock = vi.hoisted(() => vi.fn(() => true));
-const setSoundEnabledMock = vi.hoisted(() => vi.fn());
-const soundListeners = vi.hoisted(() => new Set<() => void>());
-
-vi.mock("@/shared/services/browser/soundPlayer", () => ({
-  isSoundEnabled: () => isSoundEnabledMock(),
-  setSoundEnabled: (enabled: boolean) => {
-    setSoundEnabledMock(enabled);
-    isSoundEnabledMock.mockReturnValue(enabled);
-    soundListeners.forEach((listener) => listener());
-  },
-  subscribeSoundEnabled: (listener: () => void) => {
-    soundListeners.add(listener);
-
-    return () => soundListeners.delete(listener);
-  },
-}));
-
-vi.mock("@/shared/api/game", () => ({
-  getGameSettings: (...args: unknown[]) => getGameSettingsMock(...args),
-  saveGameSettings: (...args: unknown[]) => saveGameSettingsMock(...args),
-  getTabletGame: (...args: unknown[]) => getTabletGameMock(...args),
-}));
-
-vi.mock("@/shared/ui/admin-layout", () => ({
-  AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
-
-import type React from "react";
 import { useLayoutEffect } from "react";
 import * as v from "valibot";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -46,6 +14,10 @@ import {
 } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/shared/api";
+import * as gameApi from "@/shared/api/game";
+import * as soundPlayer from "@/shared/services/browser/soundPlayer";
+import { createFetchStub } from "@/test/fetchStub";
+import { createMockResponse } from "@/shared/api/test-utils";
 import { gameQueries } from "@/shared/query/game.queries";
 import { queryClient } from "@/shared/query/queryClient";
 import { tabletGameLoader } from "@/shared/query/tabletGameLoader";
@@ -62,6 +34,12 @@ import {
 } from "@/shared/store";
 import type { GameSettingsResponse, GameThrowsResponse } from "@/shared/api/game";
 import SettingsPage from ".";
+
+const getGameSettingsResponse = vi.fn<typeof gameApi.getGameSettings>();
+const saveGameSettingsResponse = vi.fn<typeof gameApi.saveGameSettings>();
+const getTabletGameResponse = vi.fn<typeof gameApi.getTabletGame>();
+let getGameSettingsMock: ReturnType<typeof vi.spyOn>;
+let saveGameSettingsMock: ReturnType<typeof vi.spyOn>;
 
 function createGameResponse(): GameThrowsResponse {
   return {
@@ -185,8 +163,8 @@ async function startSaveOnGameOneThenMoveToGameTwo(gameOneClick: string): Promis
   router: ReturnType<typeof createMemoryRouter>;
 }> {
   const pendingSave = createDeferred<GameSettingsResponse>();
-  saveGameSettingsMock.mockImplementationOnce(() => pendingSave.promise);
-  getGameSettingsMock.mockResolvedValue(GAME_ONE_SETTINGS);
+  saveGameSettingsResponse.mockImplementationOnce(() => pendingSave.promise);
+  getGameSettingsResponse.mockResolvedValue(GAME_ONE_SETTINGS);
   acceptGame({ ...createGameResponse(), id: 2, settings: GAME_TWO_SETTINGS });
   testQueryClient.setQueryData(gameQueries.settings(2).queryKey, GAME_TWO_SETTINGS);
   const router = renderSettingsRouter("/settings/1");
@@ -258,8 +236,45 @@ function renderTabletSettingsRouter(initialEntry: string): ReturnType<typeof cre
 
 describe("SettingsPage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    isSoundEnabledMock.mockReturnValue(true);
+    vi.restoreAllMocks();
+    getGameSettingsResponse.mockReset();
+    saveGameSettingsResponse.mockReset();
+    getTabletGameResponse.mockReset();
+    soundPlayer.setSoundEnabled(true);
+    getGameSettingsMock = vi.spyOn(gameApi, "getGameSettings");
+    saveGameSettingsMock = vi.spyOn(gameApi, "saveGameSettings");
+    const fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
+
+    async function response<T>(action: () => Promise<T>): Promise<Response> {
+      try {
+        return createMockResponse({
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(await action()),
+        });
+      } catch (error) {
+        if (error instanceof ApiError) {
+          return createMockResponse({
+            status: error.status,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(error.data),
+          });
+        }
+
+        throw error;
+      }
+    }
+
+    for (const id of [1, 2, 42, 99]) {
+      fetchStub.respond("GET", `/api/game/${id}/settings`, () =>
+        response(() => getGameSettingsResponse(id)),
+      );
+      fetchStub.respond("PATCH", `/api/game/${id}/settings`, () =>
+        response(() => saveGameSettingsResponse({}, id)),
+      );
+    }
+
+    fetchStub.respond("GET", "/api/tablet/game", () => response(() => getTabletGameResponse()));
     queryClient.clear();
     testQueryClient = queryClient;
     resetGameStore();
@@ -270,8 +285,8 @@ describe("SettingsPage", () => {
       tripleOut: false,
     });
 
-    getGameSettingsMock.mockResolvedValue(createSettingsResponse());
-    saveGameSettingsMock.mockImplementation(() => new Promise(() => {}));
+    getGameSettingsResponse.mockResolvedValue(createSettingsResponse());
+    saveGameSettingsResponse.mockImplementation(() => new Promise(() => {}));
   });
 
   it("should hydrate from the active game in store without fetching settings again", async () => {
@@ -301,7 +316,7 @@ describe("SettingsPage", () => {
   it("fetches settings once when the store has the game but its query was removed", async () => {
     acceptGame({ ...createGameResponse(), id: 42 });
     queryClient.removeQueries({ queryKey: gameQueries.settings(42).queryKey });
-    getGameSettingsMock.mockResolvedValueOnce(createSettingsResponse({ startScore: 401 }));
+    getGameSettingsResponse.mockResolvedValueOnce(createSettingsResponse({ startScore: 401 }));
 
     renderSettingsPage("/settings/42");
 
@@ -310,7 +325,7 @@ describe("SettingsPage", () => {
   });
 
   it("should fetch canonical settings on direct route access when the game is not in the store", async () => {
-    getGameSettingsMock.mockResolvedValueOnce(
+    getGameSettingsResponse.mockResolvedValueOnce(
       createSettingsResponse({
         startScore: 501,
         doubleOut: false,
@@ -334,7 +349,7 @@ describe("SettingsPage", () => {
 
   it("should not preselect fallback defaults while route settings are loading", async () => {
     const pendingLoad = createDeferred<GameSettingsResponse>();
-    getGameSettingsMock.mockImplementationOnce(() => pendingLoad.promise);
+    getGameSettingsResponse.mockImplementationOnce(() => pendingLoad.promise);
 
     renderSettingsPage("/settings/42");
 
@@ -428,11 +443,11 @@ describe("SettingsPage", () => {
   it("should stay on the tablet game's settings when the URL id is changed by hand", async () => {
     queryClient.clear();
     setCurrentGameId(42);
-    getTabletGameMock.mockResolvedValue({
+    getTabletGameResponse.mockResolvedValue({
       game: { id: 42, status: "lobby" },
       lastFinishedGameId: 99,
     });
-    getGameSettingsMock.mockImplementation((gameId: number) =>
+    getGameSettingsResponse.mockImplementation((gameId: number) =>
       Promise.resolve(createSettingsResponse({ gameId, startScore: gameId === 42 ? 401 : 501 })),
     );
     const router = renderTabletSettingsRouter("/settings/42");
@@ -454,7 +469,7 @@ describe("SettingsPage", () => {
 
   it("should save settings for the tablet game even when another page left a different game in the store", async () => {
     queryClient.clear();
-    getTabletGameMock.mockResolvedValue({
+    getTabletGameResponse.mockResolvedValue({
       game: { id: 42, status: "lobby" },
       lastFinishedGameId: null,
     });
@@ -467,7 +482,7 @@ describe("SettingsPage", () => {
         tripleOut: false,
       },
     });
-    getGameSettingsMock.mockResolvedValueOnce(
+    getGameSettingsResponse.mockResolvedValueOnce(
       createSettingsResponse({
         gameId: 42,
         startScore: 401,
@@ -475,7 +490,7 @@ describe("SettingsPage", () => {
         tripleOut: true,
       }),
     );
-    saveGameSettingsMock.mockResolvedValueOnce(
+    saveGameSettingsResponse.mockResolvedValueOnce(
       createSettingsResponse({ gameId: 42, startScore: 401, doubleOut: true }),
     );
 
@@ -501,18 +516,21 @@ describe("SettingsPage", () => {
   });
 
   it("should not send startScore when changing only the game mode for an existing game", async () => {
-    getGameSettingsMock.mockResolvedValueOnce(
+    getGameSettingsResponse.mockResolvedValueOnce(
       createSettingsResponse({
         startScore: 501,
         doubleOut: false,
         tripleOut: true,
       }),
     );
-    saveGameSettingsMock.mockResolvedValueOnce({
-      startScore: 501,
-      doubleOut: true,
-      tripleOut: false,
-    });
+    saveGameSettingsResponse.mockResolvedValueOnce(
+      createSettingsResponse({
+        gameId: 42,
+        startScore: 501,
+        doubleOut: true,
+        tripleOut: false,
+      }),
+    );
 
     renderSettingsPage("/settings/42");
 
@@ -536,18 +554,21 @@ describe("SettingsPage", () => {
   });
 
   it("should send the selected points when changing points for an existing game", async () => {
-    getGameSettingsMock.mockResolvedValueOnce(
+    getGameSettingsResponse.mockResolvedValueOnce(
       createSettingsResponse({
         startScore: 301,
         doubleOut: true,
         tripleOut: false,
       }),
     );
-    saveGameSettingsMock.mockResolvedValueOnce({
-      startScore: 501,
-      doubleOut: true,
-      tripleOut: false,
-    });
+    saveGameSettingsResponse.mockResolvedValueOnce(
+      createSettingsResponse({
+        gameId: 42,
+        startScore: 501,
+        doubleOut: true,
+        tripleOut: false,
+      }),
+    );
 
     renderSettingsPage("/settings/42");
 
@@ -572,14 +593,14 @@ describe("SettingsPage", () => {
   });
 
   it("should show an explicit inline error when the server forbids changing points for an existing game", async () => {
-    getGameSettingsMock.mockResolvedValueOnce(
+    getGameSettingsResponse.mockResolvedValueOnce(
       createSettingsResponse({
         startScore: 301,
         doubleOut: true,
         tripleOut: false,
       }),
     );
-    saveGameSettingsMock.mockRejectedValueOnce(
+    saveGameSettingsResponse.mockRejectedValueOnce(
       new ApiError("Conflict", {
         status: 409,
         data: { error: "GAME_START_SCORE_CHANGE_NOT_ALLOWED" },
@@ -608,7 +629,7 @@ describe("SettingsPage", () => {
 
   it("should abort an in-flight route settings load on unmount so it cannot overwrite shared game state later", async () => {
     const pendingLoad = createDeferred<GameSettingsResponse>();
-    getGameSettingsMock.mockImplementation(() => pendingLoad.promise);
+    getGameSettingsResponse.mockImplementation(() => pendingLoad.promise);
 
     const { unmount } = renderSettingsPage("/settings/42");
 
@@ -635,7 +656,7 @@ describe("SettingsPage", () => {
   it("should show route game B's settings when game A's response arrives after B's", async () => {
     const gameA = createDeferred<GameSettingsResponse>();
     const gameB = createDeferred<GameSettingsResponse>();
-    getGameSettingsMock.mockImplementation((gameId: number) =>
+    getGameSettingsResponse.mockImplementation((gameId: number) =>
       gameId === 1 ? gameA.promise : gameB.promise,
     );
     const router = renderSettingsRouter("/settings/1");
@@ -667,8 +688,8 @@ describe("SettingsPage", () => {
   });
 
   it("should replace the cached settings of the route game with the save response", async () => {
-    getGameSettingsMock.mockResolvedValueOnce(createSettingsResponse({ startScore: 301 }));
-    saveGameSettingsMock.mockResolvedValueOnce(
+    getGameSettingsResponse.mockResolvedValueOnce(createSettingsResponse({ startScore: 301 }));
+    saveGameSettingsResponse.mockResolvedValueOnce(
       createSettingsResponse({ startScore: 501, tripleOut: true }),
     );
 
@@ -694,8 +715,8 @@ describe("SettingsPage", () => {
   it("should keep the save response when a settings read that started earlier resolves later", async () => {
     acceptGameSettings(42, createSettingsResponse({ startScore: 301 }));
     const pendingLoad = createDeferred<GameSettingsResponse>();
-    getGameSettingsMock.mockImplementationOnce(() => pendingLoad.promise);
-    saveGameSettingsMock.mockResolvedValueOnce(createSettingsResponse({ startScore: 501 }));
+    getGameSettingsResponse.mockImplementationOnce(() => pendingLoad.promise);
+    saveGameSettingsResponse.mockResolvedValueOnce(createSettingsResponse({ startScore: 501 }));
 
     renderSettingsPage("/settings/42");
     void testQueryClient.refetchQueries({ queryKey: gameQueries.settings(42).queryKey });
@@ -722,8 +743,8 @@ describe("SettingsPage", () => {
 
   it("should keep a save for game A under game A when the route moves to game B before it resolves", async () => {
     const pendingSave = createDeferred<GameSettingsResponse>();
-    saveGameSettingsMock.mockImplementationOnce(() => pendingSave.promise);
-    getGameSettingsMock.mockImplementation((gameId: number) =>
+    saveGameSettingsResponse.mockImplementationOnce(() => pendingSave.promise);
+    getGameSettingsResponse.mockImplementation((gameId: number) =>
       Promise.resolve(createSettingsResponse({ startScore: gameId === 1 ? 301 : 401 })),
     );
     const router = renderSettingsRouter("/settings/1");
@@ -752,7 +773,9 @@ describe("SettingsPage", () => {
   });
 
   it("should not send game 1's game mode in a points save for game 2 made right after the route commit", async () => {
-    getGameSettingsMock.mockResolvedValue(createSettingsResponse({ gameId: 1, tripleOut: true }));
+    getGameSettingsResponse.mockResolvedValue(
+      createSettingsResponse({ gameId: 1, tripleOut: true }),
+    );
     acceptGame({ ...createGameResponse(), id: 2, settings: GAME_TWO_SETTINGS });
     testQueryClient.setQueryData(gameQueries.settings(2).queryKey, GAME_TWO_SETTINGS);
 
@@ -804,7 +827,7 @@ describe("SettingsPage", () => {
   });
 
   it("should show a load error with Retry when the first settings read fails, then show the saved values after a successful retry", async () => {
-    getGameSettingsMock.mockRejectedValueOnce(new Error("Network down"));
+    getGameSettingsResponse.mockRejectedValueOnce(new Error("Network down"));
 
     renderSettingsPage("/settings/42");
 
@@ -819,7 +842,7 @@ describe("SettingsPage", () => {
       expect(button.getAttribute("disabled")).not.toBeNull();
     }
 
-    getGameSettingsMock.mockResolvedValueOnce(
+    getGameSettingsResponse.mockResolvedValueOnce(
       createSettingsResponse({ startScore: 501, doubleOut: true }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
@@ -833,7 +856,7 @@ describe("SettingsPage", () => {
   });
 
   it("should show no load error after the route moves from a failed game to a game with available settings", async () => {
-    getGameSettingsMock.mockImplementation((gameId: number) =>
+    getGameSettingsResponse.mockImplementation((gameId: number) =>
       gameId === 1
         ? Promise.reject(new Error("Network down"))
         : Promise.resolve(createSettingsResponse({ gameId: 2, startScore: 401, doubleOut: true })),
@@ -854,7 +877,7 @@ describe("SettingsPage", () => {
   });
 
   it("should show no load error after the route moves from a failed game to the game in the store", async () => {
-    getGameSettingsMock.mockRejectedValueOnce(new Error("Network down"));
+    getGameSettingsResponse.mockRejectedValueOnce(new Error("Network down"));
     acceptGame({ ...createGameResponse(), id: 2, settings: GAME_TWO_SETTINGS });
     const router = renderSettingsRouter("/settings/1");
     await screen.findByRole("alert");
@@ -876,7 +899,7 @@ describe("SettingsPage", () => {
     "should disable the $otherSetting buttons while a $setting save is pending, then enable every option",
     async ({ click, otherOption, response }) => {
       const pendingSave = createDeferred<GameSettingsResponse>();
-      saveGameSettingsMock.mockImplementationOnce(() => pendingSave.promise);
+      saveGameSettingsResponse.mockImplementationOnce(() => pendingSave.promise);
       renderSettingsPage("/settings/42");
       await waitFor(() => {
         expect(isPressed("301")).toBe(true);
@@ -981,7 +1004,7 @@ describe("SettingsPage", () => {
 
   describe("Sound", () => {
     it("should turn game sound off on this device and show Off as selected", () => {
-      isSoundEnabledMock.mockReturnValue(true);
+      soundPlayer.setSoundEnabled(true);
       renderSettingsPage("/settings");
       const sound = screen.getByRole("heading", { name: "Sound" }).closest("section");
 
@@ -995,13 +1018,14 @@ describe("SettingsPage", () => {
 
       fireEvent.click(off);
 
-      expect(setSoundEnabledMock).toHaveBeenCalledWith(false);
+      expect(window.localStorage.getItem("darts.soundEnabled")).toBe("false");
+      expect(soundPlayer.isSoundEnabled()).toBe(false);
       expect(off.getAttribute("aria-pressed")).toBe("true");
       expect(on.getAttribute("aria-pressed")).toBe("false");
     });
 
     it("should show Off when sound was turned off earlier", () => {
-      isSoundEnabledMock.mockReturnValue(false);
+      soundPlayer.setSoundEnabled(false);
       renderSettingsPage("/settings");
       const sound = screen.getByRole("heading", { name: "Sound" }).closest("section");
 
@@ -1015,7 +1039,7 @@ describe("SettingsPage", () => {
     });
 
     it("should show Off when another tab turns sound off while Settings is open", () => {
-      isSoundEnabledMock.mockReturnValue(true);
+      soundPlayer.setSoundEnabled(true);
       renderSettingsPage("/settings");
       const sound = screen.getByRole("heading", { name: "Sound" }).closest("section");
 
@@ -1023,9 +1047,10 @@ describe("SettingsPage", () => {
         throw new Error("Sound group missing");
       }
 
-      isSoundEnabledMock.mockReturnValue(false);
       act(() => {
-        soundListeners.forEach((listener) => listener());
+        window.dispatchEvent(
+          new StorageEvent("storage", { key: "darts.soundEnabled", newValue: "false" }),
+        );
       });
 
       expect(within(sound).getByRole("button", { name: "Off" }).getAttribute("aria-pressed")).toBe(

@@ -1,43 +1,54 @@
 // @vitest-environment jsdom
 
-const routeParams = vi.hoisted<{ id?: string }>(() => ({}));
-
-vi.mock("react-router-dom", () => ({
-  useParams: () => routeParams,
-}));
-
-vi.mock("@/shared/api/player", () => ({
-  getPlayerPublicProfile: vi.fn(),
-}));
-
+import type { ReactNode } from "react";
 import { renderHook, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getPlayerPublicProfile } from "@/shared/api/player";
 import { buildPlayerPublicProfile } from "@/shared/types/player.test-support";
 import { QueryClientWrapper } from "@/test/QueryClientWrapper";
+import { createFetchStub } from "@/test/fetchStub";
 import { usePublicProfilePage } from "./usePublicProfilePage";
 
 describe("usePublicProfilePage", () => {
+  let fetchStub: ReturnType<typeof createFetchStub>;
+
   beforeEach(() => {
-    vi.mocked(getPlayerPublicProfile).mockReset();
-    vi.mocked(getPlayerPublicProfile).mockResolvedValue(buildPlayerPublicProfile());
+    fetchStub = createFetchStub();
+    fetchStub.respond("GET", "/api/player/7/profile", { body: buildPlayerPublicProfile() });
+    vi.stubGlobal("fetch", fetchStub.fetch);
   });
 
-  it("reads the Public profile of the route's player id", async () => {
-    routeParams.id = "7";
+  function wrapper(id: string): ({ children }: { children: ReactNode }) => React.JSX.Element {
+    return function Wrapper({ children }: { children: ReactNode }): React.JSX.Element {
+      return (
+        <QueryClientWrapper>
+          <MemoryRouter initialEntries={[`/player/${id}`]}>
+            <Routes>
+              <Route path="/player/:id" element={children} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientWrapper>
+      );
+    };
+  }
 
-    const { result } = renderHook(() => usePublicProfilePage(), { wrapper: QueryClientWrapper });
+  it("reads the Public profile of the route's player id", async () => {
+    const { result } = renderHook(() => usePublicProfilePage(), { wrapper: wrapper("7") });
 
     await waitFor(() => expect(result.current.status).toBe("success"));
-    expect(getPlayerPublicProfile).toHaveBeenCalledWith(7, expect.any(AbortSignal));
+    expect(fetchStub.requests).toEqual([
+      expect.objectContaining({
+        method: "GET",
+        path: "/api/player/7/profile",
+        init: expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      }),
+    ]);
   });
 
   it("stays pending and reads nothing without a valid player id", () => {
-    routeParams.id = "abc";
-
-    const { result } = renderHook(() => usePublicProfilePage(), { wrapper: QueryClientWrapper });
+    const { result } = renderHook(() => usePublicProfilePage(), { wrapper: wrapper("abc") });
 
     expect(result.current).toEqual({ status: "pending" });
-    expect(getPlayerPublicProfile).not.toHaveBeenCalled();
+    expect(fetchStub.requests).toEqual([]);
   });
 });

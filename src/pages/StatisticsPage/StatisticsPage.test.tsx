@@ -1,64 +1,15 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { INITIAL_PLAYER_STATS_PARAMS } from "@/shared/query/statistics.queries";
+import { INITIAL_PLAYER_STATS_PARAMS, statsQueries } from "@/shared/query/statistics.queries";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "@/shared/query/queryClient";
+import { createFetchStub } from "@/test/fetchStub";
+import * as playerStats from "./usePlayerStats";
+import userIcon from "@/assets/icons/user-blue.svg";
+import type { PlayerProps } from "@/types";
 import StatisticsPage from "./StatisticsPage";
-
-// ── Nanostores ──────────────────────────────────────────────────────────────
-vi.mock("@nanostores/react", () => ({
-  useStore: () => null,
-}));
-
-// ── Layout / shared UI ──────────────────────────────────────────────────────
-vi.mock("@/shared/ui/admin-layout", () => ({
-  AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
-
-vi.mock("@/shared/ui/statistics-header-controls", () => ({
-  StatisticsHeaderControls: ({
-    title,
-    onSortChange,
-  }: {
-    title: string;
-    onSortChange?: (v: string) => void;
-  }) => (
-    <div>
-      <h1>{title}</h1>
-      {onSortChange && (
-        <button type="button" onClick={() => onSortChange("score")}>
-          Sort by score
-        </button>
-      )}
-    </div>
-  ),
-}));
-
-vi.mock("@/shared/ui/pagination", () => ({
-  Pagination: ({ children }: { children: React.ReactNode }) => <nav>{children}</nav>,
-  PaginationContent: ({ children }: { children: React.ReactNode }) => <ul>{children}</ul>,
-  PaginationItem: ({ children }: { children: React.ReactNode }) => <li>{children}</li>,
-  PaginationPrevious: ({ onClick, disabled }: { onClick: () => void; disabled: boolean }) => (
-    <button type="button" onClick={onClick} disabled={disabled}>
-      Previous
-    </button>
-  ),
-  PaginationNext: ({ onClick, disabled }: { onClick: () => void; disabled: boolean }) => (
-    <button type="button" onClick={onClick} disabled={disabled}>
-      Next
-    </button>
-  ),
-}));
-
-// Vite inlines small SVGs as data URLs; the file name keeps the assertions readable.
-vi.mock("@/assets/icons/user-blue.svg", () => ({ default: "user-blue.svg" }));
-
-// ── Hook mock ────────────────────────────────────────────────────────────────
-const usePlayerStatsMock = vi.fn();
-
-vi.mock("./usePlayerStats", () => ({
-  usePlayerStats: (...args: unknown[]) => usePlayerStatsMock(...args),
-}));
 
 const PLAYERS = [
   { id: 1, playerId: 1, name: "Alice", scoreAverage: 55.5, gamesPlayed: 10 },
@@ -67,19 +18,73 @@ const PLAYERS = [
 
 function renderPage() {
   return render(
-    <MemoryRouter>
-      <StatisticsPage />
-    </MemoryRouter>,
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <StatisticsPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
+}
+
+let fetchStub: ReturnType<typeof createFetchStub>;
+let usePlayerStatsMock: ReturnType<typeof vi.spyOn>;
+
+async function givenStats({
+  loading,
+  error,
+  stats,
+  total,
+}: {
+  loading: boolean;
+  error: string | null;
+  stats: PlayerProps[];
+  total: number;
+  retry: () => void;
+}): Promise<void> {
+  const key = statsQueries.players(INITIAL_PLAYER_STATS_PARAMS).queryKey;
+
+  if (stats.length > 0 || (!loading && error === null)) {
+    fetchStub.respond("GET", "/api/players/stats?limit=10&offset=0&sort=name%3Aasc", {
+      body: {
+        limit: 10,
+        offset: 0,
+        total,
+        items: stats.map(({ playerId, name, scoreAverage, gamesPlayed }) => ({
+          playerId,
+          name,
+          scoreAverage,
+          gamesPlayed,
+        })),
+      },
+    });
+    await queryClient.fetchQuery(statsQueries.players(INITIAL_PLAYER_STATS_PARAMS));
+  }
+
+  if (loading) {
+    void queryClient.invalidateQueries({ queryKey: key, refetchType: "none" });
+    fetchStub.respond(
+      "GET",
+      "/api/players/stats?limit=10&offset=0&sort=name%3Aasc",
+      () => new Promise(() => {}),
+    );
+  } else if (error !== null) {
+    fetchStub.respond("GET", "/api/players/stats?limit=10&offset=0&sort=name%3Aasc", () =>
+      Promise.reject(new Error("network")),
+    );
+  }
 }
 
 describe("StatisticsPage", () => {
   beforeEach(() => {
-    usePlayerStatsMock.mockReset();
+    vi.restoreAllMocks();
+    queryClient.clear();
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
+    usePlayerStatsMock = vi.spyOn(playerStats, "usePlayerStats");
   });
 
-  it("should render empty page without error when data is being fetched", () => {
-    usePlayerStatsMock.mockReturnValue({
+  it("should render empty page without error when data is being fetched", async () => {
+    await givenStats({
       loading: true,
       error: null,
       stats: [],
@@ -93,8 +98,8 @@ describe("StatisticsPage", () => {
     expect(screen.queryByText(/no player statistics/i)).toBeNull();
   });
 
-  it("should render player list when data loads successfully", () => {
-    usePlayerStatsMock.mockReturnValue({
+  it("should render player list when data loads successfully", async () => {
+    await givenStats({
       loading: false,
       error: null,
       stats: PLAYERS,
@@ -108,8 +113,8 @@ describe("StatisticsPage", () => {
     expect(screen.getByText("Bob")).toBeTruthy();
   });
 
-  it("should keep rendering the current player list while the next query is loading", () => {
-    usePlayerStatsMock.mockReturnValue({
+  it("should keep rendering the current player list while the next query is loading", async () => {
+    await givenStats({
       loading: true,
       error: null,
       stats: PLAYERS,
@@ -124,8 +129,8 @@ describe("StatisticsPage", () => {
     expect(screen.getByText("Bob")).toBeTruthy();
   });
 
-  it("should render error message when hook reports a failure", () => {
-    usePlayerStatsMock.mockReturnValue({
+  it("should render error message when hook reports a failure", async () => {
+    await givenStats({
       loading: false,
       error: "Could not load player statistics",
       stats: [],
@@ -135,11 +140,11 @@ describe("StatisticsPage", () => {
 
     renderPage();
 
-    expect(screen.getByText("Could not load player statistics")).toBeTruthy();
+    expect(await screen.findByText("Could not load player statistics")).toBeTruthy();
   });
 
-  it("should render retry button when hook reports a failure", () => {
-    usePlayerStatsMock.mockReturnValue({
+  it("should render retry button when hook reports a failure", async () => {
+    await givenStats({
       loading: false,
       error: "Could not load player statistics",
       stats: [],
@@ -149,28 +154,27 @@ describe("StatisticsPage", () => {
 
     renderPage();
 
-    expect(screen.getByRole("button", { name: /retry/i })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /retry/i })).toBeTruthy();
   });
 
-  it("should call retry when retry button is clicked", () => {
-    const retryMock = vi.fn();
-    usePlayerStatsMock.mockReturnValue({
+  it("should call retry when retry button is clicked", async () => {
+    await givenStats({
       loading: false,
       error: "Could not load player statistics",
       stats: [],
       total: 0,
-      retry: retryMock,
+      retry: vi.fn(),
     });
 
     renderPage();
 
-    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /retry/i }));
 
-    expect(retryMock).toHaveBeenCalledOnce();
+    await waitFor(() => expect(fetchStub.requests).toHaveLength(2));
   });
 
-  it("should render empty state message when stats list is empty and no error", () => {
-    usePlayerStatsMock.mockReturnValue({
+  it("should render empty state message when stats list is empty and no error", async () => {
+    await givenStats({
       loading: false,
       error: null,
       stats: [],
@@ -183,8 +187,8 @@ describe("StatisticsPage", () => {
     expect(screen.getByText(/no player statistics/i)).toBeTruthy();
   });
 
-  it("should not show error or loading state when data is present", () => {
-    usePlayerStatsMock.mockReturnValue({
+  it("should not show error or loading state when data is present", async () => {
+    await givenStats({
       loading: false,
       error: null,
       stats: PLAYERS,
@@ -198,8 +202,8 @@ describe("StatisticsPage", () => {
     expect(screen.queryByRole("button", { name: /retry/i })).toBeNull();
   });
 
-  it("should display pagination with correct page info", () => {
-    usePlayerStatsMock.mockReturnValue({
+  it("should display pagination with correct page info", async () => {
+    await givenStats({
       loading: false,
       error: null,
       stats: PLAYERS,
@@ -213,17 +217,19 @@ describe("StatisticsPage", () => {
     expect(screen.getByText(/page 1 of/i)).toBeTruthy();
   });
 
-  it("should update pagination state when moving between pages", () => {
-    usePlayerStatsMock.mockImplementation(({ offset }: { offset: number }) => ({
-      loading: false,
-      error: null,
-      stats:
-        offset === 0
-          ? PLAYERS
-          : [{ id: 3, playerId: 3, name: "Carol", scoreAverage: 62.1, gamesPlayed: 8 }],
-      total: 25,
-      retry: vi.fn(),
-    }));
+  it("should update pagination state when moving between pages", async () => {
+    await givenStats({ loading: false, error: null, stats: PLAYERS, total: 25, retry: vi.fn() });
+    fetchStub.respond("GET", "/api/players/stats?limit=10&offset=10&sort=name%3Aasc", {
+      body: {
+        limit: 10,
+        offset: 10,
+        total: 25,
+        items: [{ playerId: 3, name: "Carol", scoreAverage: 62.1, gamesPlayed: 8 }],
+      },
+    });
+    await queryClient.fetchQuery(
+      statsQueries.players({ limit: 10, offset: 10, sortParam: "name:asc" }),
+    );
 
     renderPage();
 
@@ -234,7 +240,7 @@ describe("StatisticsPage", () => {
     });
     expect(screen.getByText("Alice")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: /next/i }));
+    fireEvent.click(screen.getByRole("link", { name: /next/i }));
 
     expect(usePlayerStatsMock).toHaveBeenLastCalledWith({
       limit: 10,
@@ -244,7 +250,7 @@ describe("StatisticsPage", () => {
     expect(screen.getByText("Carol")).toBeTruthy();
     expect(screen.getByText(/page 2 of/i)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: /previous/i }));
+    fireEvent.click(screen.getByRole("link", { name: /previous/i }));
 
     expect(usePlayerStatsMock).toHaveBeenLastCalledWith({
       limit: 10,
@@ -255,8 +261,8 @@ describe("StatisticsPage", () => {
     expect(screen.getByText(/page 1 of/i)).toBeTruthy();
   });
 
-  it("should first request the params the route warmup prefetches", () => {
-    usePlayerStatsMock.mockReturnValue({
+  it("should first request the params the route warmup prefetches", async () => {
+    await givenStats({
       loading: false,
       error: null,
       stats: PLAYERS,
@@ -269,8 +275,8 @@ describe("StatisticsPage", () => {
     expect(usePlayerStatsMock).toHaveBeenLastCalledWith(INITIAL_PLAYER_STATS_PARAMS);
   });
 
-  it("should request the average order in score mode", () => {
-    usePlayerStatsMock.mockReturnValue({
+  it("should request the average order in score mode", async () => {
+    await givenStats({
       loading: false,
       error: null,
       stats: PLAYERS,
@@ -278,8 +284,13 @@ describe("StatisticsPage", () => {
       retry: vi.fn(),
     });
 
+    fetchStub.respond(
+      "GET",
+      "/api/players/stats?limit=10&offset=0&sort=average%3Adesc",
+      () => new Promise(() => {}),
+    );
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: /sort by score/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Score" }));
 
     expect(usePlayerStatsMock).toHaveBeenLastCalledWith({
       limit: 10,
@@ -288,8 +299,8 @@ describe("StatisticsPage", () => {
     });
   });
 
-  it("should render rows in the order the server returned them in alphabetical mode", () => {
-    usePlayerStatsMock.mockReturnValue({
+  it("should render rows in the order the server returned them in alphabetical mode", async () => {
+    await givenStats({
       loading: false,
       error: null,
       stats: [
@@ -307,8 +318,8 @@ describe("StatisticsPage", () => {
     expect(zoe.compareDocumentPosition(adam) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("should display player score average", () => {
-    usePlayerStatsMock.mockReturnValue({
+  it("should display player score average", async () => {
+    await givenStats({
       loading: false,
       error: null,
       stats: [{ id: 1, playerId: 1, name: "Alice", scoreAverage: 55.5, gamesPlayed: 10 }],
@@ -323,8 +334,8 @@ describe("StatisticsPage", () => {
     expect(screen.getByText("10")).toBeTruthy();
   });
 
-  it("should show each player's avatar left of the name", () => {
-    usePlayerStatsMock.mockReturnValue({
+  it("should show each player's avatar left of the name", async () => {
+    await givenStats({
       loading: false,
       error: null,
       stats: PLAYERS,
@@ -354,8 +365,8 @@ describe("StatisticsPage", () => {
     ).toBeTruthy();
   });
 
-  it("should show the user icon in the same circle when an avatar fails to load", () => {
-    usePlayerStatsMock.mockReturnValue({
+  it("should show the user icon in the same circle when an avatar fails to load", async () => {
+    await givenStats({
       loading: false,
       error: null,
       stats: PLAYERS,
@@ -376,7 +387,7 @@ describe("StatisticsPage", () => {
 
     const avatars = screen.getAllByRole("presentation");
     expect(avatars.map((image) => image.getAttribute("src"))).toEqual([
-      "user-blue.svg",
+      userIcon,
       "/api/player/2/avatar",
     ]);
     expect(avatars[0]?.parentElement).toBe(circle);

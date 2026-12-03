@@ -1,16 +1,11 @@
 // @vitest-environment jsdom
 
-vi.mock("react-router-dom", () => ({
-  useParams: () => routeParams,
-}));
-
-vi.mock("@/shared/api/game", () => ({
-  getFinishedGame: (...args: unknown[]) => getFinishedGameMock(...args),
-}));
-
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { createElement, type ReactNode } from "react";
+import { createElement, useEffect, type ReactNode } from "react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes, useNavigate, type NavigateFunction } from "react-router-dom";
+import { createFetchStub } from "@/test/fetchStub";
+import { createMockResponse } from "@/shared/api/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FinishedPlayerResponse } from "@/shared/api/game";
 import {
@@ -22,7 +17,7 @@ import { gameQueries } from "@/shared/query/game.queries";
 import { createQueryClient } from "@/shared/query/queryClient";
 import { useGameDetailPage } from "./useGameDetailPage";
 
-const getFinishedGameMock = vi.fn();
+let fetchStub: ReturnType<typeof createFetchStub>;
 
 interface RouteParams {
   id?: string;
@@ -30,6 +25,16 @@ interface RouteParams {
 
 let routeParams: RouteParams = { id: "42" };
 let testQueryClient: QueryClient;
+let navigate: NavigateFunction;
+
+function CaptureRoute({ children }: { children: ReactNode }): ReactNode {
+  const currentNavigate = useNavigate();
+  useEffect(() => {
+    navigate = currentNavigate;
+  }, [currentNavigate]);
+
+  return children;
+}
 
 function buildFinishedPlayer(
   overrides: Partial<FinishedPlayerResponse> = {},
@@ -56,7 +61,22 @@ function deferred<T>() {
 }
 
 function wrapper({ children }: { children: ReactNode }): ReactNode {
-  return createElement(QueryClientProvider, { client: testQueryClient }, children);
+  return createElement(
+    QueryClientProvider,
+    { client: testQueryClient },
+    createElement(
+      MemoryRouter,
+      { initialEntries: [`/details/${routeParams.id}`] },
+      createElement(
+        Routes,
+        null,
+        createElement(Route, {
+          path: "/details/:id",
+          element: createElement(CaptureRoute, null, children),
+        }),
+      ),
+    ),
+  );
 }
 
 function renderDetailHook() {
@@ -65,7 +85,8 @@ function renderDetailHook() {
 
 describe("useGameDetailPage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
     routeParams = { id: "42" };
     testQueryClient = createQueryClient();
   });
@@ -79,7 +100,7 @@ describe("useGameDetailPage", () => {
     const { result } = renderDetailHook();
 
     expect(result.current.podiumData.map((entry) => entry.name)).toEqual(["Alice", "Bob", "-"]);
-    expect(getFinishedGameMock).not.toHaveBeenCalled();
+    expect(fetchStub.requests).toEqual([]);
   });
 
   it("should not read 1e3 as game 1000", () => {
@@ -87,26 +108,46 @@ describe("useGameDetailPage", () => {
 
     renderDetailHook();
 
-    expect(getFinishedGameMock).not.toHaveBeenCalled();
+    expect(fetchStub.requests).toEqual([]);
   });
 
   it("should show game B when game A's response arrives after B's", async () => {
-    const gameA = deferred<FinishedPlayerResponse[]>();
-    const gameB = deferred<FinishedPlayerResponse[]>();
-    getFinishedGameMock.mockImplementation((id: number) =>
-      id === 1 ? gameA.promise : gameB.promise,
-    );
+    const gameA = deferred<Response>();
+    const gameB = deferred<Response>();
+    fetchStub.respond("GET", "/api/game/1/finished", () => gameA.promise);
+    fetchStub.respond("GET", "/api/game/2/finished", () => gameB.promise);
     routeParams = { id: "1" };
-    const { result, rerender } = renderDetailHook();
+    const { result } = renderDetailHook();
 
-    routeParams = { id: "2" };
-    rerender();
     await act(async () => {
-      gameB.resolve([buildFinishedPlayer({ playerId: 20, username: "Beta" })]);
+      await navigate("/details/2");
+    });
+    await act(async () => {
+      gameB.resolve(
+        createMockResponse({
+          headers: { "content-type": "application/json" },
+          body: {
+            gameId: 2,
+            winnerRoundsPlayed: 4,
+            winnerRoundAverage: 50,
+            finishedPlayers: [{ ...buildFinishedPlayer({ playerId: 20, username: "Beta" }) }],
+          },
+        }),
+      );
       await gameB.promise;
     });
     await act(async () => {
-      gameA.resolve([buildFinishedPlayer({ playerId: 10, username: "Alpha" })]);
+      gameA.resolve(
+        createMockResponse({
+          headers: { "content-type": "application/json" },
+          body: {
+            gameId: 1,
+            winnerRoundsPlayed: 4,
+            winnerRoundAverage: 50,
+            finishedPlayers: [{ ...buildFinishedPlayer({ playerId: 10, username: "Alpha" }) }],
+          },
+        }),
+      );
       await gameA.promise;
     });
 

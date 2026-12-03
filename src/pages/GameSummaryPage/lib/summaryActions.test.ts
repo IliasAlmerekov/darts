@@ -1,20 +1,25 @@
-// @vitest-environment node
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "@/shared/api";
-import { apiClient } from "@/shared/api/client";
-import { respondWith } from "@/shared/api/test-utils";
+import { createMockResponse } from "@/shared/api/test-utils";
+import { createFetchStub } from "@/test/fetchStub";
 import { gameQueries } from "@/shared/query/game.queries";
 import { queryClient } from "@/shared/query/queryClient";
 import { $currentGameId, $invitation, $gameData, acceptGame, setInvitation } from "@/shared/store";
 import { buildGameThrowsResponse } from "@/shared/types/game.test-support";
 import { enterRematchLobby, runSummaryAction, type SummaryAction } from "./summaryActions";
 
-vi.mock("@/shared/api/client", async (original) => ({
-  ...(await original<typeof import("@/shared/api/client")>()),
-  apiClient: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
-}));
-
-vi.mock("@/shared/services/browser/soundPlayer", () => ({ playSound: vi.fn() }));
+class FakeAudio {
+  volume = 1;
+  currentTime = 0;
+  readyState = 1;
+  error = null;
+  play(): Promise<void> {
+    return Promise.resolve();
+  }
+  pause(): void {}
+  load(): void {}
+  addEventListener(): void {}
+}
 
 const settings = {
   gameId: 42,
@@ -57,37 +62,41 @@ const rows: {
 ];
 
 describe("summary actions", () => {
+  let fetchStub: ReturnType<typeof createFetchStub>;
   beforeEach(() => {
-    vi.resetAllMocks();
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
+    vi.stubGlobal("Audio", FakeAudio);
     queryClient.clear();
     setInvitation(originalInvitation);
     queryClient.setQueryData(gameQueries.finished(42).queryKey, []);
     queryClient.setQueryData(gameQueries.tablet().queryKey, tablet);
   });
   it.each(rows)("$action with $result", async ({ action, result }) => {
-    const error =
+    const failure =
       result === "conflict"
-        ? new ApiError("Conflict", { status: 409, data: { error: "GAME_NOT_NEWEST" } })
-        : new ApiError("Server error", { status: 500 });
+        ? { status: 409, body: { error: "GAME_NOT_NEWEST" } }
+        : { status: 500, body: { message: "Server error" } };
 
-    vi.mocked(apiClient.get).mockImplementation(respondWith(settings));
+    fetchStub.respond("GET", "/api/game/42/settings", { body: settings });
 
     if (action === "undo") {
-      if (result === "success") {
-        vi.mocked(apiClient.delete).mockImplementationOnce(respondWith(undo));
-      } else {
-        vi.mocked(apiClient.delete).mockRejectedValueOnce(error);
-      }
-    } else if (result === "conflict" || result === "error") {
-      vi.mocked(apiClient.post).mockRejectedValueOnce(error);
+      fetchStub.respond(
+        "DELETE",
+        "/api/game/42/throw/delta",
+        result === "success" ? { body: undo } : failure,
+      );
     } else {
-      vi.mocked(apiClient.post).mockImplementationOnce(respondWith(rematch));
-
-      if (result === "start-failure") {
-        vi.mocked(apiClient.post).mockRejectedValueOnce(error);
-      } else {
-        vi.mocked(apiClient.post).mockImplementationOnce(respondWith(started));
-      }
+      fetchStub.respond(
+        "POST",
+        "/api/room/42/rematch",
+        result === "conflict" || result === "error" ? failure : { body: rematch },
+      );
+      fetchStub.respond(
+        "POST",
+        "/api/game/77/start",
+        result === "start-failure" ? failure : { body: started },
+      );
     }
 
     const outcome = await runSummaryAction(action, 42);
@@ -142,25 +151,31 @@ describe("summary actions", () => {
   it.each(["rematch", "rematch-start"] as const)(
     "preserves the new room when a stale %s completes",
     async (action) => {
-      let resolveRequest: (value: never) => void = () => {};
+      let resolveRequest: (value: Response) => void = () => {};
 
-      vi.mocked(apiClient.get).mockImplementation(respondWith(settings));
-      vi.mocked(apiClient.post).mockReturnValueOnce(
-        new Promise((resolve) => {
-          resolveRequest = resolve;
-        }),
+      fetchStub.respond("GET", "/api/game/42/settings", { body: settings });
+      fetchStub.respond(
+        "POST",
+        "/api/room/42/rematch",
+        () =>
+          new Promise((resolve) => {
+            resolveRequest = resolve;
+          }),
       );
-      vi.mocked(apiClient.post).mockImplementationOnce(respondWith(started));
+      fetchStub.respond("POST", "/api/game/77/start", { body: started });
       let current = true;
       const pending = runSummaryAction(action, 42, () => current);
-      await vi.waitFor(() => expect(apiClient.post).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() =>
+        expect(fetchStub.requests.filter(({ method }) => method === "POST")).toHaveLength(1),
+      );
       current = false;
       const nextInvitation = { gameId: 99, invitationLink: "/invite/99" };
       const nextGame = buildGameThrowsResponse({ id: 99 });
       setInvitation(nextInvitation);
       acceptGame(nextGame);
-      // SAFETY: the mocked apiClient.post resolves to what the action parses: a rematch response.
-      resolveRequest(rematch as never);
+      resolveRequest(
+        createMockResponse({ body: rematch, headers: { "content-type": "application/json" } }),
+      );
       await pending;
       expect($currentGameId.get()).toBe(99);
       expect($invitation.get()).toEqual(nextInvitation);

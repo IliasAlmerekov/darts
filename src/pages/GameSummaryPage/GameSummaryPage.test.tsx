@@ -1,63 +1,44 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { gameQueries } from "@/shared/query/game.queries";
+import { queryClient } from "@/shared/query/queryClient";
+import { createFetchStub } from "@/test/fetchStub";
 import styles from "./GameSummaryPage.module.css";
-import type { StandingsEntry } from "@/lib/game/finishedGameStandings";
 import GameSummaryPage from ".";
 
-type GameSummaryHookMockResult = {
-  error: string | null;
-  leaving: boolean;
-  isActionPending: boolean;
-  podiumData: StandingsEntry[];
-  leaderBoardList: StandingsEntry[];
-  loadSummary: () => void;
-  handleUndo: () => Promise<void>;
-  handlePlayAgain: () => Promise<void>;
-  handleBackToStart: () => Promise<void>;
-};
-
-const buildSummaryHookMockResult = (
-  overrides: Partial<GameSummaryHookMockResult> = {},
-): GameSummaryHookMockResult => ({
-  error: null,
-  leaving: false,
-  isActionPending: false,
-  podiumData: [],
-  leaderBoardList: [],
-  loadSummary: vi.fn(),
-  handleUndo: vi.fn(async () => {}),
-  handlePlayAgain: vi.fn(async () => {}),
-  handleBackToStart: vi.fn(async () => {}),
-  ...overrides,
-});
-
-const useGameSummaryPageMock = vi.fn(() => buildSummaryHookMockResult());
-
-vi.mock("./useGameSummaryPage", () => ({
-  useGameSummaryPage: () => useGameSummaryPageMock(),
-}));
-
-vi.mock("@/shared/ui/overview-player-item", () => ({
-  OverviewPlayerItemList: () => <div data-testid="leaderboard-list" />,
-}));
-
-vi.mock("@/shared/ui/podium", () => ({
-  Podium: () => <div data-testid="podium" />,
-}));
+function renderPage(): ReturnType<typeof render> {
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={["/summary/42"]}>
+        <Routes>
+          <Route path="/summary/:id" element={<GameSummaryPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
 
 describe("GameSummaryPage", () => {
+  let fetchStub: ReturnType<typeof createFetchStub>;
+
   beforeEach(() => {
-    useGameSummaryPageMock.mockReset();
-    useGameSummaryPageMock.mockReturnValue(buildSummaryHookMockResult());
+    queryClient.clear();
+    queryClient.setQueryData(gameQueries.finished(42).queryKey, []);
+    queryClient.setQueryData(gameQueries.tablet().queryKey, {
+      game: { id: 50, status: "started" },
+      lastFinishedGameId: 42,
+    });
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
   });
 
   it("should render action buttons in one summary actions container when page is loaded", () => {
-    render(<GameSummaryPage />);
-
+    renderPage();
     const playAgainButton = screen.getByRole("button", { name: "Play Again" });
     const backToStartButton = screen.getByRole("button", { name: "Back To Start" });
-
     const actionsContainer = playAgainButton.closest(`.${styles.summaryActions}`);
     expect(actionsContainer).not.toBeNull();
     expect(backToStartButton.closest(`.${styles.summaryActions}`)).toBe(actionsContainer);
@@ -66,46 +47,35 @@ describe("GameSummaryPage", () => {
   });
 
   it("should not render confetti canvas when page is loaded", () => {
-    const { container } = render(<GameSummaryPage />);
-
+    const { container } = renderPage();
     expect(container.querySelector("canvas")).toBeNull();
   });
 
-  it("should render error panel when summary hook reports an error", () => {
-    useGameSummaryPageMock.mockReturnValue(
-      buildSummaryHookMockResult({
-        error: "Could not load finished game data.",
-      }),
-    );
-
-    render(<GameSummaryPage />);
-
-    expect(screen.getByRole("alert")).toBeTruthy();
+  it("should render error panel when summary hook reports an error", async () => {
+    queryClient.removeQueries({ queryKey: gameQueries.finished(42).queryKey });
+    fetchStub.respond("GET", "/api/game/42/finished", { status: 500 });
+    renderPage();
+    expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.getByText("Summary action failed")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
   });
 
-  it("should show the locked game message without Retry while the page moves away", () => {
-    useGameSummaryPageMock.mockReturnValue(
-      buildSummaryHookMockResult({
-        error: "This game can no longer be changed.",
-        // The hook keeps the action lock while the page moves away.
-        isActionPending: true,
-        leaving: true,
-      }),
-    );
-
-    render(<GameSummaryPage />);
-
-    expect(screen.getByRole("alert")).toBeTruthy();
+  it("should show the locked game message without Retry while the page moves away", async () => {
+    fetchStub.respond("POST", "/api/room/42/rematch", {
+      status: 409,
+      body: { error: "GAME_NOT_NEWEST" },
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Back To Start" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.getByText("This game can no longer be changed.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
 
-  it("should disable every summary action while one is pending", () => {
-    useGameSummaryPageMock.mockReturnValue(buildSummaryHookMockResult({ isActionPending: true }));
-
-    render(<GameSummaryPage />);
+  it("should disable every summary action while one is pending", async () => {
+    fetchStub.respond("POST", "/api/room/42/rematch", () => new Promise(() => {}));
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Back To Start" }));
 
     for (const name of ["Return to game", "Play Again", "Back To Start"]) {
       expect(screen.getByRole("button", { name }).hasAttribute("disabled")).toBe(true);
@@ -113,9 +83,7 @@ describe("GameSummaryPage", () => {
   });
 
   it("should enable every summary action when none is pending", () => {
-    useGameSummaryPageMock.mockReturnValue(buildSummaryHookMockResult({ isActionPending: false }));
-
-    render(<GameSummaryPage />);
+    renderPage();
 
     for (const name of ["Return to game", "Play Again", "Back To Start"]) {
       expect(screen.getByRole("button", { name }).hasAttribute("disabled")).toBe(false);

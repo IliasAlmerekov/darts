@@ -1,33 +1,24 @@
 // @vitest-environment jsdom
-vi.mock("react-router-dom", () => ({
-  useNavigate: () => navigateMock,
-}));
-
-vi.mock("@/shared/api/auth", () => ({
-  registerUser: (...args: unknown[]) => registerUserMock(...args),
-  getAuthenticatedUser: (...args: unknown[]) => getAuthenticatedUserMock(...args),
-}));
-
-vi.mock("@/shared/services/browser/clientLogger", () => ({
-  clientLogger: { warn: vi.fn(), error: vi.fn() },
-}));
-
 import { startTransition, type ReactNode } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useRegistrationPage } from "./useRegistrationPage";
 import { ROUTES } from "@/lib/router/routes";
-import { ApiError } from "@/shared/api";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { createFetchStub } from "@/test/fetchStub";
+import { createMockResponse } from "@/shared/api/test-utils";
+import * as authApi from "@/shared/api/auth";
 import type { AuthenticatedUser } from "@/shared/api/auth";
 import { authQueries } from "@/shared/query/auth.queries";
 import { queryClient } from "@/shared/query/queryClient";
 import { clientLogger } from "@/shared/services/browser/clientLogger";
 import { getActiveGameId, setCurrentGameId } from "@/shared/store";
 
-const navigateMock = vi.fn();
-const registerUserMock = vi.fn();
-const getAuthenticatedUserMock = vi.fn();
+let router: ReturnType<typeof createMemoryRouter>;
+let fetchStub: ReturnType<typeof createFetchStub>;
+let registerUserMock: ReturnType<typeof vi.spyOn>;
+let logError: ReturnType<typeof vi.spyOn>;
 
 const AUTH_KEY = authQueries.me().queryKey;
 
@@ -49,7 +40,15 @@ const joinedPlayer: AuthenticatedUser = {
 };
 
 function wrapper({ children }: { children: ReactNode }): React.JSX.Element {
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  router = createMemoryRouter([{ path: "*", element: children }], {
+    initialEntries: ["/register"],
+  });
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  );
 }
 
 function renderRegistrationPage(): { current: ReturnType<typeof useRegistrationPage> } {
@@ -79,7 +78,11 @@ async function register(
 
 describe("useRegistrationPage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
+    registerUserMock = vi.spyOn(authApi, "registerUser");
+    logError = vi.spyOn(clientLogger, "error").mockImplementation(() => {});
     queryClient.clear();
     setCurrentGameId(null);
     // The session check has finished and found no login.
@@ -94,12 +97,12 @@ describe("useRegistrationPage", () => {
 
   it("should show the login check while the session check runs", () => {
     queryClient.clear();
-    getAuthenticatedUserMock.mockReturnValueOnce(new Promise(() => {}));
+    fetchStub.respond("GET", "/api/login/success", () => new Promise(() => {}));
 
     const result = renderRegistrationPage();
 
     expect(result.current.screen).toEqual({ type: "checking" });
-    expect(navigateMock).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe("/register");
   });
 
   // The one redirect case here: the page hook redirects through useAuthRedirect. Every
@@ -111,12 +114,12 @@ describe("useRegistrationPage", () => {
 
     expect(result.current.screen).toEqual({ type: "checking" });
     await waitFor(() => {
-      expect(navigateMock).toHaveBeenCalledWith(ROUTES.joined);
+      expect(router.state.location.pathname).toBe(ROUTES.joined);
     });
   });
 
   it("should show the joining state after a registration without invitation error", async () => {
-    registerUserMock.mockResolvedValueOnce(joinedPlayer);
+    fetchStub.respond("POST", "/api/register", { body: { ...joinedPlayer } });
 
     const result = await register();
 
@@ -129,7 +132,7 @@ describe("useRegistrationPage", () => {
     ["GAME_NOT_FOUND", "This game no longer exists"],
     ["GAME_JOIN_NOT_ALLOWED", "This game can no longer be joined"],
   ])("should show the invitation error screen for %s", async (code, message) => {
-    registerUserMock.mockResolvedValueOnce({ ...player, invitationError: code });
+    fetchStub.respond("POST", "/api/register", { body: { ...player, invitationError: code } });
 
     const result = await register();
 
@@ -137,7 +140,9 @@ describe("useRegistrationPage", () => {
   });
 
   it("should drop the handled invitation error on Go to player profile", async () => {
-    registerUserMock.mockResolvedValueOnce({ ...player, invitationError: "GAME_ROOM_FULL" });
+    fetchStub.respond("POST", "/api/register", {
+      body: { ...player, invitationError: "GAME_ROOM_FULL" },
+    });
     const result = await register();
 
     act(() => result.current.goToPlayerProfile());
@@ -158,28 +163,22 @@ describe("useRegistrationPage", () => {
       type: "invitation-error",
       message: "This game is full",
     });
-    expect(navigateMock).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe("/register");
   });
 
   it("shows the violation texts when registration fails with REQUEST_VALIDATION_FAILED", async () => {
-    registerUserMock.mockRejectedValueOnce(
-      new ApiError("REQUEST_VALIDATION_FAILED", {
-        status: 422,
-        data: {
-          success: false,
-          error: "REQUEST_VALIDATION_FAILED",
-          message: "The request body failed validation.",
-          violations: [
-            {
-              field: "email",
-              code: "INVALID_EMAIL",
-              message: "Please enter a valid email address",
-            },
-            { field: "plainPassword", code: "TOO_SHORT", message: "Too short." },
-          ],
-        },
-      }),
-    );
+    fetchStub.respond("POST", "/api/register", {
+      status: 422,
+      body: {
+        success: false,
+        error: "REQUEST_VALIDATION_FAILED",
+        message: "The request body failed validation.",
+        violations: [
+          { field: "email", code: "INVALID_EMAIL", message: "Please enter a valid email address" },
+          { field: "plainPassword", code: "TOO_SHORT", message: "Too short." },
+        ],
+      },
+    });
 
     const result = await register("john", "invalid-email", "123");
 
@@ -194,11 +193,12 @@ describe("useRegistrationPage", () => {
     });
     expect(result.current.screen).toEqual({ type: "form" });
     // `registerUser` logs its own failures.
-    expect(vi.mocked(clientLogger.error)).not.toHaveBeenCalled();
+    expect(logError).toHaveBeenCalledTimes(1);
+    expect(logError).toHaveBeenCalledWith("auth.registration.failed", expect.anything());
   });
 
   it("should store the game id and cache the user when registration joins a game", async () => {
-    registerUserMock.mockResolvedValueOnce(joinedPlayer);
+    fetchStub.respond("POST", "/api/register", { body: { ...joinedPlayer } });
 
     await register();
 
@@ -208,18 +208,21 @@ describe("useRegistrationPage", () => {
 
   it("should keep the registered user when a pending session check answers late with no user", async () => {
     queryClient.clear();
-    let answerSessionCheck: (user: null) => void = () => {};
+    let answerSessionCheck: (response: Response) => void = () => {};
 
-    getAuthenticatedUserMock.mockReturnValueOnce(
-      new Promise((resolve) => {
-        answerSessionCheck = resolve;
-      }),
+    fetchStub.respond(
+      "GET",
+      "/api/login/success",
+      () =>
+        new Promise((resolve) => {
+          answerSessionCheck = resolve;
+        }),
     );
     const sessionCheck = queryClient.prefetchQuery(authQueries.me());
-    registerUserMock.mockResolvedValueOnce(joinedPlayer);
+    fetchStub.respond("POST", "/api/register", { body: { ...joinedPlayer } });
 
     await register();
-    answerSessionCheck(null);
+    answerSessionCheck(createMockResponse({ status: 401 }));
     await sessionCheck;
 
     expect(queryClient.getQueryData(AUTH_KEY)).toEqual(joinedPlayer);

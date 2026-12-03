@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
-import * as v from "valibot";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { mapPlayersToUI } from "@/lib/game/player-mappers";
 import { buildBackendPlayer, buildGameThrowsResponse } from "@/shared/types/game.test-support";
@@ -8,28 +7,7 @@ import { applyOptimisticThrow, applyOptimisticUndo } from "../lib/optimisticThro
 import type { WinnerPlayerProps } from "@/types";
 import GamePlayerItemList from "./GamePlayerItemList";
 
-// Each GamePlayerItem render reads `styles.throws` exactly once and the list never reads it,
-// so the read count is the number of row renders.
-const rowRenders = vi.hoisted(() => ({ count: 0 }));
-
-vi.mock("./GamePlayerItem.module.css", () => ({
-  default: new Proxy(
-    {},
-    {
-      get: (_target, key): string | undefined => {
-        if (!v.is(v.string(), key)) {
-          return undefined;
-        }
-
-        if (key === "throws") {
-          rowRenders.count += 1;
-        }
-
-        return key;
-      },
-    },
-  ),
-}));
+import GamePlayerItem from "./GamePlayerItem";
 
 const createPlayer = (id: number, name: string, isActive: boolean): WinnerPlayerProps => ({
   id,
@@ -206,6 +184,8 @@ describe("GamePlayerItemList", () => {
   });
 
   it("should re-render only the row whose data changed when the list gets an equal player", () => {
+    const rowRenders = vi.spyOn(GamePlayerItem, "type");
+
     const createPlayerWithRounds = (): WinnerPlayerProps => ({
       ...createPlayer(1, "Player 1", false),
       score: 240,
@@ -223,7 +203,7 @@ describe("GamePlayerItemList", () => {
       />,
     );
 
-    const rendersAfterMount = rowRenders.count;
+    const rendersAfterMount = rowRenders.mock.calls.length;
 
     rerender(
       <GamePlayerItemList
@@ -232,7 +212,8 @@ describe("GamePlayerItemList", () => {
       />,
     );
 
-    expect(rowRenders.count - rendersAfterMount).toBe(1);
+    expect(rowRenders.mock.calls.length - rendersAfterMount).toBe(1);
+    rowRenders.mockRestore();
   });
   it("updates the accessible suggestion with the active score and suppresses it when finished", () => {
     const player = { ...createPlayer(1, "Player 1", true), score: 70 };

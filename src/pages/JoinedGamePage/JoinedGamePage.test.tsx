@@ -1,31 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mockUseAuthenticatedUser = vi.fn();
-
-vi.mock("@/shared/hooks/useAuthenticatedUser", () => ({
-  useAuthenticatedUser: () => mockUseAuthenticatedUser(),
-}));
-
-vi.mock("@/shared/api/auth", () => ({
-  logout: vi.fn(),
-  getAuthenticatedUser: vi.fn(),
-}));
-
-vi.mock("@/shared/api/player", () => ({
-  getCurrentGame: vi.fn(),
-  getPlayerGameSeat: vi.fn(),
-}));
-
-vi.mock("@/shared/services/browser/clientLogger", () => ({
-  clientLogger: { error: vi.fn() },
-}));
-
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
-import { getAuthenticatedUser, logout, type AuthenticatedUser } from "@/shared/api/auth";
-import { getCurrentGame, getPlayerGameSeat, type GameSeatResponse } from "@/shared/api/player";
+import type { AuthenticatedUser } from "@/shared/api/auth";
+import type { GameSeatResponse } from "@/shared/api/player";
 import type { CurrentGame } from "@/lib/player/currentGame";
 import { ApiError, NetworkError, UnauthorizedError } from "@/shared/api";
 import { clientLogger } from "@/shared/services/browser/clientLogger";
@@ -35,6 +15,20 @@ import { createQueryClient } from "@/shared/query/queryClient";
 import { CURRENT_GAME_POLL_INTERVAL_MS } from "@/shared/query/player.queries";
 import { $currentGameId, $invitation, setCurrentGameId, setInvitation } from "@/shared/store";
 import JoinedGamePage from "./index";
+
+import * as authApi from "@/shared/api/auth";
+import * as playerApi from "@/shared/api/player";
+import { createFetchStub } from "@/test/fetchStub";
+import { createMockResponse } from "@/shared/api/test-utils";
+
+const currentGameResponse = vi.fn<() => Promise<CurrentGame>>();
+const seatResponse = vi.fn<typeof playerApi.getPlayerGameSeat>();
+const authenticatedUserResponse = vi.fn<typeof authApi.getAuthenticatedUser>();
+const logoutResponse = vi.fn<() => Promise<void>>();
+let getCurrentGame: ReturnType<typeof vi.spyOn>;
+let getPlayerGameSeat: ReturnType<typeof vi.spyOn>;
+let logout: ReturnType<typeof vi.spyOn>;
+let initialUser: AuthenticatedUser | null = null;
 
 const lobby = (gameId: number): CurrentGame => ({ kind: "lobby", gameId });
 const started = (gameId: number): CurrentGame => ({ kind: "started", gameId });
@@ -61,7 +55,7 @@ function respondWithCurrentGames(
   ...responses: [CurrentGame | Error, ...Array<CurrentGame | Error>]
 ): void {
   let call = 0;
-  vi.mocked(getCurrentGame).mockImplementation(() => {
+  currentGameResponse.mockImplementation(() => {
     const response = responses[Math.min(call, responses.length - 1)] ?? responses[0];
     call += 1;
 
@@ -84,8 +78,11 @@ function renderPage(): RenderedPage {
     { initialEntries: [ROUTES.joined] },
   );
 
+  const client = createQueryClient();
+  client.setQueryData(authQueries.me().queryKey, initialUser);
+
   const { unmount } = render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
@@ -110,14 +107,65 @@ describe("JoinedGamePage", () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
     setInvitation(null);
     setCurrentGameId(null);
-    vi.mocked(logout).mockReset();
-    vi.mocked(clientLogger.error).mockReset();
-    vi.mocked(getCurrentGame).mockReset();
-    vi.mocked(getPlayerGameSeat).mockReset();
-    vi.mocked(getPlayerGameSeat).mockResolvedValue(seat("lobby", false));
+    vi.restoreAllMocks();
+    currentGameResponse.mockReset();
+    seatResponse.mockReset().mockResolvedValue(seat("lobby", false));
+    authenticatedUserResponse.mockReset().mockResolvedValue(null);
+    logoutResponse.mockReset().mockResolvedValue(undefined);
+    initialUser = null;
+    getCurrentGame = vi.spyOn(playerApi, "getCurrentGame");
+    getPlayerGameSeat = vi.spyOn(playerApi, "getPlayerGameSeat");
+    logout = vi.spyOn(authApi, "logout");
+    vi.spyOn(clientLogger, "error").mockImplementation(() => {});
+    const fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
+
+    async function response<T>(action: () => Promise<T>): Promise<Response> {
+      try {
+        return createMockResponse({
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(await action()),
+        });
+      } catch (error) {
+        if (error instanceof ApiError && error.status > 0) {
+          return createMockResponse({
+            status: error.status,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(error.data),
+          });
+        }
+
+        throw error;
+      }
+    }
+
+    fetchStub.respond("GET", "/api/player/current-game", () =>
+      response(async () => {
+        const game = await currentGameResponse();
+
+        return game.kind === "none"
+          ? { gameId: null, status: null }
+          : { gameId: game.gameId, status: game.kind };
+      }),
+    );
+    fetchStub.respond("GET", "/api/player/games/42/seat", () => response(() => seatResponse(42)));
+    fetchStub.respond("GET", "/api/login/success", () =>
+      response(async () => {
+        const user = await authenticatedUserResponse();
+
+        if (user === null) {
+          throw new UnauthorizedError();
+        }
+
+        return user;
+      }),
+    );
+    fetchStub.respond("POST", "/api/logout", async () => {
+      await logoutResponse();
+
+      return createMockResponse({ status: 204 });
+    });
     respondWithCurrentGames(lobby(42));
-    mockUseAuthenticatedUser.mockReset();
-    mockUseAuthenticatedUser.mockReturnValue({ user: null, loading: false, error: null });
   });
 
   afterEach(() => {
@@ -138,11 +186,7 @@ describe("JoinedGamePage", () => {
   });
 
   it("should show username in welcome message when user is authenticated", () => {
-    mockUseAuthenticatedUser.mockReturnValue({
-      user: buildAuthenticatedUser({ username: "Alice" }),
-      loading: false,
-      error: null,
-    });
+    initialUser = buildAuthenticatedUser({ username: "Alice" });
 
     renderPage();
 
@@ -150,7 +194,7 @@ describe("JoinedGamePage", () => {
   });
 
   it("should show the spinner until the first answer arrives", async () => {
-    vi.mocked(getCurrentGame).mockReturnValue(new Promise(() => {}));
+    currentGameResponse.mockReturnValue(new Promise(() => {}));
     renderPage();
 
     expect(screen.getByRole("status").textContent).toContain("Waiting for the game to start...");
@@ -271,12 +315,12 @@ describe("JoinedGamePage", () => {
     setCurrentGameId(42);
     // The protected route runs the session check before the Waiting room mounts. The
     // session answer of a removed player carries no game id.
-    vi.mocked(getAuthenticatedUser).mockResolvedValueOnce(
+    authenticatedUserResponse.mockResolvedValueOnce(
       buildAuthenticatedUser({ redirect: "/playerprofile" }),
     );
     await createQueryClient().fetchQuery(authQueries.me());
     respondWithCurrentGames(noCurrentGame);
-    vi.mocked(getPlayerGameSeat).mockResolvedValue(seat("lobby", false));
+    seatResponse.mockResolvedValue(seat("lobby", false));
     renderPage();
 
     expect(await screen.findByText("You are no longer in this game")).toBeTruthy();
@@ -289,7 +333,7 @@ describe("JoinedGamePage", () => {
   ])("should tell a player who lost the seat in %s on load", async (_case, answer) => {
     setCurrentGameId(42);
     respondWithCurrentGames(noCurrentGame);
-    vi.mocked(getPlayerGameSeat).mockResolvedValue(answer);
+    seatResponse.mockResolvedValue(answer);
     renderPage();
 
     expect(await screen.findByText("You are no longer in this game")).toBeTruthy();
@@ -312,7 +356,7 @@ describe("JoinedGamePage", () => {
   ])("should open the player profile without a removal when %s", async (_case, answer) => {
     setCurrentGameId(42);
     respondWithCurrentGames(noCurrentGame);
-    vi.mocked(getPlayerGameSeat).mockImplementation(answer);
+    seatResponse.mockImplementation(answer);
     renderPage();
 
     expect(await screen.findByText("Player profile")).toBeTruthy();
@@ -324,12 +368,12 @@ describe("JoinedGamePage", () => {
     const serverError = new ApiError("Server error", { status: 500 });
     setCurrentGameId(42);
     respondWithCurrentGames(noCurrentGame);
-    vi.mocked(getPlayerGameSeat).mockRejectedValue(serverError);
+    seatResponse.mockRejectedValue(serverError);
     renderPage();
 
     expect(await screen.findByText("Player profile")).toBeTruthy();
     expect(clientLogger.error).toHaveBeenCalledWith("player.game-seat.fetch.failed", {
-      error: serverError,
+      error: expect.objectContaining({ status: serverError.status }),
     });
   });
 
@@ -340,7 +384,7 @@ describe("JoinedGamePage", () => {
   ])("should not log a seat lookup that fails with %s", async (_case, error) => {
     setCurrentGameId(42);
     respondWithCurrentGames(noCurrentGame);
-    vi.mocked(getPlayerGameSeat).mockRejectedValue(error);
+    seatResponse.mockRejectedValue(error);
     renderPage();
 
     expect(await screen.findByText("Player profile")).toBeTruthy();
@@ -424,7 +468,7 @@ describe("JoinedGamePage", () => {
     await advancePolling(0);
 
     expect(clientLogger.error).toHaveBeenCalledWith("player.current-game.fetch.failed", {
-      error: serverError,
+      error: expect.objectContaining({ status: serverError.status }),
     });
   });
 
@@ -452,7 +496,7 @@ describe("JoinedGamePage", () => {
   });
 
   it("should open the login page when the player logs out", async () => {
-    vi.mocked(logout).mockResolvedValueOnce(undefined);
+    logoutResponse.mockResolvedValueOnce(undefined);
     renderPage();
 
     fireEvent.click(screen.getByRole("button", { name: "Log out" }));
@@ -462,7 +506,7 @@ describe("JoinedGamePage", () => {
   });
 
   it("should keep the Waiting room with an error and log out on Retry when logout fails", async () => {
-    vi.mocked(logout)
+    logoutResponse
       .mockRejectedValueOnce(new NetworkError("Failed to fetch"))
       .mockResolvedValueOnce(undefined);
     renderPage();
@@ -475,7 +519,7 @@ describe("JoinedGamePage", () => {
   });
 
   it("should show the logout error inside the Waiting room", async () => {
-    vi.mocked(logout).mockRejectedValueOnce(new NetworkError("Failed to fetch"));
+    logoutResponse.mockRejectedValueOnce(new NetworkError("Failed to fetch"));
     renderPage();
 
     fireEvent.click(screen.getByRole("button", { name: "Log out" }));

@@ -6,10 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import ErrorBoundary from "@/app/ErrorBoundary";
 import { clientLogger } from "@/shared/services/browser/clientLogger";
 
-vi.mock("@/shared/services/browser/clientLogger", () => ({
-  clientLogger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-}));
-
 const ThrowingRoute = (): React.JSX.Element => {
   throw new Error("Crash");
 };
@@ -40,7 +36,7 @@ describe("ErrorBoundary", () => {
   ): ReturnType<typeof createMemoryRouter> => createMemoryRouter(routes);
 
   beforeEach(() => {
-    vi.mocked(clientLogger.error).mockClear();
+    vi.spyOn(clientLogger, "error").mockImplementation(() => {});
     consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     errorHandler = (event) => {
       event.preventDefault();

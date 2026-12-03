@@ -1,13 +1,8 @@
 // @vitest-environment jsdom
 
-const playSoundMock = vi.hoisted(() => vi.fn());
-
-vi.mock("@/shared/services/browser/soundPlayer", () => ({
-  playSound: (sound: string) => playSoundMock(sound),
-}));
-
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setSoundEnabled } from "@/shared/services/browser/soundPlayer";
 import { useGameSounds } from "./useGameSounds";
 import type { GameThrowsResponse, PlayerThrow } from "@/shared/api/game";
 
@@ -64,9 +59,34 @@ interface SoundsHookProps {
   game: GameThrowsResponse | null;
 }
 
+const sounds: string[] = [];
+
+class FakeAudio {
+  volume = 1;
+  currentTime = 0;
+  readyState = 1;
+  error = null;
+
+  constructor(private readonly path: string) {}
+
+  play(): Promise<void> {
+    if (this.volume !== 0) {
+      sounds.push(this.path);
+    }
+
+    return Promise.resolve();
+  }
+
+  pause(): void {}
+  load(): void {}
+  addEventListener(): void {}
+}
+
 describe("useGameSounds", () => {
   beforeEach(() => {
-    playSoundMock.mockReset();
+    sounds.length = 0;
+    setSoundEnabled(true);
+    vi.stubGlobal("Audio", FakeAudio);
   });
 
   it("should not play a sound when it is the first snapshot or data becomes null", () => {
@@ -80,7 +100,7 @@ describe("useGameSounds", () => {
     rerender({ game: null });
     rerender({ game: createGame() });
 
-    expect(playSoundMock).not.toHaveBeenCalled();
+    expect(sounds).toEqual([]);
   });
 
   it("should play win sound once when the game gets a winner", () => {
@@ -105,8 +125,8 @@ describe("useGameSounds", () => {
     rerender({ game: finishedGame });
     rerender({ game: finishedGame });
 
-    expect(playSoundMock).toHaveBeenCalledTimes(1);
-    expect(playSoundMock).toHaveBeenCalledWith("win");
+    expect(sounds).toHaveLength(1);
+    expect(sounds).toContain("/sounds/win-sound.mp3");
   });
 
   it("should play error sound when a player transitions into bust state", () => {
@@ -133,7 +153,7 @@ describe("useGameSounds", () => {
 
     rerender({ game: bustGame });
 
-    expect(playSoundMock).toHaveBeenCalledWith("error");
+    expect(sounds).toContain("/sounds/error-sound.mp3");
   });
 
   it("should play throw sound when throw history increases", () => {
@@ -175,7 +195,7 @@ describe("useGameSounds", () => {
 
     rerender({ game: updatedGame });
 
-    expect(playSoundMock).toHaveBeenCalledWith("throw");
+    expect(sounds).toContain("/sounds/throw-sound.mp3");
   });
 
   it("should use the fallback detector when backend only changes counters and active player", () => {
@@ -208,7 +228,7 @@ describe("useGameSounds", () => {
 
     rerender({ game: updatedGame });
 
-    expect(playSoundMock).toHaveBeenCalledWith("throw");
+    expect(sounds).toContain("/sounds/throw-sound.mp3");
   });
 
   it("should not play a sound when undo-like corrections do not increase total throws", () => {
@@ -254,6 +274,6 @@ describe("useGameSounds", () => {
 
     rerender({ game: correctedGame });
 
-    expect(playSoundMock).not.toHaveBeenCalled();
+    expect(sounds).toEqual([]);
   });
 });

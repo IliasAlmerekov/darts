@@ -1,17 +1,14 @@
-// @vitest-environment node
-
-vi.mock("@/shared/api/game", () => ({
-  getFinishedGame: (...args: unknown[]) => getFinishedGameMock(...args),
-}));
+// @vitest-environment jsdom
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeLoaderArgs } from "@/test/loaderArgs";
+import { createFetchStub } from "@/test/fetchStub";
 import type { FinishedPlayerResponse } from "@/shared/api/game";
 import { gameQueries } from "@/shared/query/game.queries";
 import { queryClient as appQueryClient } from "@/shared/query/queryClient";
 import { gameDetailLoader } from "./gameDetailLoader";
 
-const getFinishedGameMock = vi.fn();
+let fetchStub: ReturnType<typeof createFetchStub>;
 
 function buildFinishedPlayer(
   overrides: Partial<FinishedPlayerResponse> = {},
@@ -29,17 +26,31 @@ function buildFinishedPlayer(
 
 describe("gameDetailLoader", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
     appQueryClient.clear();
   });
 
   it("should fill the finishedGame query when the route id is valid", async () => {
     const players = [buildFinishedPlayer({ username: "Alice", roundAverage: 75 })];
-    getFinishedGameMock.mockResolvedValue(players);
+    fetchStub.respond("GET", "/api/game/42/finished", {
+      body: {
+        gameId: 42,
+        winnerRoundsPlayed: 4,
+        winnerRoundAverage: 75,
+        finishedPlayers: players.map((player) => ({ ...player })),
+      },
+    });
 
     await gameDetailLoader(makeLoaderArgs(new Request("http://localhost/"), { id: "42" }));
 
-    expect(getFinishedGameMock).toHaveBeenCalledWith(42, expect.any(AbortSignal));
+    expect(fetchStub.requests).toEqual([
+      expect.objectContaining({
+        method: "GET",
+        path: "/api/game/42/finished",
+        init: expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      }),
+    ]);
     expect(appQueryClient.getQueryData(gameQueries.finished(42).queryKey)).toEqual(players);
   });
 
@@ -48,7 +59,7 @@ describe("gameDetailLoader", () => {
 
     await gameDetailLoader(makeLoaderArgs(new Request("http://localhost/"), { id: "42" }));
 
-    expect(getFinishedGameMock).not.toHaveBeenCalled();
+    expect(fetchStub.requests).toEqual([]);
   });
 
   it.each(["abc", "0", "-5", "1e3", "1.5"])(
@@ -58,15 +69,19 @@ describe("gameDetailLoader", () => {
         gameDetailLoader(makeLoaderArgs(new Request("http://localhost/"), { id })),
       ).rejects.toMatchObject({ status: 404 });
 
-      expect(getFinishedGameMock).not.toHaveBeenCalled();
+      expect(fetchStub.requests).toEqual([]);
     },
   );
 
   it("should reject when the fetch fails, so the route error boundary shows it", async () => {
-    getFinishedGameMock.mockRejectedValueOnce(new Error("network down"));
+    fetchStub.respond("GET", "/api/game/42/finished", () =>
+      Promise.reject(new Error("network down")),
+    );
 
     await expect(
       gameDetailLoader(makeLoaderArgs(new Request("http://localhost/"), { id: "42" })),
-    ).rejects.toThrow("network down");
+    ).rejects.toMatchObject({
+      originalError: expect.objectContaining({ message: "network down" }),
+    });
   });
 });

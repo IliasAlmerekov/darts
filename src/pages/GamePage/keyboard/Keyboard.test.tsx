@@ -1,18 +1,31 @@
 // @vitest-environment jsdom
 
-const unlockSoundsMock = vi.hoisted(() => vi.fn());
-
-vi.mock("@/shared/services/browser/soundPlayer", () => ({
-  unlockSounds: () => unlockSoundsMock(),
-}));
-
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as soundPlayer from "@/shared/services/browser/soundPlayer";
 import { Keyboard } from "./Keyboard";
 
 describe("Keyboard", () => {
+  let unlockSoundsMock: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
-    unlockSoundsMock.mockReset();
+    vi.restoreAllMocks();
+    unlockSoundsMock = vi.spyOn(soundPlayer, "unlockSounds");
+    soundPlayer.setSoundEnabled(true);
+    vi.stubGlobal(
+      "Audio",
+      class {
+        volume = 0;
+        currentTime = 0;
+        play() {
+          return Promise.resolve();
+        }
+        pause() {}
+      },
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("should send a doubled score and reset the toggle when double mode is active", () => {

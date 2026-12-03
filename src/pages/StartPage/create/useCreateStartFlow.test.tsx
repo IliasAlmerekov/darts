@@ -1,19 +1,11 @@
 // @vitest-environment jsdom
-vi.mock("@/shared/api/room", () => ({
-  createRoom: vi.fn(),
-}));
-
-vi.mock("@/shared/api/game", () => ({
-  getGameSettings: vi.fn(),
-  startGame: vi.fn(),
-}));
-
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type React from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { getGameSettings, startGame } from "@/shared/api/game";
-import { createRoom } from "@/shared/api/room";
+import * as gameApi from "@/shared/api/game";
+import { createFetchStub } from "@/test/fetchStub";
+import { createMockResponse } from "@/shared/api/test-utils";
 import { gameQueries } from "@/shared/query/game.queries";
 import { queryClient } from "@/shared/query/queryClient";
 import { setSoundEnabled } from "@/shared/services/browser/soundPlayer";
@@ -25,7 +17,10 @@ import {
   resetRoomStore,
   setPreCreateGameSettings,
 } from "@/shared/store";
-import { buildGameSettingsResponse } from "@/shared/types/game.test-support";
+import {
+  buildGameThrowsResponse,
+  buildGameSettingsResponse,
+} from "@/shared/types/game.test-support";
 import { useCreateStartFlow } from "./useCreateStartFlow";
 
 const navigate = vi.fn();
@@ -61,8 +56,14 @@ function deferred<T>() {
 }
 
 describe("useCreateStartFlow", () => {
+  let fetchStub: ReturnType<typeof createFetchStub>;
   beforeEach(() => {
     vi.resetAllMocks();
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
+    fetchStub.respond("POST", "/api/invite/create/55", {
+      body: { success: true, gameId: 55, invitationLink: "/invite/55" },
+    });
     sessionStorage.clear();
     queryClient.clear();
     resetRoomStore();
@@ -78,18 +79,16 @@ describe("useCreateStartFlow", () => {
         game: null,
         lastFinishedGameId: 54,
       });
-      vi.mocked(createRoom).mockResolvedValueOnce({ gameId: 55, invitationLink: "/invite/55" });
+      fetchStub.respond("POST", "/api/room/create", { body: { success: true, gameId: 55 } });
       const { result } = renderFlow();
 
       await act(async () => {
         await result.current.handleCreateRoom();
       });
 
-      expect(createRoom).toHaveBeenCalledWith({
-        startScore: 301,
-        doubleOut: true,
-        tripleOut: false,
-      });
+      expect(
+        fetchStub.requests.find((request) => request.path === "/api/room/create")?.init?.body,
+      ).toBe(JSON.stringify({ startScore: 301, doubleOut: true, tripleOut: false }));
       expect(queryClient.getQueryData(gameQueries.settings(55).queryKey)).toMatchObject({
         startScore: 301,
         doubleOut: true,
@@ -104,13 +103,23 @@ describe("useCreateStartFlow", () => {
     });
 
     it("shows a page error when the room cannot be created", async () => {
-      vi.mocked(createRoom).mockRejectedValueOnce(new Error("network"));
+      fetchStub.respond("POST", "/api/room/create", () => Promise.reject(new Error("network")));
       const { result } = renderFlow();
 
       await act(async () => {
         await result.current.handleCreateRoom();
       });
 
+      expect(setPageError).toHaveBeenLastCalledWith(
+        "Network error. Please check your connection and try again.",
+      );
+      fetchStub.respond("POST", "/api/room/create", {
+        status: 400,
+        body: { error: "BAD_REQUEST" },
+      });
+      await act(async () => {
+        await result.current.handleCreateRoom();
+      });
       expect(setPageError).toHaveBeenLastCalledWith(
         "Could not create a new game. Please try again.",
       );
@@ -126,13 +135,13 @@ describe("useCreateStartFlow", () => {
         await result.current.handleCreateRoom();
       });
 
-      expect(createRoom).not.toHaveBeenCalled();
+      expect(fetchStub.requests).toHaveLength(0);
       expect(setPageError).not.toHaveBeenCalled();
     });
 
     it("does not create a second room while the first request is in flight", async () => {
-      const pending = deferred<{ gameId: number; invitationLink: string }>();
-      vi.mocked(createRoom).mockReturnValueOnce(pending.promise);
+      const pending = deferred<Response>();
+      fetchStub.respond("POST", "/api/room/create", () => pending.promise);
       const { result } = renderFlow();
 
       let first = Promise.resolve();
@@ -145,9 +154,16 @@ describe("useCreateStartFlow", () => {
         void result.current.handleCreateRoom();
       });
 
-      expect(createRoom).toHaveBeenCalledTimes(1);
+      expect(
+        fetchStub.requests.filter((request) => request.path === "/api/room/create"),
+      ).toHaveLength(1);
       await act(async () => {
-        pending.resolve({ gameId: 55, invitationLink: "/invite/55" });
+        pending.resolve(
+          createMockResponse({
+            body: { success: true, gameId: 55 },
+            headers: { "content-type": "application/json" },
+          }),
+        );
         await first;
       });
       expect(result.current.creating).toBe(false);
@@ -156,17 +172,25 @@ describe("useCreateStartFlow", () => {
 
   describe("start", () => {
     it("starts the game with the room settings and opens the game route", async () => {
-      vi.mocked(getGameSettings).mockResolvedValueOnce(
-        buildGameSettingsResponse({ startScore: 101, doubleOut: true }),
-      );
-      vi.mocked(startGame).mockResolvedValueOnce(undefined);
+      fetchStub.respond("GET", "/api/game/10/settings", {
+        body: buildGameSettingsResponse({ startScore: 101, doubleOut: true }),
+      });
+      fetchStub.respond("POST", "/api/game/10/start", {
+        body: buildGameThrowsResponse({ id: 10 }),
+      });
+      const startGame = vi.spyOn(gameApi, "startGame");
       const { result } = renderFlow({ gameId: 10 });
 
       await act(async () => {
         await result.current.handleStartGame();
       });
 
-      expect(getGameSettings).toHaveBeenCalledWith(10);
+      expect(fetchStub.requests.some((request) => request.path === "/api/game/10/settings")).toBe(
+        true,
+      );
+      expect(
+        fetchStub.requests.find((request) => request.path === "/api/game/10/start")?.init?.body,
+      ).toBe(JSON.stringify({ startScore: 101, doubleOut: true, tripleOut: false }));
       expect(startGame).toHaveBeenCalledWith(10, {
         startScore: 101,
         doubleOut: true,
@@ -180,14 +204,24 @@ describe("useCreateStartFlow", () => {
     });
 
     it("shows a page error when the game cannot be started", async () => {
-      vi.mocked(getGameSettings).mockResolvedValueOnce(buildGameSettingsResponse());
-      vi.mocked(startGame).mockRejectedValueOnce(new Error("network"));
+      fetchStub.respond("GET", "/api/game/10/settings", { body: buildGameSettingsResponse() });
+      fetchStub.respond("POST", "/api/game/10/start", () => Promise.reject(new Error("network")));
       const { result } = renderFlow({ gameId: 10 });
 
       await act(async () => {
         await result.current.handleStartGame();
       });
 
+      expect(setPageError).toHaveBeenLastCalledWith(
+        "Network error. Please check your connection and try again.",
+      );
+      fetchStub.respond("POST", "/api/game/10/start", {
+        status: 400,
+        body: { error: "BAD_REQUEST" },
+      });
+      await act(async () => {
+        await result.current.handleStartGame();
+      });
       expect(setPageError).toHaveBeenLastCalledWith("Could not start game. Please try again.");
       expect(navigate).not.toHaveBeenCalled();
       expect(result.current.starting).toBe(false);
@@ -200,15 +234,14 @@ describe("useCreateStartFlow", () => {
         await result.current.handleStartGame();
       });
 
-      expect(getGameSettings).not.toHaveBeenCalled();
-      expect(startGame).not.toHaveBeenCalled();
+      expect(fetchStub.requests).toHaveLength(0);
       expect(setPageError).not.toHaveBeenCalled();
     });
 
     it("does not start a second time while the first request is in flight", async () => {
-      const pending = deferred<void>();
-      vi.mocked(getGameSettings).mockResolvedValue(buildGameSettingsResponse());
-      vi.mocked(startGame).mockReturnValueOnce(pending.promise);
+      const pending = deferred<Response>();
+      fetchStub.respond("GET", "/api/game/10/settings", { body: buildGameSettingsResponse() });
+      fetchStub.respond("POST", "/api/game/10/start", () => pending.promise);
       const { result } = renderFlow({ gameId: 10 });
 
       let first = Promise.resolve();
@@ -221,10 +254,19 @@ describe("useCreateStartFlow", () => {
         void result.current.handleStartGame();
       });
 
-      expect(getGameSettings).toHaveBeenCalledTimes(1);
-      expect(startGame).toHaveBeenCalledTimes(1);
+      expect(
+        fetchStub.requests.filter((request) => request.path === "/api/game/10/settings"),
+      ).toHaveLength(1);
+      expect(
+        fetchStub.requests.filter((request) => request.path === "/api/game/10/start"),
+      ).toHaveLength(1);
       await act(async () => {
-        pending.resolve();
+        pending.resolve(
+          createMockResponse({
+            body: buildGameThrowsResponse({ id: 10 }),
+            headers: { "content-type": "application/json" },
+          }),
+        );
         await first;
       });
       expect(navigate).toHaveBeenCalledWith("/game/10");

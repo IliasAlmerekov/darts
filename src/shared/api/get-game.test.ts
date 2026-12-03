@@ -1,7 +1,4 @@
 // @vitest-environment node
-vi.mock("@/shared/services/browser/clientLogger", () => ({
-  clientLogger: { warn: vi.fn(), error: vi.fn() },
-}));
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clientLogger } from "@/shared/services/browser/clientLogger";
@@ -46,7 +43,7 @@ describe("game reads", () => {
   beforeEach(() => {
     clearUnauthorizedHandler();
     vi.restoreAllMocks();
-    vi.mocked(clientLogger.warn).mockReset();
+    vi.spyOn(clientLogger, "warn").mockImplementation(() => {});
   });
 
   it("returns data for valid getGameThrows response", async () => {

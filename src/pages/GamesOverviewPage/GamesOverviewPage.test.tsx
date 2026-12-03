@@ -1,16 +1,11 @@
 // @vitest-environment jsdom
 
-// ── API mock (only external boundary) ────────────────────────────────────────
-const getGamesOverviewMock = vi.fn();
-
-vi.mock("@/shared/api/statistics", () => ({
-  getGamesOverview: (...args: unknown[]) => getGamesOverviewMock(...args),
-}));
-
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createFetchStub } from "@/test/fetchStub";
+import * as statisticsApi from "@/shared/api/statistics";
 import { queryClient } from "@/shared/query/queryClient";
 import { buildFinishedGame } from "@/shared/types/game.test-support";
 import styles from "./GamesOverviewPage.module.css";
@@ -54,17 +49,24 @@ function renderPage(path = "/games"): ReturnType<typeof render> {
 }
 
 describe("GamesOverviewPage", () => {
+  let fetchStub: ReturnType<typeof createFetchStub>;
+  let getGamesOverviewMock: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
+    getGamesOverviewMock = vi.spyOn(statisticsApi, "getGamesOverview");
     queryClient.clear();
   });
 
   it("should render loading indicator during pagination navigation", async () => {
-    getGamesOverviewMock.mockResolvedValueOnce({ items: GAMES, total: 20 });
+    fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", {
+      body: { limit: 9, offset: 0, items: GAMES.map((game) => ({ ...game })), total: 20 },
+    });
     renderPage();
     await screen.findByText("Alice");
 
-    getGamesOverviewMock.mockReturnValue(new Promise(() => {}));
+    fetchStub.respond("GET", "/api/games/overview?limit=9&offset=9", () => new Promise(() => {}));
     fireEvent.click(screen.getByRole("link", { name: /go to next page/i }));
 
     await waitFor(() => {
@@ -73,7 +75,9 @@ describe("GamesOverviewPage", () => {
   });
 
   it("should render game cards when data loads successfully", async () => {
-    getGamesOverviewMock.mockResolvedValue({ items: GAMES, total: 2 });
+    fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", {
+      body: { limit: 9, offset: 0, items: GAMES.map((game) => ({ ...game })), total: 2 },
+    });
     renderPage();
 
     expect(await screen.findByText("Alice")).toBeTruthy();
@@ -81,39 +85,52 @@ describe("GamesOverviewPage", () => {
   });
 
   it("should render error message when API request fails", async () => {
-    getGamesOverviewMock.mockRejectedValue(new Error("Network error"));
+    fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", () =>
+      Promise.reject(new Error("Network error")),
+    );
     renderPage();
 
     expect(await screen.findByText("Could not load games overview")).toBeTruthy();
   });
 
   it("should render retry button when API request fails", async () => {
-    getGamesOverviewMock.mockRejectedValue(new Error("Network error"));
+    fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", () =>
+      Promise.reject(new Error("Network error")),
+    );
     renderPage();
 
     expect(await screen.findByRole("button", { name: /retry/i })).toBeTruthy();
   });
 
   it("should refetch without a route reload when retry is clicked", async () => {
-    getGamesOverviewMock.mockRejectedValueOnce(new Error("Network error"));
+    fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", () =>
+      Promise.reject(new Error("Network error")),
+    );
     renderPage();
 
-    getGamesOverviewMock.mockResolvedValueOnce({ items: GAMES, total: 2 });
-    fireEvent.click(await screen.findByRole("button", { name: /retry/i }));
+    const retry = await screen.findByRole("button", { name: /retry/i });
+    fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", {
+      body: { limit: 9, offset: 0, items: GAMES.map((game) => ({ ...game })), total: 2 },
+    });
+    fireEvent.click(retry);
 
     expect(await screen.findByText("Alice")).toBeTruthy();
     expect(getGamesOverviewMock).toHaveBeenCalledTimes(2);
   });
 
   it("should render empty state message when games list is empty and no error", async () => {
-    getGamesOverviewMock.mockResolvedValue({ items: [], total: 0 });
+    fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", {
+      body: { limit: 9, offset: 0, items: [], total: 0 },
+    });
     renderPage();
 
     expect(await screen.findByText(/no games/i)).toBeTruthy();
   });
 
   it("should not show error or loading state when data is present", async () => {
-    getGamesOverviewMock.mockResolvedValue({ items: GAMES, total: 2 });
+    fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", {
+      body: { limit: 9, offset: 0, items: GAMES.map((game) => ({ ...game })), total: 2 },
+    });
     renderPage();
 
     await screen.findByText("Alice");
@@ -123,7 +140,14 @@ describe("GamesOverviewPage", () => {
   });
 
   it("should render game date, players count, winner name and rounds when games load", async () => {
-    getGamesOverviewMock.mockResolvedValue({ items: [GAMES[0]], total: 1 });
+    fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", {
+      body: {
+        limit: 9,
+        offset: 0,
+        items: GAMES.slice(0, 1).map((game) => ({ ...game })),
+        total: 1,
+      },
+    });
     renderPage();
 
     await screen.findByText("Alice");
@@ -133,7 +157,14 @@ describe("GamesOverviewPage", () => {
   });
 
   it("should render game stats with CSS module classes instead of global class strings when games load", async () => {
-    getGamesOverviewMock.mockResolvedValue({ items: [GAMES[0]], total: 1 });
+    fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", {
+      body: {
+        limit: 9,
+        offset: 0,
+        items: GAMES.slice(0, 1).map((game) => ({ ...game })),
+        total: 1,
+      },
+    });
     renderPage();
 
     await screen.findByText("Alice");
@@ -148,9 +179,13 @@ describe("GamesOverviewPage", () => {
   });
 
   it("should render an explicit error state when game data is incomplete", async () => {
-    getGamesOverviewMock.mockResolvedValue({
-      items: [{ id: 3, winnerRounds: 4, winnerName: null, playersCount: 2, date: null }],
-      total: 1,
+    fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", {
+      body: {
+        limit: 9,
+        offset: 0,
+        items: [{ id: 3, winnerRounds: 4, winnerName: null, playersCount: 2, date: null }],
+        total: 1,
+      },
     });
     renderPage();
 
@@ -161,7 +196,9 @@ describe("GamesOverviewPage", () => {
   });
 
   it("should render detail link for each game card when games load", async () => {
-    getGamesOverviewMock.mockResolvedValue({ items: GAMES, total: 2 });
+    fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", {
+      body: { limit: 9, offset: 0, items: GAMES.map((game) => ({ ...game })), total: 2 },
+    });
     renderPage();
 
     await screen.findByText("Alice");
@@ -171,7 +208,12 @@ describe("GamesOverviewPage", () => {
   });
 
   it("should display pagination with correct page info when enough games exist", async () => {
-    getGamesOverviewMock.mockResolvedValue({ items: GAMES, total: 27 });
+    fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", {
+      body: { limit: 9, offset: 0, items: GAMES.map((game) => ({ ...game })), total: 27 },
+    });
+    fetchStub.respond("GET", "/api/games/overview?limit=9&offset=9", {
+      body: { limit: 9, offset: 9, items: GAMES.map((game) => ({ ...game })), total: 27 },
+    });
     renderPage();
 
     // Page 1 of 3 (27 items, limit=9)
@@ -179,7 +221,12 @@ describe("GamesOverviewPage", () => {
   });
 
   it("should show the first page and page forward from it when the offset param is invalid", async () => {
-    getGamesOverviewMock.mockResolvedValue({ items: GAMES, total: 27 });
+    fetchStub.respond("GET", "/api/games/overview?limit=9&offset=0", {
+      body: { limit: 9, offset: 0, items: GAMES.map((game) => ({ ...game })), total: 27 },
+    });
+    fetchStub.respond("GET", "/api/games/overview?limit=9&offset=9", {
+      body: { limit: 9, offset: 9, items: GAMES.map((game) => ({ ...game })), total: 27 },
+    });
     renderPage("/games?offset=abc");
 
     expect(await screen.findByText(/page 1 of 3/i)).toBeTruthy();

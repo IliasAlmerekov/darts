@@ -1,72 +1,61 @@
 // @vitest-environment jsdom
 
 import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { queryClient } from "@/shared/query/queryClient";
+import { buildAuthenticatedPlayer } from "@/shared/types/player.test-support";
+import { createFetchStub } from "@/test/fetchStub";
 import LoginPage from "./index";
-import type { useLoginPage } from "./useLoginPage";
-
-const useLoginPageMock = vi.fn();
-const goToPlayerProfileMock = vi.fn();
-
-vi.mock("./useLoginPage", () => ({
-  useLoginPage: () => useLoginPageMock(),
-}));
-
-function givenScreen(screenState: ReturnType<typeof useLoginPage>["screen"]): void {
-  useLoginPageMock.mockReturnValue({
-    screen: screenState,
-    error: null,
-    loading: false,
-    successMessage: null,
-    formAction: vi.fn(),
-    values: { email: "", password: "" },
-    goToPlayerProfile: goToPlayerProfileMock,
-  });
-}
 
 function renderPage(): void {
   render(
-    <MemoryRouter>
-      <LoginPage />
-    </MemoryRouter>,
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={["/login"]}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/playerprofile" element={<div>Player profile</div>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
 describe("LoginPage", () => {
+  let fetchStub: ReturnType<typeof createFetchStub>;
+
   beforeEach(() => {
-    vi.clearAllMocks();
+    queryClient.clear();
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
   });
 
   it("shows only the login check while the auth check runs", () => {
-    givenScreen({ type: "checking" });
-
+    fetchStub.respond("GET", "/api/login/success", () => new Promise(() => {}));
     renderPage();
-
     expect(screen.getByRole("status").textContent).toContain("Checking your login…");
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByTestId("login-form")).toBeNull();
   });
 
-  it("shows the login form when nobody is logged in", () => {
-    givenScreen({ type: "form" });
-
+  it("shows the login form when nobody is logged in", async () => {
+    fetchStub.respond("GET", "/api/login/success", { status: 401 });
     renderPage();
-
-    expect(screen.getByTestId("login-form")).toBeTruthy();
+    expect(await screen.findByTestId("login-form")).toBeTruthy();
     expect(screen.queryByText("Checking your login…")).toBeNull();
   });
 
-  it("shows the invitation error with a button to the player profile", () => {
-    givenScreen({ type: "invitation-error", message: "This game has already started" });
-
+  it("shows the invitation error with a button to the player profile", async () => {
+    fetchStub.respond("GET", "/api/login/success", {
+      body: buildAuthenticatedPlayer({ invitationError: "GAME_ALREADY_STARTED" }),
+    });
     renderPage();
-
-    expect(screen.getByRole("heading", { name: "This game has already started" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "This game has already started" }),
+    ).toBeTruthy();
     expect(screen.queryByTestId("login-form")).toBeNull();
-
     fireEvent.click(screen.getByRole("button", { name: "Go to my profile" }));
-
-    expect(goToPlayerProfileMock).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("Player profile")).toBeTruthy();
   });
 });

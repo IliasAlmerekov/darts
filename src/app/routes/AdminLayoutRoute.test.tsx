@@ -1,13 +1,9 @@
 // @vitest-environment jsdom
-vi.mock("@/shared/api/game", () => ({
-  getTabletGame: vi.fn(),
-}));
-
 import { render, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getTabletGame } from "@/shared/api/game";
+import { createFetchStub } from "@/test/fetchStub";
 import { createQueryClient } from "@/shared/query/queryClient";
 import AdminLayoutRoute from "./AdminLayoutRoute";
 
@@ -26,14 +22,19 @@ function renderStatistics(): void {
 }
 
 describe("AdminLayoutRoute", () => {
+  let fetchStub: ReturnType<typeof createFetchStub>;
+
   beforeEach(() => {
-    vi.resetAllMocks();
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
   });
 
   it("should render the outlet and link the tabs to the tablet game it reads", async () => {
-    vi.mocked(getTabletGame).mockResolvedValue({
-      game: { id: 42, status: "lobby" },
-      lastFinishedGameId: null,
+    fetchStub.respond("GET", "/api/tablet/game", {
+      body: {
+        game: { id: 42, status: "lobby" },
+        lastFinishedGameId: null,
+      },
     });
 
     renderStatistics();
@@ -48,7 +49,7 @@ describe("AdminLayoutRoute", () => {
   });
 
   it("should link the tabs to the bare pages while the tablet game is unknown", () => {
-    vi.mocked(getTabletGame).mockReturnValue(new Promise(() => {}));
+    fetchStub.respond("GET", "/api/tablet/game", () => new Promise(() => {}));
 
     renderStatistics();
 

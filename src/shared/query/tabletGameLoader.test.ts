@@ -1,34 +1,29 @@
-// @vitest-environment node
-
-// ── API mocks (the only external boundary) ───────────────────────────────────
-vi.mock("@/shared/api/game", () => ({
-  getTabletGame: vi.fn(),
-}));
+// @vitest-environment jsdom
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getTabletGame } from "@/shared/api/game";
+import { createFetchStub } from "@/test/fetchStub";
 import { queryClient } from "@/shared/query/queryClient";
 import { makeLoaderArgs } from "@/test/loaderArgs";
 import { fetchTabletGame, tabletGameLoader } from "./tabletGameLoader";
 
-const getTabletGameMock = vi.mocked(getTabletGame);
+let fetchStub: ReturnType<typeof createFetchStub>;
 
 function routeRequest(path: string, controller: AbortController): Request {
   return new Request(`http://localhost${path}`, { signal: controller.signal });
 }
 
 beforeEach(() => {
-  vi.resetAllMocks();
+  fetchStub = createFetchStub();
+  vi.stubGlobal("fetch", fetchStub.fetch);
   queryClient.clear();
 });
 
 describe("fetchTabletGame", () => {
   it("should not read the tablet game for a navigation replaced while it waits for an earlier cancel", async () => {
-    getTabletGameMock.mockReturnValueOnce(new Promise(() => {}));
-    getTabletGameMock.mockResolvedValue({ game: null, lastFinishedGameId: 5 });
+    fetchStub.respond("GET", "/api/tablet/game", () => new Promise(() => {}));
     const first = new AbortController();
     void fetchTabletGame(routeRequest("/game/3", first));
-    await vi.waitFor(() => expect(getTabletGameMock).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(fetchStub.requests).toHaveLength(1));
 
     first.abort();
     const second = new AbortController();
@@ -36,7 +31,7 @@ describe("fetchTabletGame", () => {
     second.abort();
 
     await expect(secondRead).resolves.toBeNull();
-    expect(getTabletGameMock).toHaveBeenCalledTimes(1);
+    expect(fetchStub.requests).toHaveLength(1);
   });
 });
 
@@ -55,14 +50,16 @@ describe("tabletGameLoader", () => {
       );
 
       await expect(result).rejects.toMatchObject({ status: 404 });
-      expect(getTabletGameMock).not.toHaveBeenCalled();
+      expect(fetchStub.requests).toEqual([]);
     },
   );
 
   it("should redirect a valid foreign id to the tablet game", async () => {
-    getTabletGameMock.mockResolvedValue({
-      game: { id: 7, status: "lobby" },
-      lastFinishedGameId: null,
+    fetchStub.respond("GET", "/api/tablet/game", {
+      body: {
+        game: { id: 7, status: "lobby" },
+        lastFinishedGameId: null,
+      },
     });
     const loader = tabletGameLoader("settings");
 

@@ -5,24 +5,20 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import LoginPage from "./index";
-import { UnauthorizedError } from "@/shared/api";
+import { createFetchStub } from "@/test/fetchStub";
+import { createMockResponse } from "@/shared/api/test-utils";
 import { ROUTES } from "@/lib/router/routes";
 import { queryClient } from "@/shared/query/queryClient";
 import { $currentGameId, setCurrentGameId } from "@/shared/store";
 
-const loginWithCredentialsMock = vi.fn();
-const getAuthenticatedUserMock = vi.fn();
+let fetchStub: ReturnType<typeof createFetchStub>;
 
-vi.mock("@/shared/api/auth", () => ({
-  loginWithCredentials: (...args: unknown[]) => loginWithCredentialsMock(...args),
-  getAuthenticatedUser: (...args: unknown[]) => getAuthenticatedUserMock(...args),
-}));
-
-const invalidCredentials = new UnauthorizedError("Unauthorized", {
-  success: false,
-  error: "LOGIN_INVALID_CREDENTIALS",
-  message: "Invalid credentials.",
-});
+const invalidCredentials = () =>
+  createMockResponse({
+    status: 401,
+    headers: { "content-type": "application/json" },
+    body: { success: false, error: "LOGIN_INVALID_CREDENTIALS", message: "Invalid credentials." },
+  });
 
 const loggedInPlayer = {
   success: true,
@@ -67,11 +63,13 @@ describe("LoginPage form login", () => {
     vi.clearAllMocks();
     queryClient.clear();
     setCurrentGameId(null);
-    getAuthenticatedUserMock.mockResolvedValue(null);
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
+    fetchStub.respond("GET", "/api/login/success", { status: 401 });
   });
 
   it("stores the joined game and opens the Waiting room", async () => {
-    loginWithCredentialsMock.mockResolvedValueOnce({ ...loggedInPlayer, gameId: 42 });
+    fetchStub.respond("POST", "/api/login", { body: { ...loggedInPlayer, gameId: 42 } });
 
     renderLoginRoute();
     await submitLoginForm();
@@ -81,9 +79,11 @@ describe("LoginPage form login", () => {
   });
 
   it("shows why the invitation failed and offers the player profile", async () => {
-    loginWithCredentialsMock.mockResolvedValueOnce({
-      ...loggedInPlayer,
-      invitationError: "GAME_ALREADY_STARTED",
+    fetchStub.respond("POST", "/api/login", {
+      body: {
+        ...loggedInPlayer,
+        invitationError: "GAME_ALREADY_STARTED",
+      },
     });
 
     renderLoginRoute();
@@ -104,7 +104,7 @@ describe("LoginPage form login", () => {
   });
 
   it("shows the mapped error and keeps the typed values after a failed login", async () => {
-    loginWithCredentialsMock.mockRejectedValueOnce(invalidCredentials);
+    fetchStub.respond("POST", "/api/login", () => Promise.resolve(invalidCredentials()));
 
     renderLoginRoute();
     await submitLoginForm();
@@ -115,11 +115,14 @@ describe("LoginPage form login", () => {
   });
 
   it("disables the fields and the button while the login request runs", async () => {
-    let failLogin: (cause: unknown) => void = () => undefined;
-    loginWithCredentialsMock.mockReturnValueOnce(
-      new Promise((_resolve, reject) => {
-        failLogin = reject;
-      }),
+    let failLogin: (response: Response) => void = () => undefined;
+    fetchStub.respond(
+      "POST",
+      "/api/login",
+      () =>
+        new Promise((resolve) => {
+          failLogin = resolve;
+        }),
     );
 
     renderLoginRoute();
@@ -130,7 +133,7 @@ describe("LoginPage form login", () => {
     expect(screen.getByLabelText<HTMLInputElement>(/email/i).disabled).toBe(true);
     expect(screen.getByLabelText<HTMLInputElement>(/^password/i).disabled).toBe(true);
 
-    failLogin(invalidCredentials);
+    failLogin(invalidCredentials());
 
     await waitFor(() => {
       expect(screen.getByLabelText<HTMLInputElement>(/email/i).disabled).toBe(false);
@@ -138,8 +141,12 @@ describe("LoginPage form login", () => {
   });
 
   it("hides the previous error while the next login request runs", async () => {
-    loginWithCredentialsMock.mockRejectedValueOnce(invalidCredentials);
-    loginWithCredentialsMock.mockReturnValueOnce(new Promise(() => {}));
+    const login = vi
+      .fn<() => Promise<Response>>()
+      .mockResolvedValueOnce(invalidCredentials())
+      .mockReturnValueOnce(new Promise(() => {}));
+
+    fetchStub.respond("POST", "/api/login", login);
 
     renderLoginRoute();
     await submitLoginForm();

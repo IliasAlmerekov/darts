@@ -7,43 +7,15 @@ import { FakeEventSource } from "@/test/FakeEventSource";
  * matched it to the tablet game; the store ($invitation) is cache/preload only.
  */
 
-// ─── shared mocks ────────────────────────────────────────────────────────────
-
-const navigateMock = vi.fn();
-
-vi.mock("react-router-dom", async (importOriginal) => {
-  const original = await importOriginal<typeof import("react-router-dom")>();
-
-  return {
-    ...original,
-    useNavigate: () => navigateMock,
-    useRevalidator: () => ({ revalidate: vi.fn(), state: "idle" }),
-  };
-});
-
-vi.mock("@/shared/api/game", () => ({
-  getGameThrows: vi.fn(),
-  startGame: vi.fn(),
-}));
-
-vi.mock("@/shared/api/room", () => ({
-  createRoom: vi.fn(),
-  getInvitation: vi.fn(),
-  updatePlayerOrder: vi.fn(),
-  leaveRoom: vi.fn(),
-  addGuestPlayer: vi.fn(),
-}));
-
 import { renderHook } from "@testing-library/react";
-import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createQueryClient } from "@/shared/query/queryClient";
 import React from "react";
 import { useStartPage } from "./useStartPage";
 import { queryClient } from "@/shared/query/queryClient";
-import { getGameThrows } from "@/shared/api/game";
-import { getInvitation, updatePlayerOrder } from "@/shared/api/room";
+import { createFetchStub } from "@/test/fetchStub";
 import {
   resetRoomStore,
   resetGameStore,
@@ -76,25 +48,18 @@ function makeWrapper(
   const queryClient = createQueryClient();
 
   return function Wrapper({ children }: { children: React.ReactNode }): React.ReactElement {
+    const router = createMemoryRouter(
+      [
+        { path: "/start/:id", element: React.createElement(React.Fragment, null, children) },
+        { path: "/start", element: React.createElement(React.Fragment, null, children) },
+      ],
+      { initialEntries: [path] },
+    );
+
     return React.createElement(
       QueryClientProvider,
       { client: queryClient },
-      React.createElement(
-        MemoryRouter,
-        { initialEntries: [path] },
-        React.createElement(
-          Routes,
-          null,
-          React.createElement(Route, {
-            path: "/start/:id",
-            element: React.createElement(React.Fragment, null, children),
-          }),
-          React.createElement(Route, {
-            path: "/start",
-            element: React.createElement(React.Fragment, null, children),
-          }),
-        ),
-      ),
+      React.createElement(RouterProvider, { router }),
     );
   };
 }
@@ -111,9 +76,11 @@ function sharedBeforeEach(): void {
   queryClient.clear();
   vi.stubGlobal("EventSource", FakeEventSource);
   vi.stubGlobal("Audio", MockAudio);
-  vi.mocked(getGameThrows).mockResolvedValue(buildGameThrowsResponse({ status: "lobby" }));
-  vi.mocked(getInvitation).mockResolvedValue({ gameId: 0, invitationLink: "" });
-  vi.mocked(updatePlayerOrder).mockResolvedValue(undefined);
+  const fetchStub = createFetchStub();
+  fetchStub.respond("GET", "/api/game/42", {
+    body: buildGameThrowsResponse({ id: 42, status: "lobby" }),
+  });
+  vi.stubGlobal("fetch", fetchStub.fetch);
 }
 
 function sharedAfterEach(): void {

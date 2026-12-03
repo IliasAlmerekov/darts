@@ -1,37 +1,5 @@
 // @vitest-environment jsdom
 
-const navigateMock = vi.hoisted(() => vi.fn());
-const getGameThrowsMock = vi.hoisted(() => vi.fn());
-const abortGameMock = vi.hoisted(() => vi.fn());
-const createRematchGameMock = vi.hoisted(() => vi.fn());
-const updateGameSettingsMock = vi.hoisted(() => vi.fn());
-
-vi.mock("react-router-dom", async () => {
-  const actual = await vi.importActual<typeof import("react-router-dom")>("react-router-dom");
-
-  return {
-    ...actual,
-    useLocation: () => ({ state: null }),
-    useNavigate: () => navigateMock,
-    useParams: () => ({ id: "1" }),
-  };
-});
-
-vi.mock("@/shared/api/game", () => ({
-  abortGame: (...args: unknown[]) => abortGameMock(...args),
-  createRematchGame: (...args: unknown[]) => createRematchGameMock(...args),
-  finishGame: vi.fn(),
-  getGameThrows: (...args: unknown[]) => getGameThrowsMock(...args),
-  recordThrow: vi.fn(),
-  undoLastThrow: vi.fn(),
-  updateGameSettings: (...args: unknown[]) => updateGameSettingsMock(...args),
-}));
-
-vi.mock("@/shared/services/browser/soundPlayer", () => ({
-  playSound: vi.fn(),
-  unlockSounds: vi.fn(),
-}));
-
 import { act, render, waitFor } from "@testing-library/react";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GameThrowsResponse } from "@/shared/api/game";
@@ -39,7 +7,9 @@ import * as gameStore from "@/shared/store/game-state";
 import * as roomStore from "@/shared/store/game-session";
 import { QueryClientWrapper } from "@/test/QueryClientWrapper";
 import GamePage from ".";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { createFetchStub } from "@/test/fetchStub";
+import { createMockResponse } from "@/shared/api/test-utils";
 
 function setNavigatorWakeLock(request: (type?: WakeLockType) => Promise<WakeLockSentinel>): void {
   Object.defineProperty(navigator, "wakeLock", {
@@ -144,23 +114,16 @@ afterAll(() => {
 });
 
 describe("GamePage wake-lock wiring", () => {
+  let fetchStub: ReturnType<typeof createFetchStub>;
   beforeEach(() => {
     vi.clearAllMocks();
     Element.prototype.scrollIntoView = vi.fn();
     window.sessionStorage.clear();
     gameStore.resetGameStore();
     roomStore.resetRoomStore();
-    getGameThrowsMock.mockImplementation(() => new Promise(() => {}));
-    createRematchGameMock.mockResolvedValue({
-      success: true,
-      gameId: 4,
-      invitationLink: "/invite/4",
-    });
-    updateGameSettingsMock.mockResolvedValue({
-      startScore: 301,
-      doubleOut: false,
-      tripleOut: false,
-    });
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
+    fetchStub.respond("GET", "/api/game/1", () => new Promise(() => {}));
     hasOwnWakeLockDescriptor = Object.hasOwn(navigator, "wakeLock");
     initialWakeLockDescriptor = Object.getOwnPropertyDescriptor(navigator, "wakeLock");
     restoreNavigatorWakeLock();
@@ -171,11 +134,13 @@ describe("GamePage wake-lock wiring", () => {
     const requestMock = vi.fn().mockResolvedValue(createMockWakeLockSentinel(releaseMock));
 
     setNavigatorWakeLock(requestMock);
-    getGameThrowsMock.mockResolvedValue(buildGameData("started"));
+    fetchStub.respond("GET", "/api/game/1", { body: buildGameData("started") });
 
     render(
-      <MemoryRouter>
-        <GamePage />
+      <MemoryRouter initialEntries={["/game/1"]}>
+        <Routes>
+          <Route path="/game/:id" element={<GamePage />} />
+        </Routes>
       </MemoryRouter>,
       { wrapper: QueryClientWrapper },
     );
@@ -197,12 +162,14 @@ describe("GamePage wake-lock wiring", () => {
     setNavigatorWakeLock(requestMock);
 
     if (gameData !== null) {
-      getGameThrowsMock.mockResolvedValue(gameData);
+      fetchStub.respond("GET", "/api/game/1", { body: gameData });
     }
 
     render(
-      <MemoryRouter>
-        <GamePage />
+      <MemoryRouter initialEntries={["/game/1"]}>
+        <Routes>
+          <Route path="/game/:id" element={<GamePage />} />
+        </Routes>
       </MemoryRouter>,
       { wrapper: QueryClientWrapper },
     );
@@ -218,24 +185,34 @@ describe("GamePage wake-lock wiring", () => {
     const requestMock = vi.fn().mockResolvedValue(createMockWakeLockSentinel(releaseMock));
 
     setNavigatorWakeLock(requestMock);
-    let resolveLoad: (game: GameThrowsResponse) => void = () => {};
+    let resolveLoad: (response: Response) => void = () => {};
 
     gameStore.acceptGame(buildGameData("started"));
-    getGameThrowsMock.mockReturnValue(
-      new Promise<GameThrowsResponse>((resolve) => {
-        resolveLoad = resolve;
-      }),
+    fetchStub.respond(
+      "GET",
+      "/api/game/1",
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveLoad = resolve;
+        }),
     );
 
     render(
-      <MemoryRouter>
-        <GamePage />
+      <MemoryRouter initialEntries={["/game/1"]}>
+        <Routes>
+          <Route path="/game/:id" element={<GamePage />} />
+        </Routes>
       </MemoryRouter>,
       { wrapper: QueryClientWrapper },
     );
     await waitFor(() => expect(requestMock).toHaveBeenCalledWith("screen"));
     await act(async () => {
-      resolveLoad(buildGameData("finished"));
+      resolveLoad(
+        createMockResponse({
+          body: buildGameData("finished"),
+          headers: { "content-type": "application/json" },
+        }),
+      );
     });
 
     await waitFor(() => {
@@ -248,23 +225,33 @@ describe("GamePage wake-lock wiring", () => {
     const requestMock = vi.fn().mockResolvedValue(createMockWakeLockSentinel(releaseMock));
 
     setNavigatorWakeLock(requestMock);
-    let resolveLoad: (game: GameThrowsResponse) => void = () => {};
+    let resolveLoad: (response: Response) => void = () => {};
 
     gameStore.acceptGame(buildGameData("lobby"));
-    getGameThrowsMock.mockReturnValue(
-      new Promise<GameThrowsResponse>((resolve) => {
-        resolveLoad = resolve;
-      }),
+    fetchStub.respond(
+      "GET",
+      "/api/game/1",
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveLoad = resolve;
+        }),
     );
     render(
-      <MemoryRouter>
-        <GamePage />
+      <MemoryRouter initialEntries={["/game/1"]}>
+        <Routes>
+          <Route path="/game/:id" element={<GamePage />} />
+        </Routes>
       </MemoryRouter>,
       { wrapper: QueryClientWrapper },
     );
     expect(requestMock).not.toHaveBeenCalled();
     await act(async () => {
-      resolveLoad(buildGameData("started"));
+      resolveLoad(
+        createMockResponse({
+          body: buildGameData("started"),
+          headers: { "content-type": "application/json" },
+        }),
+      );
     });
 
     await waitFor(() => {
@@ -277,11 +264,13 @@ describe("GamePage wake-lock wiring", () => {
     const requestMock = vi.fn().mockResolvedValue(createMockWakeLockSentinel(releaseMock));
 
     setNavigatorWakeLock(requestMock);
-    getGameThrowsMock.mockResolvedValue(buildGameData("started"));
+    fetchStub.respond("GET", "/api/game/1", { body: buildGameData("started") });
 
     const { unmount } = render(
-      <MemoryRouter>
-        <GamePage />
+      <MemoryRouter initialEntries={["/game/1"]}>
+        <Routes>
+          <Route path="/game/:id" element={<GamePage />} />
+        </Routes>
       </MemoryRouter>,
       { wrapper: QueryClientWrapper },
     );

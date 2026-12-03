@@ -5,31 +5,21 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useLoginPage } from "./useLoginPage";
 import { ROUTES } from "@/lib/router/routes";
-import { NetworkError, UnauthorizedError } from "@/shared/api";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { createFetchStub } from "@/test/fetchStub";
+import { createMockResponse } from "@/shared/api/test-utils";
+import * as authApi from "@/shared/api/auth";
+import { clientLogger } from "@/shared/services/browser/clientLogger";
 import type { AuthenticatedUser } from "@/shared/api/auth";
 import { authQueries } from "@/shared/query/auth.queries";
 import { queryClient } from "@/shared/query/queryClient";
 import { $currentGameId, setCurrentGameId } from "@/shared/store";
 
-const navigateMock = vi.fn();
-const useLocationMock = vi.fn();
-const loginWithCredentialsMock = vi.fn();
-const getAuthenticatedUserMock = vi.fn();
-
-vi.mock("react-router-dom", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("react-router-dom")>();
-
-  return {
-    ...actual,
-    useNavigate: () => navigateMock,
-    useLocation: () => useLocationMock(),
-  };
-});
-
-vi.mock("@/shared/api/auth", () => ({
-  loginWithCredentials: (...args: unknown[]) => loginWithCredentialsMock(...args),
-  getAuthenticatedUser: (...args: unknown[]) => getAuthenticatedUserMock(...args),
-}));
+let router: ReturnType<typeof createMemoryRouter>;
+let initialState: { from: string } | null = null;
+let fetchStub: ReturnType<typeof createFetchStub>;
+let loginWithCredentialsMock: ReturnType<typeof vi.spyOn>;
+let getAuthenticatedUserMock: ReturnType<typeof vi.spyOn>;
 
 const loggedInPlayer: AuthenticatedUser = {
   success: true,
@@ -55,7 +45,21 @@ const admin: AuthenticatedUser = {
 const AUTH_KEY = authQueries.me().queryKey;
 
 function wrapper({ children }: { children: ReactNode }): React.JSX.Element {
-  return createElement(QueryClientProvider, { client: queryClient }, children);
+  router = createMemoryRouter(
+    [
+      { path: "/", element: children },
+      { path: "*", element: null },
+    ],
+    {
+      initialEntries: [{ pathname: "/", state: initialState }],
+    },
+  );
+
+  return createElement(
+    QueryClientProvider,
+    { client: queryClient },
+    createElement(RouterProvider, { router }),
+  );
 }
 
 /** Answers the Remembered login check from the cache, as after a finished check. */
@@ -85,36 +89,34 @@ async function submitLogin(): Promise<ReturnType<typeof useLoginPage>> {
 
 describe("useLoginPage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
     queryClient.clear();
     setCurrentGameId(null);
-    useLocationMock.mockReturnValue({
-      pathname: "/",
-      search: "",
-      hash: "",
-      key: "test",
-      state: null,
-    });
+    initialState = null;
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
+    fetchStub.respond("GET", "/api/login/success", { status: 401 });
+    loginWithCredentialsMock = vi.spyOn(authApi, "loginWithCredentials");
+    getAuthenticatedUserMock = vi.spyOn(authApi, "getAuthenticatedUser");
+    vi.spyOn(clientLogger, "error").mockImplementation(() => {});
   });
 
   it("shows the login check while the auth check is pending", () => {
-    getAuthenticatedUserMock.mockReturnValueOnce(new Promise(() => {}));
+    fetchStub.respond("GET", "/api/login/success", () => new Promise(() => {}));
 
     const result = renderLoginPage();
 
     expect(result.current.screen).toEqual({ type: "checking" });
-    expect(navigateMock).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe("/");
   });
 
   it("shows the form when the auth check finds no login", async () => {
-    getAuthenticatedUserMock.mockResolvedValueOnce(null);
-
     const result = renderLoginPage();
 
     await waitFor(() => {
       expect(result.current.screen).toEqual({ type: "form" });
     });
-    expect(navigateMock).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe("/");
   });
 
   it("keeps the form hidden for a remembered login", () => {
@@ -129,18 +131,12 @@ describe("useLoginPage", () => {
   // Every other destination lives in the table of src/shared/query/postAuth.test.ts.
   it("sends a remembered admin to the source route from the location state", async () => {
     givenAuthCheck(admin);
-    useLocationMock.mockReturnValue({
-      pathname: "/",
-      search: "",
-      hash: "",
-      key: "test",
-      state: { from: "/statistics" },
-    });
+    initialState = { from: "/statistics" };
 
     renderLoginPage();
 
     await waitFor(() => {
-      expect(navigateMock).toHaveBeenCalledWith("/statistics");
+      expect(router.state.location.pathname).toBe("/statistics");
     });
   });
 
@@ -154,7 +150,7 @@ describe("useLoginPage", () => {
       message: "This game is full",
     });
     await waitFor(() => {
-      expect(navigateMock).not.toHaveBeenCalled();
+      expect(router.state.location.pathname).toBe("/");
     });
   });
 
@@ -178,7 +174,7 @@ describe("useLoginPage", () => {
     });
 
     it("stores the logged-in user and the joined game", async () => {
-      loginWithCredentialsMock.mockResolvedValueOnce(joinedPlayer);
+      fetchStub.respond("POST", "/api/login", { body: { ...joinedPlayer } });
 
       const state = await submitLogin();
 
@@ -197,7 +193,7 @@ describe("useLoginPage", () => {
         invitationError: "GAME_ALREADY_STARTED",
       };
 
-      loginWithCredentialsMock.mockResolvedValueOnce(rejectedInvitation);
+      fetchStub.respond("POST", "/api/login", { body: { ...rejectedInvitation } });
 
       const state = await submitLogin();
 
@@ -208,26 +204,29 @@ describe("useLoginPage", () => {
     it("keeps the logged-in user when a pending Remembered login check answers late with no user", async () => {
       // A fresh cached user would let the check skip its request, so nothing would be in flight.
       queryClient.removeQueries({ queryKey: AUTH_KEY });
-      let answerSessionCheck: (user: null) => void = () => {};
+      let answerSessionCheck: (response: Response) => void = () => {};
 
-      getAuthenticatedUserMock.mockReturnValueOnce(
-        new Promise((resolve) => {
-          answerSessionCheck = resolve;
-        }),
+      fetchStub.respond(
+        "GET",
+        "/api/login/success",
+        () =>
+          new Promise((resolve) => {
+            answerSessionCheck = resolve;
+          }),
       );
       const sessionCheck = queryClient.prefetchQuery(authQueries.me());
       expect(getAuthenticatedUserMock).toHaveBeenCalledOnce();
-      loginWithCredentialsMock.mockResolvedValueOnce(joinedPlayer);
+      fetchStub.respond("POST", "/api/login", { body: { ...joinedPlayer } });
 
       await submitLogin();
-      answerSessionCheck(null);
+      answerSessionCheck(createMockResponse({ status: 401 }));
       await sessionCheck;
 
       expect(queryClient.getQueryData(AUTH_KEY)).toEqual(joinedPlayer);
     });
 
     it("shows the message for the failed request and keeps the typed values", async () => {
-      loginWithCredentialsMock.mockRejectedValueOnce(new NetworkError());
+      fetchStub.respond("POST", "/api/login", () => Promise.reject(new Error("network")));
 
       const state = await submitLogin();
 
@@ -237,13 +236,14 @@ describe("useLoginPage", () => {
     });
 
     it("shows the credentials message for a 401 LOGIN_INVALID_CREDENTIALS", async () => {
-      loginWithCredentialsMock.mockRejectedValueOnce(
-        new UnauthorizedError("Unauthorized", {
+      fetchStub.respond("POST", "/api/login", {
+        status: 401,
+        body: {
           success: false,
           error: "LOGIN_INVALID_CREDENTIALS",
           message: "Invalid credentials.",
-        }),
-      );
+        },
+      });
 
       const state = await submitLogin();
 

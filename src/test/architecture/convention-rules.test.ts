@@ -21,6 +21,12 @@ interface RuleCase {
 
 const cases: RuleCase[] = [
   {
+    rule: "anti-slop/no-module-mocking",
+    filePath: "src/example.test.ts",
+    invalid: `import * as framework from "vitest"; framework.vi.${"mo" + "ck"}("x");`,
+    valid: `import * as framework from "other"; framework.vi.${"mo" + "ck"}("x");`,
+  },
+  {
     rule: "conventions/no-api-internal-import",
     filePath: "src/pages/GamePage/useGameSession.ts",
     invalid: 'import { ApiError } from "@/shared/api/errors";',

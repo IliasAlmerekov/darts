@@ -1,16 +1,4 @@
 // @vitest-environment node
-vi.mock("@/shared/api/client", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./client")>()),
-  apiClient: {
-    get: vi.fn(),
-    post: vi.fn(),
-    put: vi.fn(),
-    patch: vi.fn(),
-    delete: vi.fn(),
-    request: vi.fn(),
-  },
-}));
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reopenGame } from "./game";
 
@@ -19,7 +7,7 @@ import { respondWith } from "./test-utils";
 
 describe("game/reopen api", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
   });
 
   it("calls PATCH /game/{id}/reopen", async () => {
@@ -38,11 +26,11 @@ describe("game/reopen api", () => {
       },
     };
 
-    vi.mocked(apiClient.patch).mockImplementationOnce(respondWith(response));
+    const patch = vi.spyOn(apiClient, "patch").mockImplementationOnce(respondWith(response));
 
     const result = await reopenGame(77);
 
-    expect(apiClient.patch).toHaveBeenCalledWith(
+    expect(patch).toHaveBeenCalledWith(
       "/game/77/reopen",
       undefined,
       expect.objectContaining({ validate: expect.any(Object) }),

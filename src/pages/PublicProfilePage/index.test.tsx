@@ -1,28 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/shared/api/auth", () => ({
-  getAuthenticatedUser: vi.fn(),
-}));
-
-vi.mock("@/shared/api/player", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/shared/api/player")>()),
-  getPlayerPublicProfile: vi.fn(),
-}));
-
-vi.mock("@/shared/services/browser/clientLogger", () => ({
-  clientLogger: { error: vi.fn() },
-}));
-
-// Vite inlines small SVGs as data URLs; file names keep the icon assertions readable.
-vi.mock("@/assets/icons/user-blue.svg", () => ({ default: "user-blue.svg" }));
-
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
-import { ApiError } from "@/shared/api";
-import { getAuthenticatedUser } from "@/shared/api/auth";
-import { getPlayerPublicProfile } from "@/shared/api/player";
 import { ROUTES } from "@/lib/router/routes";
 import { queryClient } from "@/shared/query/queryClient";
 import { clientLogger } from "@/shared/services/browser/clientLogger";
@@ -31,6 +12,8 @@ import {
   buildEmptyPlayerProfileStats,
   buildPlayerPublicProfile,
 } from "@/shared/types/player.test-support";
+import userIcon from "@/assets/icons/user-blue.svg";
+import { createFetchStub } from "@/test/fetchStub";
 import { settleRouter } from "@/test/settleRouter";
 import PublicProfilePage from ".";
 import { publicProfileLoader } from "./publicProfileLoader";
@@ -79,11 +62,16 @@ function avatarImages(): HTMLElement[] {
 }
 
 describe("PublicProfilePage", () => {
+  let fetchStub: ReturnType<typeof createFetchStub>;
+  let logError: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
+    fetchStub = createFetchStub();
+    vi.stubGlobal("fetch", fetchStub.fetch);
+    logError = vi.spyOn(clientLogger, "error").mockImplementation(() => {});
     queryClient.clear();
-    vi.mocked(getAuthenticatedUser).mockResolvedValue(buildAuthenticatedPlayer());
-    vi.mocked(getPlayerPublicProfile).mockResolvedValue(buildPlayerPublicProfile());
+    fetchStub.respond("GET", "/api/login/success", { body: buildAuthenticatedPlayer() });
+    fetchStub.respond("GET", "/api/player/7/profile", { body: buildPlayerPublicProfile() });
     // jsdom lacks DOMMatrixReadOnly; the sector card's positioner reads a translate from it.
     vi.stubGlobal(
       "DOMMatrixReadOnly",
@@ -136,9 +124,9 @@ describe("PublicProfilePage", () => {
   });
 
   it("shows empty statistics, not an error, for a player without games", async () => {
-    vi.mocked(getPlayerPublicProfile).mockResolvedValue(
-      buildPlayerPublicProfile({ stats: buildEmptyPlayerProfileStats() }),
-    );
+    fetchStub.respond("GET", "/api/player/7/profile", {
+      body: buildPlayerPublicProfile({ stats: buildEmptyPlayerProfileStats() }),
+    });
 
     await renderPage();
 
@@ -158,13 +146,14 @@ describe("PublicProfilePage", () => {
 
     expect(await screen.findByText("Own Player profile")).toBeTruthy();
     expect(router.state.location.pathname).toBe(ROUTES.playerProfile);
-    expect(getPlayerPublicProfile).not.toHaveBeenCalled();
+    expect(fetchStub.requests.filter((request) => request.path.includes("/profile"))).toEqual([]);
   });
 
   it("shows a not-found state when the player has no Public profile", async () => {
-    vi.mocked(getPlayerPublicProfile).mockRejectedValue(
-      new ApiError("Player not found", { status: 404, data: { error: "PLAYER_NOT_FOUND" } }),
-    );
+    fetchStub.respond("GET", "/api/player/8/profile", {
+      status: 404,
+      body: { error: "PLAYER_NOT_FOUND" },
+    });
 
     await renderPage(8);
 
@@ -175,11 +164,11 @@ describe("PublicProfilePage", () => {
     ).toBe(ROUTES.playerProfile);
     expect(within(notFound).queryByRole("button", { name: "Retry" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Player stats" })).toBeNull();
-    expect(clientLogger.error).not.toHaveBeenCalled();
+    expect(logError).not.toHaveBeenCalled();
   });
 
   it("shows an error with Retry for any other failure, and Retry asks again", async () => {
-    vi.mocked(getPlayerPublicProfile).mockRejectedValue(new ApiError("boom", { status: 500 }));
+    fetchStub.respond("GET", "/api/player/7/profile", { status: 500, body: { message: "boom" } });
 
     await renderPage();
 
@@ -188,7 +177,7 @@ describe("PublicProfilePage", () => {
       within(error).getByRole("heading", { name: "Could not load this profile" }),
     ).toBeTruthy();
 
-    vi.mocked(getPlayerPublicProfile).mockResolvedValue(buildPlayerPublicProfile());
+    fetchStub.respond("GET", "/api/player/7/profile", { body: buildPlayerPublicProfile() });
     fireEvent.click(within(error).getByRole("button", { name: "Retry" }));
 
     expect(await screen.findByRole("heading", { level: 2, name: "Anna" })).toBeTruthy();
@@ -205,6 +194,6 @@ describe("PublicProfilePage", () => {
 
     fireEvent.error(avatar);
 
-    expect(avatarImages().map((image) => image.getAttribute("src"))).toEqual(["user-blue.svg"]);
+    expect(avatarImages().map((image) => image.getAttribute("src"))).toEqual([userIcon]);
   });
 });
