@@ -46,7 +46,7 @@ describe("game store query bridge", () => {
     const key = gameQueries.settings(1).queryKey;
 
     const pending = queryClient
-      .fetchQuery({ queryKey: key, queryFn: () => read })
+      .query({ queryKey: key, queryFn: () => read })
       .catch(() => undefined);
 
     const accepted = { startScore: 301, doubleOut: true, tripleOut: false };

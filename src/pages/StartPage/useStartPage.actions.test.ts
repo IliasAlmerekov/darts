@@ -381,7 +381,7 @@ describe("useStartPage action guards", () => {
       invitationLink: "/invite/55",
     });
     vi.mocked(gameApi.getGameSettings).mockClear();
-    await expect(queryClient.fetchQuery(gameQueries.settings(55))).resolves.toMatchObject({
+    await expect(queryClient.query(gameQueries.settings(55))).resolves.toMatchObject({
       startScore: 501,
       doubleOut: true,
       tripleOut: false,

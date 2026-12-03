@@ -334,7 +334,7 @@ describe("JoinedGamePage", () => {
     authenticatedUserResponse.mockResolvedValueOnce(
       buildAuthenticatedUser({ redirect: "/playerprofile" }),
     );
-    await createQueryClient().fetchQuery(authQueries.me());
+    await createQueryClient().query(authQueries.me());
     respondWithCurrentGames(noCurrentGame);
     seatResponse.mockResolvedValue(seat("lobby", false));
     renderPage();
@@ -488,7 +488,7 @@ describe("JoinedGamePage", () => {
     });
   });
 
-  it.each([
+  it.each<[string, Error]>([
     ["a lost connection", new NetworkError("Failed to fetch")],
     ["an expired session", new UnauthorizedError("Unauthorized")],
   ])("should not log %s", async (_case, error) => {

@@ -62,7 +62,7 @@ export function scheduleSelectiveRouteWarmUp(
 }
 
 async function prefetchStatisticsPageData(): Promise<void> {
-  await queryClient.prefetchQuery(statsQueries.players(INITIAL_PLAYER_STATS_PARAMS));
+  await queryClient.query(statsQueries.players(INITIAL_PLAYER_STATS_PARAMS)).catch(() => undefined);
 }
 
 export function scheduleStatisticsPrefetch(

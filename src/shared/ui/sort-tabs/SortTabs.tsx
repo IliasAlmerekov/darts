@@ -41,7 +41,9 @@ function SortTabsComponent({
       <button
         type="button"
         className={clsx(styles.button, { [styles.active ?? ""]: value === "alphabetically" })}
-        onClick={() => handleChange("alphabetically")}
+        onClick={() => {
+          handleChange("alphabetically");
+        }}
         aria-pressed={value === "alphabetically"}
         aria-disabled={disabled}
         tabIndex={disabled ? -1 : 0}
@@ -71,7 +73,9 @@ function SortTabsComponent({
       <button
         type="button"
         className={clsx(styles.button, { [styles.active ?? ""]: value === "score" })}
-        onClick={() => handleChange("score")}
+        onClick={() => {
+          handleChange("score");
+        }}
         aria-pressed={value === "score"}
         aria-disabled={disabled}
         tabIndex={disabled ? -1 : 0}

@@ -51,7 +51,9 @@ function SettingsTabsComponent({
               key={option.id}
               type="button"
               className={clsx(styles.button, { [styles.buttonActive ?? ""]: isActive })}
-              onClick={() => onChange(option.id)}
+              onClick={() => {
+                onChange(option.id);
+              }}
               aria-pressed={isActive}
               disabled={disabled}
             >

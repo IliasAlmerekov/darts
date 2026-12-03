@@ -112,7 +112,7 @@ describe("parseThrowValue", () => {
 
   describe("error handling", () => {
     it("should throw error for invalid input", () => {
-      expect(() => parseThrowValue("Xabc")).toThrowError(ApiError);
+      expect(() => parseThrowValue("Xabc")).toThrow(ApiError);
       expect(() => parseThrowValue("Xabc")).toThrow("Invalid throw value: Xabc");
     });
 
@@ -136,12 +136,12 @@ describe("parseThrowValue", () => {
     });
 
     it("should throw error for empty string after modifier", () => {
-      expect(() => parseThrowValue("D")).toThrowError(ApiError);
+      expect(() => parseThrowValue("D")).toThrow(ApiError);
       expect(() => parseThrowValue("D")).toThrow("Invalid throw value: D");
     });
 
     it("should throw error for non-numeric value after modifier", () => {
-      expect(() => parseThrowValue("Tabc")).toThrowError(ApiError);
+      expect(() => parseThrowValue("Tabc")).toThrow(ApiError);
       expect(() => parseThrowValue("Tabc")).toThrow("Invalid throw value: Tabc");
     });
 

@@ -70,7 +70,7 @@ const leafSchema: v.GenericSchema<unknown, ClientLogValue> = v.union([
 
 // Each parse gets its own schema, so the set of visited objects starts empty.
 function createClientLogValueSchema(): v.GenericSchema<unknown, ClientLogValue> {
-  const visited = new WeakSet<object>();
+  const visited = new WeakSet();
 
   const valueSchema: v.GenericSchema<unknown, ClientLogValue> = v.lazy((input) => {
     if (!v.is(nonNullObjectSchema, input)) {

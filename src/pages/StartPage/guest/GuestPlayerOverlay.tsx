@@ -88,7 +88,9 @@ function GuestPlayerOverlay({
             className={styles.input}
             type="text"
             value={username}
-            onChange={(event) => onUsernameChange(event.target.value)}
+            onChange={(event) => {
+              onUsernameChange(event.target.value);
+            }}
             aria-describedby={errorId}
           />
           {error ? (

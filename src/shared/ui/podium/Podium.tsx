@@ -31,7 +31,7 @@ function Podium({ userMap }: PodiumProps): React.JSX.Element {
           })}
           rounds={item.rounds}
           name={item.name}
-          placement={index + PODIUM_PLACEMENT_OFFSET + "."}
+          placement={`${index + PODIUM_PLACEMENT_OFFSET}.`}
           threeDartAverage={item.threeDartAverage}
           isWinner={index === PODIUM_FIRST_PLACE_INDEX}
         />

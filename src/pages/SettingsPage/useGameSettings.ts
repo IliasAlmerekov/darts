@@ -98,7 +98,10 @@ export function useGameSettings(): UseGameSettingsResult {
         return;
       }
 
-      const syncPendingSaves = (): void => setPendingSaveGameIds(new Set(pendingGameIds));
+      const syncPendingSaves = (): void => {
+        setPendingSaveGameIds(new Set(pendingGameIds));
+      };
+
       pendingGameIds.add(gameId);
       syncPendingSaves();
       setSaveError(null);

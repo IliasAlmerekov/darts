@@ -192,7 +192,9 @@ async function request<TSchema extends ResponseSchema>(
   const controller = new AbortController();
   const externalSignal = rest.signal;
 
-  const abortFromExternal = (): void => controller.abort(externalSignal?.reason);
+  const abortFromExternal = (): void => {
+    controller.abort(externalSignal?.reason);
+  };
 
   if (externalSignal?.aborted) {
     controller.abort(externalSignal.reason);
@@ -200,7 +202,9 @@ async function request<TSchema extends ResponseSchema>(
     externalSignal?.addEventListener("abort", abortFromExternal, { once: true });
   }
 
-  const timeoutId = window.setTimeout(() => controller.abort(TIMEOUT_REASON), timeoutDuration);
+  const timeoutId = window.setTimeout(() => {
+    controller.abort(TIMEOUT_REASON);
+  }, timeoutDuration);
 
   const fetchConfig: RequestInit = {
     method,
@@ -287,29 +291,31 @@ type MethodConfig<TSchema extends ResponseSchema> = Omit<
 
 export const apiClient = {
   request,
-  get: <TSchema extends ResponseSchema>(endpoint: string, config: MethodConfig<TSchema>) =>
-    request(endpoint, { ...config, method: "GET" }),
+  get: <TSchema extends ResponseSchema>(
+    endpoint: string,
+    config: MethodConfig<TSchema>,
+  ): Promise<v.InferOutput<TSchema>> => request(endpoint, { ...config, method: "GET" }),
 
   post: <TSchema extends ResponseSchema>(
     endpoint: string,
     body: RequestBody | undefined,
     config: MethodConfig<TSchema>,
-  ) => request(endpoint, { ...config, method: "POST", body }),
+  ): Promise<v.InferOutput<TSchema>> => request(endpoint, { ...config, method: "POST", body }),
 
   put: <TSchema extends ResponseSchema>(
     endpoint: string,
     body: RequestBody | undefined,
     config: MethodConfig<TSchema>,
-  ) => request(endpoint, { ...config, method: "PUT", body }),
+  ): Promise<v.InferOutput<TSchema>> => request(endpoint, { ...config, method: "PUT", body }),
 
   patch: <TSchema extends ResponseSchema>(
     endpoint: string,
     body: RequestBody | undefined,
     config: MethodConfig<TSchema>,
-  ) => request(endpoint, { ...config, method: "PATCH", body }),
+  ): Promise<v.InferOutput<TSchema>> => request(endpoint, { ...config, method: "PATCH", body }),
 
   delete: <TSchema extends ResponseSchema>(
     endpoint: string,
     config: Omit<ValidatedApiRequestConfig<TSchema>, "method">,
-  ) => request(endpoint, { ...config, method: "DELETE" }),
+  ): Promise<v.InferOutput<TSchema>> => request(endpoint, { ...config, method: "DELETE" }),
 };

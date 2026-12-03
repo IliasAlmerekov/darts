@@ -111,9 +111,7 @@ function statValue(name: string): HTMLElement {
 }
 
 function pointTitles(chart: HTMLElement): string[] {
-  return Array.from(chart.querySelectorAll("circle > title")).map(
-    (title) => title.textContent ?? "",
-  );
+  return Array.from(chart.querySelectorAll("circle > title")).map((title) => title.textContent);
 }
 
 /** The decorative images in the card's identity block: the avatar or its fallback icon. */

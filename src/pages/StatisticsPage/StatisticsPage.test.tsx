@@ -57,7 +57,7 @@ async function givenStats({
         })),
       },
     });
-    await queryClient.fetchQuery(statsQueries.players(INITIAL_PLAYER_STATS_PARAMS));
+    await queryClient.query(statsQueries.players(INITIAL_PLAYER_STATS_PARAMS));
   }
 
   if (loading) {
@@ -227,9 +227,7 @@ describe("StatisticsPage", () => {
         items: [{ playerId: 3, name: "Carol", scoreAverage: 62.1, gamesPlayed: 8 }],
       },
     });
-    await queryClient.fetchQuery(
-      statsQueries.players({ limit: 10, offset: 10, sortParam: "name:asc" }),
-    );
+    await queryClient.query(statsQueries.players({ limit: 10, offset: 10, sortParam: "name:asc" }));
 
     renderPage();
 

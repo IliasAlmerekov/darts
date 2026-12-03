@@ -61,7 +61,7 @@ export async function fetchTabletGame(request: Request): Promise<TabletGameRespo
   request.signal.addEventListener("abort", cancelOnAbort, { once: true });
 
   try {
-    return await queryClient.fetchQuery(gameQueries.tablet());
+    return await queryClient.query(gameQueries.tablet());
   } catch {
     return null;
   } finally {

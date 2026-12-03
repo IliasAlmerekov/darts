@@ -189,9 +189,9 @@ describe("gameStateNormalizer", () => {
 
       const normalized = normalizeGameData(gameData);
 
-      expect(normalized?.activePlayerId).toBe(1);
-      expect(normalized?.players[0]?.isActive).toBe(true);
-      expect(normalized?.players[1]?.isActive).toBe(false);
+      expect(normalized.activePlayerId).toBe(1);
+      expect(normalized.players[0]?.isActive).toBe(true);
+      expect(normalized.players[1]?.isActive).toBe(false);
     });
 
     it("should reconcile conflicting activePlayerId with the only active player flag when active markers disagree", () => {
@@ -218,9 +218,9 @@ describe("gameStateNormalizer", () => {
 
       const normalized = normalizeGameData(gameData);
 
-      expect(normalized?.activePlayerId).toBe(2);
-      expect(normalized?.players[0]?.isActive).toBe(false);
-      expect(normalized?.players[1]?.isActive).toBe(true);
+      expect(normalized.activePlayerId).toBe(2);
+      expect(normalized.players[0]?.isActive).toBe(false);
+      expect(normalized.players[1]?.isActive).toBe(true);
     });
 
     it("should fill winnerId for finished game when winner can be derived", () => {
@@ -250,7 +250,7 @@ describe("gameStateNormalizer", () => {
         ],
       };
 
-      expect(normalizeGameData(gameData)?.winnerId).toBe(1);
+      expect(normalizeGameData(gameData).winnerId).toBe(1);
     });
   });
 });

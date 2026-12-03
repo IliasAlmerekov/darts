@@ -60,7 +60,9 @@ function KeyboardComponent({ onThrow, disabled }: KeyboardProps): React.JSX.Elem
     <div className={styles.keyboard}>
       {btnValues.flat().map((btn) => (
         <NumberButton
-          handleClick={() => handleButtonClick(btn)}
+          handleClick={() => {
+            handleButtonClick(btn);
+          }}
           value={btn}
           key={String(btn)}
           isActive={(doubleNext && btn === "Double") || (tripleNext && btn === "Triple")}

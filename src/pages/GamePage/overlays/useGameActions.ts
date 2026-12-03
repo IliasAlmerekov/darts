@@ -13,6 +13,7 @@ import { toUserErrorMessage } from "@/lib/error/error-to-user-message";
 import { ROUTES } from "@/lib/router/routes";
 import { resetRoomStore, setInvitation } from "@/shared/store";
 import { isApiErrorCode } from "@/lib/error/api-error-code";
+import { isAborted } from "@/lib/abort";
 
 interface GameSettingsFormValues {
   doubleOut: boolean;
@@ -176,7 +177,7 @@ export function useGameExitFlow({
       setPageError(null);
       await abortGame(gameId);
 
-      if (controller.signal.aborted) {
+      if (isAborted(controller.signal)) {
         // The page left this game while the abort ran: no rematch, no navigation.
         releaseExitLock();
 
@@ -187,7 +188,7 @@ export function useGameExitFlow({
 
       const rematch = await createRematchGame(gameId);
 
-      if (controller.signal.aborted) {
+      if (isAborted(controller.signal)) {
         releaseExitLock();
 
         return;
@@ -204,7 +205,7 @@ export function useGameExitFlow({
         isApiErrorCode(error, "GAME_ABORT_NOT_ALLOWED") &&
         (await isGameFinished(gameId, controller.signal));
 
-      if (controller.signal.aborted) {
+      if (isAborted(controller.signal)) {
         // The page left this game. Release only this call's lock: a later game's stays.
         releaseExitLock();
 

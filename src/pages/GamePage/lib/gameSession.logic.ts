@@ -447,9 +447,17 @@ export function createGameSession(options: Options): GameSessionController {
   let finishError: string | null = null;
   let disposed = false;
 
+  // Read through a function: an await can run dispose(), and TypeScript would keep
+  // the narrowing of `disposed` from a check before the await.
+  function isDisposed(): boolean {
+    return disposed;
+  }
+
   function notify(): void {
     if (!disposed) {
-      listeners.forEach((listener) => listener());
+      listeners.forEach((listener) => {
+        listener();
+      });
     }
   }
 
@@ -662,14 +670,14 @@ export function createGameSession(options: Options): GameSessionController {
     try {
       const summary = await transport.finishGame(gameId, controller.signal);
 
-      if (disposed) {
+      if (isDisposed()) {
         return;
       }
 
       onFinished(summary);
       commit(markGameFinished(state));
     } catch (caught) {
-      if (disposed) {
+      if (isDisposed()) {
         return;
       }
 

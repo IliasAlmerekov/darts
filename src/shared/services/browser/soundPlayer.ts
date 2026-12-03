@@ -69,7 +69,9 @@ const soundEnabledListeners = new Set<() => void>();
 
 function updateSoundEnabled(enabled: boolean): void {
   soundEnabled = enabled;
-  soundEnabledListeners.forEach((listener) => listener());
+  soundEnabledListeners.forEach((listener) => {
+    listener();
+  });
 }
 
 // A game open in another tab of the same tablet follows the choice made on Settings.
@@ -268,10 +270,6 @@ export function playSound(soundType: SoundType): void {
   unlockSounds();
 
   const config = SOUND_CONFIGS[soundType];
-
-  if (!config) {
-    return;
-  }
 
   try {
     const audio = takePooledAudio(soundType, config);

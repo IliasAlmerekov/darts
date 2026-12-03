@@ -154,6 +154,82 @@ export default [
     },
   },
   {
+    // The rules of typescript-eslint strictTypeChecked that the blocks above do not enable,
+    // plus explicit module boundary types (#548). prefer-nullish-coalescing (stylistic preset)
+    // stays off: || on strings and booleans here is deliberate, e.g. alt={alt || "Delete"}
+    // falls back on "" and aria-disabled={disabled || undefined} drops the attribute on false.
+    files: ["**/*.ts", "**/*.tsx"],
+    rules: {
+      "@typescript-eslint/explicit-module-boundary-types": "error",
+      "@typescript-eslint/no-array-delete": "error",
+      // FormData.get() types a text field as string | File. The login and registration forms have
+      // no file input, so String(formData.get(name) ?? "") never meets a File.
+      "@typescript-eslint/no-base-to-string": [
+        "error",
+        { ignoredTypeNames: ["Error", "RegExp", "URL", "URLSearchParams", "File"] },
+      ],
+      "@typescript-eslint/no-confusing-void-expression": "error",
+      "@typescript-eslint/no-deprecated": "error",
+      "@typescript-eslint/no-duplicate-type-constituents": "error",
+      "@typescript-eslint/no-dynamic-delete": "error",
+      "@typescript-eslint/no-extraneous-class": "error",
+      "@typescript-eslint/no-for-in-array": "error",
+      "@typescript-eslint/no-generated-empty-object-type": "error",
+      "@typescript-eslint/no-invalid-void-type": "error",
+      "@typescript-eslint/no-meaningless-void-operator": "error",
+      "@typescript-eslint/no-mixed-enums": "error",
+      "@typescript-eslint/no-non-null-asserted-nullish-coalescing": "error",
+      "@typescript-eslint/no-redundant-type-constituents": "error",
+      "@typescript-eslint/no-unnecessary-boolean-literal-compare": "error",
+      "@typescript-eslint/no-unnecessary-condition": "error",
+      "@typescript-eslint/no-unnecessary-template-expression": "error",
+      "@typescript-eslint/no-unnecessary-type-arguments": "error",
+      "@typescript-eslint/no-unnecessary-type-conversion": "error",
+      "@typescript-eslint/no-unnecessary-type-parameters": "error",
+      "@typescript-eslint/no-unsafe-class-instance-assignment": "error",
+      "@typescript-eslint/no-unsafe-enum-assignment": "error",
+      "@typescript-eslint/no-unsafe-enum-comparison": "error",
+      "@typescript-eslint/no-unsafe-unary-minus": "error",
+      "@typescript-eslint/no-useless-constructor": "error",
+      "@typescript-eslint/no-useless-default-assignment": "error",
+      "@typescript-eslint/prefer-literal-enum-member": "error",
+      "@typescript-eslint/prefer-reduce-type-parameter": "error",
+      "@typescript-eslint/prefer-return-this-type": "error",
+      "@typescript-eslint/related-getter-setter-pairs": "error",
+      "@typescript-eslint/require-await": "error",
+      "@typescript-eslint/restrict-plus-operands": [
+        "error",
+        {
+          allowAny: false,
+          allowBoolean: false,
+          allowNullish: false,
+          allowNumberAndString: false,
+          allowRegExp: false,
+        },
+      ],
+      // Default options: numbers and booleans stay allowed in template strings.
+      "@typescript-eslint/restrict-template-expressions": "error",
+      "@typescript-eslint/unified-signatures": "error",
+    },
+  },
+  {
+    // A query factory returns queryOptions(), whose inferred type brands the query key with the
+    // data type that useQuery and getQueryData read. A written return type would only repeat it.
+    files: ["src/shared/query/*.queries.ts"],
+    rules: { "@typescript-eslint/explicit-module-boundary-types": "off" },
+  },
+  {
+    // Copying the invite link falls back to execCommand("copy") where navigator.clipboard is
+    // missing: browsers expose the Clipboard API only in secure contexts (HTTPS or localhost).
+    files: ["src/pages/StartPage/qr-code/QRCode.{tsx,test.tsx}"],
+    rules: {
+      "@typescript-eslint/no-deprecated": [
+        "error",
+        { allow: [{ from: "lib", name: "execCommand" }] },
+      ],
+    },
+  },
+  {
     // Cloudflare's test override, widened to the test-only helpers listed in testing.md:
     // mocks and fixtures are built from loosely typed values.
     files: [
@@ -173,6 +249,17 @@ export default [
       "@typescript-eslint/unbound-method": "off",
       // typescript.md allows isolated assertions when a test builds a mock.
       "@typescript-eslint/no-unsafe-type-assertion": "off",
+      // Tests pass void-returning calls as arrow shorthand to act(), waitFor() and expect().
+      "@typescript-eslint/no-confusing-void-expression": "off",
+      // Mock signatures and Playwright fixtures use void as a type argument
+      // (vi.fn<() => Promise<JsonValue | void>>, an auto fixture typed void).
+      "@typescript-eslint/no-invalid-void-type": "off",
+      // Mock implementations stay async without an await so they return a promise like the real code.
+      "@typescript-eslint/require-await": "off",
+      // A fake class keeps the constructor signature of the browser class it replaces.
+      "@typescript-eslint/no-useless-constructor": "off",
+      // Tests parse recorded request bodies, which the stubs type as a loose BodyInit.
+      "@typescript-eslint/no-base-to-string": "off",
     },
   },
   {

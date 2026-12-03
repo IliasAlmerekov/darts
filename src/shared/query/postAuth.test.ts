@@ -284,7 +284,7 @@ describe("post-auth", () => {
             answerSessionCheck = resolve;
           }),
       );
-      const sessionCheck = queryClient.prefetchQuery(authQueries.me());
+      const sessionCheck = queryClient.query(authQueries.me()).catch(() => undefined);
       const user = buildAnswer(JOINED_PLAYER);
 
       await acceptAuthenticatedUser(user);

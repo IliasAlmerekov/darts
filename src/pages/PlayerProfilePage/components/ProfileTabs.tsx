@@ -127,7 +127,9 @@ export function ProfileTabList({
             aria-selected={isSelected}
             aria-controls={panelId(idPrefix, item)}
             tabIndex={isSelected ? 0 : -1}
-            onClick={() => onSelectTab(item)}
+            onClick={() => {
+              onSelectTab(item);
+            }}
             onKeyDown={handleKeyDown}
           >
             {PROFILE_TAB_LABELS[item]}

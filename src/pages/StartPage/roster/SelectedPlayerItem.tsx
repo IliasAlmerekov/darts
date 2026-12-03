@@ -60,7 +60,7 @@ function SelectedPlayerItem({ ...props }: Props): React.JSX.Element {
         >
           <img src={moveIcon} alt="Move icon" className={styles.moveIcon} draggable={false} />
         </button>
-        <div className={styles.playerName}>{props?.name}</div>
+        <div className={styles.playerName}>{props.name}</div>
       </div>
       <button
         type="button"

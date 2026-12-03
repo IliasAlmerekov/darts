@@ -1,7 +1,7 @@
 import type { GameThrowsResponse } from "@/shared/api/game";
 
 export function deriveActivePlayerId(data: GameThrowsResponse): number | null {
-  const activePlayers = data.players.filter((player) => player.isActive === true);
+  const activePlayers = data.players.filter((player) => player.isActive);
 
   if (activePlayers.length === 1 && activePlayers[0]?.id !== data.activePlayerId) {
     return activePlayers[0]?.id ?? null;
@@ -18,8 +18,8 @@ export function deriveActivePlayerId(data: GameThrowsResponse): number | null {
   }
 
   const playersWithCurrentThrows = data.players.filter((player) => {
-    const currentRoundThrowCount = player.currentRoundThrows?.length ?? 0;
-    const syncedThrowCount = Math.max(currentRoundThrowCount, player.throwsInCurrentRound ?? 0);
+    const currentRoundThrowCount = player.currentRoundThrows.length;
+    const syncedThrowCount = Math.max(currentRoundThrowCount, player.throwsInCurrentRound);
 
     return syncedThrowCount > 0;
   });
@@ -82,7 +82,7 @@ export function deriveWinnerId(data: GameThrowsResponse): number | null {
     return aliveByScore[0]?.id ?? null;
   }
 
-  const activePlayers = data.players.filter((player) => player.isActive === true);
+  const activePlayers = data.players.filter((player) => player.isActive);
 
   if (activePlayers.length === 1) {
     return activePlayers[0]?.id ?? null;

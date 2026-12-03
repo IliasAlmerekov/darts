@@ -190,9 +190,10 @@ Rules:
 - React Router 7 loaders fetch route data (`startPageLoader`, `tabletGameLoader`,
   `gameDetailLoader`, `gameSummaryLoader`, `gamesOverviewLoader`, `publicProfileLoader`). New
   page-level data fetches go through a loader, not `useEffect` after mount. The loader fills the query cache with
-  `queryClient.ensureQueryData(...)` and the page reads the same key with `useQuery`
+  `queryClient.query({ ...builder, staleTime: "static" })` and the page reads the same key
+  with `useQuery`
   ([ADR 0001](../adr/0001-tanstack-query-for-server-reads.md)). The tablet game is the
-  exception: its loaders call `fetchQuery` to read it fresh
+  exception: its loaders call `queryClient.query(builder)` to read it fresh
   ([ADR 0004](../adr/0004-tablet-game-from-server.md)). Data whose key changes
   inside the page, such as pagination, uses `useQuery` alone. So does data that
   depends on no route param and must show its own loading state before the first answer,

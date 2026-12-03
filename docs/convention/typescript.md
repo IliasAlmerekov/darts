@@ -37,9 +37,14 @@ how code is written:
 
 ## Required
 
-- All exported functions have explicit return types.
+- All exported functions have explicit return types. The query factories in
+  `src/shared/query/*.queries.ts` are the exception: `queryOptions()` infers the typed key.
 - All exported components return `React.JSX.Element` / `React.JSX.Element | null`.
 - Async inner functions (including in `useEffect`) have explicit return types.
+- Do not guard against a value the types rule out (`x ?? []` on a schema field with a
+  default, `?.` on a non-null value). After an `await`, read a flag that another callback can
+  change through a function (`isAborted(signal)` from `@/lib/abort`, `isDisposed()`):
+  TypeScript keeps the narrowing from before the `await`.
 
 ## `as` casts -- when allowed
 
@@ -109,3 +114,8 @@ spreads, `Reflect.get` and `Reflect.apply`, a filter and a map over the same arr
 names with `shape`. Each message names the fix.
 `require-readable-spacing` wants a blank line around functions, types, multi-line
 declarations, blocks and control statements; `eslint --fix` inserts it.
+The `typescript-eslint` `strictTypeChecked` rules run as errors as well, plus
+`explicit-module-boundary-types`. Among them: `no-unnecessary-condition` rejects checks the
+types make dead, `no-deprecated` rejects deprecated APIs, `no-confusing-void-expression` wants
+braces around an arrow that returns a void call, and `restrict-plus-operands` rejects
+`number + string`. `eslint.config.mjs` notes each exception next to it.
