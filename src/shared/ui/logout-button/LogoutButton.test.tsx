@@ -5,6 +5,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createFetchStub } from "@/test/fetchStub";
 import { createMockResponse } from "@/shared/api/test-utils";
 import { $currentGameId, setCurrentGameId } from "@/shared/store";
+import { $invitation, setInvitation, GAME_ID_STORAGE_KEY } from "@/shared/store/game-session";
+import { $gameData, acceptGame } from "@/shared/store/game-state";
+import { queryClient } from "@/shared/query/queryClient";
+import { buildGameThrowsResponse } from "@/shared/types/game.test-support";
 import { clientLogger } from "@/shared/services/browser/clientLogger";
 import { ROUTES } from "@/lib/router/routes";
 import { LogoutButton } from "./index";
@@ -85,6 +89,9 @@ describe("LogoutButton", () => {
   });
 
   it("clears the client session before it opens the login page when logout succeeds", async () => {
+    setInvitation({ gameId: 42, invitationLink: "/invite/42" });
+    acceptGame(buildGameThrowsResponse());
+    queryClient.setQueryData(["session-test"], 1);
     const router = renderOnJoinedPage();
     const pathnamesAtClear: string[] = [];
 
@@ -98,6 +105,10 @@ describe("LogoutButton", () => {
 
     expect(await screen.findByText("Login form")).toBeTruthy();
     expect(pathnamesAtClear).toEqual([ROUTES.joined]);
+    expect($invitation.get()).toBeNull();
+    expect($gameData.get()).toBeNull();
+    expect(window.sessionStorage.getItem(GAME_ID_STORAGE_KEY)).toBeNull();
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
     unsubscribe();
   });
 

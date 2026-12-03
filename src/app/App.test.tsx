@@ -251,6 +251,7 @@ describe("App routing", () => {
     await triggerUnauthorizedHandler();
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
     expect(window.location.pathname).toBe("/");
+    expect(window.history.state?.usr).toEqual({ from: "/start" });
   });
   it("should render the 404 page when the current route is unknown", async () => {
     window.history.pushState({}, "", "/unknown-route");

@@ -73,13 +73,10 @@ function renderGamePage(initialEntry: string): ReturnType<typeof render> {
   );
 }
 
-let originalEventSource: typeof globalThis.EventSource | undefined;
 let originalScrollIntoView: typeof HTMLElement.prototype.scrollIntoView | undefined;
 
 beforeAll(() => {
-  originalEventSource = globalThis.EventSource;
   originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
-  vi.stubGlobal("EventSource", FakeEventSource);
   HTMLElement.prototype.scrollIntoView = vi.fn();
 });
 
@@ -89,14 +86,6 @@ afterAll(() => {
   } else {
     Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
   }
-
-  if (originalEventSource !== undefined) {
-    vi.stubGlobal("EventSource", originalEventSource);
-
-    return;
-  }
-
-  Reflect.deleteProperty(globalThis, "EventSource");
 });
 
 describe("GamePage", () => {
@@ -104,6 +93,7 @@ describe("GamePage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     FakeEventSource.instances = [];
+    vi.stubGlobal("EventSource", FakeEventSource);
     window.sessionStorage.clear();
     gameStore.resetGameStore();
     roomStore.resetRoomStore();

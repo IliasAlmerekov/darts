@@ -871,6 +871,15 @@ describe("PlayerProfilePage", () => {
     expect(within(alert).getByText("Something went wrong. Please try again.")).toBeTruthy();
   });
 
+  it("shows the fallback message for a plain Error", async () => {
+    vi.spyOn(playerApi, "getPlayerProfile").mockRejectedValueOnce(new Error("boom"));
+
+    renderPage();
+
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByText("Something went wrong. Please try again.")).toBeTruthy();
+  });
+
   it("asks for the profile again on every visit", async () => {
     const router = renderPage();
     await within(statValue("Games played")).findByText("18");
