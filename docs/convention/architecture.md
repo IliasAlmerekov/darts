@@ -117,7 +117,7 @@ The API layer has a **two-level public surface**:
   `setUnauthorizedHandler`, `clearUnauthorizedHandler`, `ApiError`, `ForbiddenError`,
   `NetworkError`, `UnauthorizedError`, `TimeoutError`, and re-exports every domain module.
   It does not export `apiClient`.
-- `@/shared/api/<domain>` (`auth`, `game`, `room`, `statistics`, `player`) is the per-domain
+- `@/shared/api/<domain>` (`auth`, `game`, `room`, `statistics`, `player`, `clientLogs`) is the per-domain
   public surface. Pages and other shared code import resource calls and DTO types from
   these modules: `import { getGameThrows } from "@/shared/api/game"`. `throws.ts` and
   `rematch.ts` are internal files behind `@/shared/api/game`, not domain modules; `game.ts`
