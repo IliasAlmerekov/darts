@@ -254,7 +254,7 @@ describe("useGameSummaryPage", () => {
     expect(result.current.error).toBeNull();
     expect(result.current.leaving).toBe(false);
     act(() => {
-      vi.advanceTimersByTime(2_000);
+      vi.advanceTimersByTime(2000);
     });
     expect(navigate).not.toHaveBeenCalled();
     expect(router.state.location.pathname).toBe("/summary/43");
@@ -292,7 +292,7 @@ describe("useGameSummaryPage", () => {
     expect(result.current.error).toBeNull();
     expect(result.current.leaving).toBe(false);
     act(() => {
-      vi.advanceTimersByTime(2_000);
+      vi.advanceTimersByTime(2000);
     });
     expect(navigate).not.toHaveBeenCalled();
     expect(router.state.location.pathname).toBe("/summary/43");
@@ -456,7 +456,7 @@ describe("useGameSummaryPage", () => {
     expect(result.current.leaving).toBe(false);
     expect(result.current.isActionPending).toBe(false);
     act(() => {
-      vi.advanceTimersByTime(2_000);
+      vi.advanceTimersByTime(2000);
     });
     expect(navigate).not.toHaveBeenCalled();
     expect(router.state.location.pathname).toBe("/summary/42");

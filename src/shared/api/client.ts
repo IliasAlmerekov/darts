@@ -153,7 +153,7 @@ function readRetryAfterSeconds(response: Response): number | undefined {
     return undefined;
   }
 
-  const seconds = parseInt(value, 10);
+  const seconds = Number.parseInt(value, 10);
 
   // A long digit string parses to an imprecise number or Infinity.
   return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : undefined;

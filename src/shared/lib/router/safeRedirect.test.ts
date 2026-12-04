@@ -5,12 +5,13 @@ import { resolveSafeRedirect } from "./safeRedirect";
 const FALLBACK = "/start";
 
 describe("resolveSafeRedirect", () => {
-  it.each(["/\\evil.example", "/\\/evil.example", "/start/\\evil.example"])(
-    "falls back when the path %s contains a backslash",
-    (redirect) => {
-      expect(resolveSafeRedirect(redirect, FALLBACK)).toBe(FALLBACK);
-    },
-  );
+  it.each([
+    String.raw`/\evil.example`,
+    String.raw`/\/evil.example`,
+    String.raw`/start/\evil.example`,
+  ])("falls back when the path %s contains a backslash", (redirect) => {
+    expect(resolveSafeRedirect(redirect, FALLBACK)).toBe(FALLBACK);
+  });
 
   it.each(["/\t/evil.example", "/\n/evil.example", "/\r/evil.example", "/start\u0000"])(
     "falls back when the path %j contains a control character",

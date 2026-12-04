@@ -31,17 +31,17 @@ const OUTER_SINGLE = [TREBLE_OUTER + SPOT_MARGIN, DOUBLE_INNER - SPOT_MARGIN] as
  * over all 32 bits.
  */
 export function hash(text: string): number {
-  let value = 0x811c9dc5;
+  let value = 0x81_1c_9d_c5;
 
   for (let index = 0; index < text.length; index += 1) {
     value ^= text.charCodeAt(index);
-    value = Math.imul(value, 0x01000193);
+    value = Math.imul(value, 0x01_00_01_93);
   }
 
   value ^= value >>> 16;
-  value = Math.imul(value, 0x85ebca6b);
+  value = Math.imul(value, 0x85_eb_ca_6b);
   value ^= value >>> 13;
-  value = Math.imul(value, 0xc2b2ae35);
+  value = Math.imul(value, 0xc2_b2_ae_35);
   value ^= value >>> 16;
 
   return value >>> 0;

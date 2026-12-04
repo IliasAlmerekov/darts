@@ -34,7 +34,7 @@ function QRCode({ invitationLink, gameId, isLobbyFull, children }: QRCodeProps):
       } else {
         const tempInput = document.createElement("input");
         tempInput.value = invitationLink;
-        document.body.appendChild(tempInput);
+        document.body.append(tempInput);
         tempInput.select();
         const copied = document.execCommand("copy");
         document.body.removeChild(tempInput);

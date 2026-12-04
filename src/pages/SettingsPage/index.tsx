@@ -17,6 +17,10 @@ const SOUND_OPTIONS = [
   { label: "Off", id: "off" },
 ] as const;
 
+function selectSound(id: string | number): void {
+  setSoundEnabled(id === "on");
+}
+
 function SettingsPage(): React.JSX.Element {
   const {
     selectedGameMode,
@@ -30,10 +34,6 @@ function SettingsPage(): React.JSX.Element {
   } = useGameSettings();
 
   const soundOn = useSyncExternalStore(subscribeSoundEnabled, isSoundEnabled);
-
-  const selectSound = (id: string | number): void => {
-    setSoundEnabled(id === "on");
-  };
 
   const errorStateClassProps =
     styles.settingsError !== undefined ? { className: styles.settingsError } : {};

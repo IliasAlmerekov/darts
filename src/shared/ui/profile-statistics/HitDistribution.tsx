@@ -284,7 +284,7 @@ export function HitDistribution({
                 <span className={styles.topFieldTrack} aria-hidden="true">
                   <span
                     className={styles.topFieldBar}
-                    style={{ width: `${Math.round((hits / leaderHits) * 10000) / 100}%` }}
+                    style={{ width: `${Math.round((hits / leaderHits) * 10_000) / 100}%` }}
                   />
                 </span>
               </li>

@@ -4,6 +4,7 @@ import tseslint from "typescript-eslint";
 import reactPlugin from "eslint-plugin-react";
 import reactHooks from "eslint-plugin-react-hooks";
 import jsxA11y from "eslint-plugin-jsx-a11y";
+import unicorn from "eslint-plugin-unicorn";
 import conventions from "./eslint/conventions.mjs";
 import antiSlop from "./eslint/anti-slop/index.ts";
 
@@ -179,6 +180,48 @@ export default [
     },
   },
   {
+    // The unicorn rules of @nkzw/oxlint-config 4.1.0, plus prefer-set-has from
+    // @cloudflare/oxlint-config (#558). eslint-plugin-unicorn 66 and later need ESLint 10.
+    files: ["**/*.ts", "**/*.tsx"],
+    plugins: { unicorn },
+    rules: {
+      // anti-slop/no-unknown-parameters allows an unknown parameter only when it is named cause.
+      "unicorn/catch-error-name": ["error", { ignore: ["^cause$"] }],
+      "unicorn/consistent-empty-array-spread": "error",
+      "unicorn/consistent-function-scoping": "error",
+      "unicorn/no-abusive-eslint-disable": "error",
+      "unicorn/no-array-fill-with-reference-type": "error",
+      "unicorn/no-hex-escape": "error",
+      "unicorn/no-invalid-fetch-options": "error",
+      "unicorn/no-invalid-remove-event-listener": "error",
+      "unicorn/no-magic-array-flat-depth": "error",
+      "unicorn/no-typeof-undefined": "error",
+      "unicorn/no-unnecessary-slice-end": "error",
+      "unicorn/no-useless-promise-resolve-reject": "error",
+      "unicorn/no-useless-spread": "error",
+      "unicorn/numeric-separators-style": "error",
+      "unicorn/prefer-array-flat-map": "error",
+      "unicorn/prefer-array-index-of": "error",
+      "unicorn/prefer-array-some": "error",
+      "unicorn/prefer-at": "error",
+      "unicorn/prefer-dom-node-append": "error",
+      "unicorn/prefer-import-meta-properties": "error",
+      "unicorn/prefer-native-coercion-functions": "error",
+      "unicorn/prefer-node-protocol": "error",
+      "unicorn/prefer-number-properties": "error",
+      "unicorn/prefer-optional-catch-binding": "error",
+      "unicorn/prefer-set-has": "error",
+      "unicorn/prefer-set-size": "error",
+      "unicorn/prefer-single-call": "error",
+      "unicorn/prefer-string-raw": "error",
+      "unicorn/prefer-string-replace-all": "error",
+      "unicorn/prefer-string-slice": "error",
+      "unicorn/prefer-structured-clone": "error",
+      "unicorn/prefer-top-level-await": "error",
+      "unicorn/text-encoding-identifier-case": "error",
+    },
+  },
+  {
     // The rules of typescript-eslint strictTypeChecked that the blocks above do not enable,
     // plus explicit module boundary types (#548). prefer-nullish-coalescing (stylistic preset)
     // stays off: || on strings and booleans here is deliberate, e.g. alt={alt || "Delete"}
@@ -285,6 +328,9 @@ export default [
       "@typescript-eslint/no-useless-constructor": "off",
       // Tests parse recorded request bodies, which the stubs type as a loose BodyInit.
       "@typescript-eslint/no-base-to-string": "off",
+      // A test keeps its throwing component, no-op callback or response helper next to the
+      // assertions that use it, instead of at the top of a long file.
+      "unicorn/consistent-function-scoping": "off",
     },
   },
   {

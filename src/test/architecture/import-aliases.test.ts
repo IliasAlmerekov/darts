@@ -32,7 +32,7 @@ describe("import aliases — TICKET-10: удаление alias @/store", () => {
     let viteConfig: string;
 
     beforeAll(() => {
-      viteConfig = fs.readFileSync(path.join(ROOT, "vite.config.mts"), "utf-8");
+      viteConfig = fs.readFileSync(path.join(ROOT, "vite.config.mts"), "utf8");
     });
 
     it("should not contain @/store alias key", () => {
@@ -48,9 +48,9 @@ describe("import aliases — TICKET-10: удаление alias @/store", () => {
     let paths: Array<string> = [];
 
     beforeAll(() => {
-      const raw = fs.readFileSync(path.join(ROOT, "tsconfig.json"), "utf-8");
+      const raw = fs.readFileSync(path.join(ROOT, "tsconfig.json"), "utf8");
       // Strip single-line (// ...) and block (/* ... */) comments before parsing
-      const stripped = raw.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*/g, "");
+      const stripped = raw.replaceAll(/\/\*[\s\S]*?\*\//g, "").replaceAll(/\/\/.*/g, "");
       const tsconfig = v.parse(tsconfigSchema, JSON.parse(stripped));
       paths = Object.keys(tsconfig.compilerOptions?.paths ?? {});
     });
@@ -78,7 +78,7 @@ describe("import aliases — TICKET-10: удаление alias @/store", () => {
       const dynamicImportRe = /\bimport\s*\(\s*['"]@\/store/;
 
       const violators = files.filter((file) => {
-        const content = fs.readFileSync(file, "utf-8");
+        const content = fs.readFileSync(file, "utf8");
 
         return staticImportRe.test(content) || dynamicImportRe.test(content);
       });

@@ -123,5 +123,5 @@ describe("checkout suggestion", () => {
         }
       }
     }
-  }, 30000);
+  }, 30_000);
 });

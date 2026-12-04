@@ -426,7 +426,7 @@ describe("registerUser", () => {
   });
 
   it("logs an off-origin redirect without the URL and still resolves with the user", async () => {
-    const response = { ...registrationExample, redirect: "/\\evil.example" };
+    const response = { ...registrationExample, redirect: String.raw`/\evil.example` };
     vi.spyOn(apiClient, "post").mockImplementationOnce(respondWith(response));
 
     await expect(registerUser(registration)).resolves.toEqual(response);
