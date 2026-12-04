@@ -50,17 +50,12 @@ let fetchStub: ReturnType<typeof createFetchStub>;
 
 type Router = ReturnType<typeof createMemoryRouter>;
 
-// The query client of the last renderPage call, which settleProfile waits on.
-let currentClient: QueryClient | null = null;
-
-/** Waits in `act` until the profile and auth requests of the last renderPage call answered. */
-async function settleProfile(): Promise<void> {
-  if (currentClient !== null) {
-    await settleQueries(currentClient);
-  }
+interface MountedPage {
+  router: Router;
+  client: QueryClient;
 }
 
-function renderPage(search = "", cachedProfile?: PlayerProfileResponse): Router {
+function mountPage(search: string, cachedProfile: PlayerProfileResponse | undefined): MountedPage {
   const router = createMemoryRouter(
     [
       { path: ROUTES.login, element: <p>Login form</p> },
@@ -72,7 +67,6 @@ function renderPage(search = "", cachedProfile?: PlayerProfileResponse): Router 
   );
 
   const client = createQueryClient();
-  currentClient = client;
   client.setQueryData(authQueries.me().queryKey, initialUser);
 
   if (cachedProfile !== undefined) {
@@ -84,6 +78,17 @@ function renderPage(search = "", cachedProfile?: PlayerProfileResponse): Router 
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+
+  return { router, client };
+}
+
+function renderPage(search = "", cachedProfile?: PlayerProfileResponse): Router {
+  return mountPage(search, cachedProfile).router;
+}
+
+async function renderSettledPage(): Promise<Router> {
+  const { router, client } = mountPage("", undefined);
+  await settleQueries(client);
 
   return router;
 }
@@ -182,7 +187,6 @@ function dotsInField(field: HitDot["field"]): Element[] {
 
 describe("PlayerProfilePage", () => {
   beforeEach(() => {
-    currentClient = null;
     vi.restoreAllMocks();
     profileResponse
       .mockReset()
@@ -237,8 +241,7 @@ describe("PlayerProfilePage", () => {
   });
 
   it("shows the player's name and the stats from the profile request", async () => {
-    renderPage();
-    await settleProfile();
+    await renderSettledPage();
 
     expect(screen.getByRole("heading", { level: 1, name: "Player Profile" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Alice" })).toBeTruthy();
@@ -509,8 +512,7 @@ describe("PlayerProfilePage", () => {
       }),
     );
 
-    renderPage();
-    await settleProfile();
+    await renderSettledPage();
 
     expect(
       await screen.findByRole("group", { name: "Dartboard heatmap of all games" }),
@@ -683,8 +685,7 @@ describe("PlayerProfilePage", () => {
   });
 
   it("keeps an out rule without games selectable, with an empty board", async () => {
-    renderPage();
-    await settleProfile();
+    await renderSettledPage();
     await screen.findByRole("group", { name: "Dartboard heatmap of all games" });
 
     fireEvent.click(
@@ -701,8 +702,7 @@ describe("PlayerProfilePage", () => {
   });
 
   it("opens a sector's card on click, with the hits of the selected games", async () => {
-    renderPage();
-    await settleProfile();
+    await renderSettledPage();
     await screen.findByRole("group", { name: "Dartboard heatmap of all games" });
 
     const sector = screen.getByRole("button", { name: "Sector 20" });
@@ -911,8 +911,7 @@ describe("PlayerProfilePage", () => {
 
   it("opens the login page when the player logs out", async () => {
     logoutResponse.mockResolvedValueOnce(undefined);
-    const router = renderPage();
-    await settleProfile();
+    const router = await renderSettledPage();
 
     fireEvent.click(screen.getByRole("button", { name: "Log out" }));
     await settleRouter(router, ROUTES.login);

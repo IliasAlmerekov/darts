@@ -11,6 +11,7 @@ src/test/fetchStub.ts               # strict fetch stub, response setup, and req
 src/test/QueryClientWrapper.tsx     # render/renderHook wrapper with a fresh query client per mount
 src/test/settleRouter.ts            # settleRouter(): wait in act() until a memory router's loaders finish
 src/test/settleQueries.ts           # settleQueries(): wait in act() until a query client has no request in flight
+src/test/settleWhen.ts              # settleWhen(): wait in act() until a condition holds, for a store with no settle helper
 src/test/failOnConsole.ts           # Vitest setup: a test that logs console.error or console.warn fails
 src/test/architecture/              # repo-wide checks (import aliases, ESLint/Stylelint config, clientLogger adoption)
 src/test/playwright/                # Playwright helper logic that needs unit tests (credentials, live preflight)

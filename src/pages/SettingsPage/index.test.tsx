@@ -17,7 +17,6 @@ import { ApiError } from "@/shared/api";
 import * as gameApi from "@/shared/api/game";
 import * as soundPlayer from "@/shared/services/browser/soundPlayer";
 import { createFetchStub } from "@/test/fetchStub";
-import { settleQueries } from "@/test/settleQueries";
 import { createMockResponse } from "@/shared/api/test-utils";
 import { gameQueries } from "@/shared/query/game.queries";
 import { queryClient } from "@/shared/query/queryClient";
@@ -311,7 +310,6 @@ describe("SettingsPage", () => {
     });
 
     renderSettingsPage("/settings/42");
-    await settleQueries(testQueryClient);
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Double-out" }).getAttribute("aria-pressed")).toBe(

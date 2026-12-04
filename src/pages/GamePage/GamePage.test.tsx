@@ -9,6 +9,7 @@ import * as gameStore from "@/shared/store/game-state";
 import { $gameData } from "@/shared/store";
 import * as roomStore from "@/shared/store/game-session";
 import { QueryClientWrapper } from "@/test/QueryClientWrapper";
+import { settleWhen } from "@/test/settleWhen";
 import GamePage from ".";
 import { createFetchStub } from "@/test/fetchStub";
 
@@ -74,27 +75,10 @@ function renderGamePage(initialEntry: string): ReturnType<typeof render> {
   );
 }
 
-/**
- * Waits inside `act` until the page has loaded game `id` into the game store. Leaving `act`
- * renders the game right away, so a query after it does not race a slow render (#552).
- */
 async function settleGameLoad(id: number): Promise<void> {
-  await act(
-    () =>
-      new Promise<void>((resolve) => {
-        if ($gameData.get()?.id === id) {
-          resolve();
-
-          return;
-        }
-
-        const unsubscribe = $gameData.listen((game) => {
-          if (game?.id === id) {
-            unsubscribe();
-            resolve();
-          }
-        });
-      }),
+  await settleWhen(
+    () => $gameData.get()?.id === id,
+    (onChange) => $gameData.listen(onChange),
   );
 }
 

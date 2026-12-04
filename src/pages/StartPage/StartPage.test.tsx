@@ -42,31 +42,26 @@ class MockAudio {
 // Helpers
 // ---------------------------------------------------------------------------
 
-// The query client of the last renderStartPage call, which findSeat waits on.
-let currentClient: QueryClient | null = null;
-
-/** Waits in `act` until the lobby players answered, then finds the seat of `name` (#552). */
-async function findSeat(name: string): Promise<HTMLElement> {
-  if (currentClient !== null) {
-    await settleQueries(currentClient);
-  }
+async function findSeat(client: QueryClient, name: string): Promise<HTMLElement> {
+  await settleQueries(client);
 
   return screen.findByText(name);
 }
 
-function renderStartPage(path: string): void {
+function renderStartPage(path: string): QueryClient {
   const router = createMemoryRouter([{ path: "/start/:id?", element: <StartPage /> }], {
     initialEntries: [path],
   });
 
   const client = createQueryClient();
-  currentClient = client;
 
   render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+
+  return client;
 }
 
 // ---------------------------------------------------------------------------
@@ -75,7 +70,6 @@ function renderStartPage(path: string): void {
 
 describe("StartPage", () => {
   beforeEach(() => {
-    currentClient = null;
     vi.clearAllMocks();
     FakeEventSource.last = null;
     sessionStorage.clear();
@@ -134,9 +128,9 @@ describe("StartPage", () => {
       }),
     );
 
-    renderStartPage("/start/1");
+    const client = renderStartPage("/start/1");
 
-    await findSeat("Player 10");
+    await findSeat(client, "Player 10");
 
     expect(screen.getByRole("button", { name: "Play as a guest" })).toHaveProperty(
       "disabled",
@@ -293,14 +287,14 @@ describe("StartPage", () => {
     // getGameSettings never resolves — keeps component in "starting" state
     getGameSettingsResponse.mockReturnValue(new Promise(() => {}));
 
-    renderStartPage("/start/1");
+    const client = renderStartPage("/start/1");
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Start" })).toBeTruthy();
     });
 
     // Wait for players to load (so start is enabled)
-    await findSeat("Player 2");
+    await findSeat(client, "Player 2");
     expect(screen.getByRole("button", { name: "Start" })).toHaveProperty("disabled", false);
 
     await act(async () => {
@@ -320,8 +314,8 @@ describe("StartPage", () => {
       }),
     );
 
-    renderStartPage("/start/1");
+    const client = renderStartPage("/start/1");
 
-    await findSeat("Alex");
+    await findSeat(client, "Alex");
   });
 });

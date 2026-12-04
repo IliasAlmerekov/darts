@@ -20,10 +20,6 @@ import {
 import { createFetchStub } from "@/test/fetchStub";
 import { FakeEventSource } from "@/test/FakeEventSource";
 import { settleRouter } from "@/test/settleRouter";
-// The pages these tests open, which App imports lazily, and the Waiting room, which App's route
-// warm-up imports 300 ms after mounting. Importing them here loads their module graphs while
-// Vitest collects the file, without a timeout. A test that imported a page first spent up to
-// 1.4 s of its 5000 ms timeout on it on an idle host, and ran out under load (#552).
 import "@/pages/JoinedGamePage";
 import "@/pages/LoginPage";
 import "@/pages/RegisterPage";
@@ -275,7 +271,6 @@ describe("App routing", () => {
   });
   it("should build its own router when none is given", () => {
     window.history.pushState({}, "", "/unknown-route");
-    // The not found route has no loader and no lazy page, so the first render shows it.
     render(<App />);
     expect(screen.getByRole("heading", { name: "Page not found" })).toBeTruthy();
   });
