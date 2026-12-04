@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createFetchStub } from "@/test/fetchStub";
 import { queryClient } from "@/shared/query/queryClient";
+import { gameQueries } from "@/shared/query/game.queries";
 import { makeLoaderArgs } from "@/test/loaderArgs";
 import { fetchTabletGame, tabletGameLoader } from "./tabletGameLoader";
 
@@ -74,5 +75,23 @@ describe("tabletGameLoader", () => {
     }
 
     expect(result.headers.get("Location")).toBe("/settings/7");
+  });
+});
+
+describe("fetchTabletGame after the clock stepped back", () => {
+  it("should read the tablet game again instead of returning the cached one", async () => {
+    queryClient.setQueryData(gameQueries.tablet().queryKey, {
+      game: null,
+      lastFinishedGameId: 5,
+    });
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() - 2_000);
+    fetchStub.respond("GET", "/api/tablet/game", {
+      body: { game: { id: 7, status: "started" }, lastFinishedGameId: 5 },
+    });
+
+    const read = await fetchTabletGame(routeRequest("/game/7", new AbortController()));
+
+    expect(fetchStub.requests).toHaveLength(1);
+    expect(read?.game).toEqual({ id: 7, status: "started" });
   });
 });
