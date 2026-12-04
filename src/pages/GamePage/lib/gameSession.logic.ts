@@ -713,7 +713,7 @@ export function createGameSession(options: Options): GameSessionController {
     commit(applySessionSettings(state, settings));
   }
 
-  // Only `offline` reloads by itself; retry() moves it to `reloading`, so a second event waits.
+  // Only `offline` reloads by itself; retry() moves it to `reloading`, so a second event is ignored.
   function handleOnline(): void {
     if (state.recovery === "offline") {
       retry();

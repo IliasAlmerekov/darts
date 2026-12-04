@@ -206,6 +206,7 @@ it("reloads once when the browser comes back online while offline", async () => 
   context.onlineTarget.dispatchEvent(new Event("online"));
   await flush();
   expect(countLoads(context)).toBe(3);
+  // The reload succeeded; the "not saved" notice of the rejected throw stays until the next tap.
   expect(session.getView().status).toBe("failed");
   expect(session.getView().canThrow).toBe(true);
   session.dispose();
