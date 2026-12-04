@@ -77,14 +77,22 @@ function createRateLimiter(now: () => Date): (entry: ClientLogRemoteEntry) => bo
   };
 }
 
+/** Cuts `text` to `maxLength` UTF-16 units without leaving half of a surrogate pair. */
+function cutText(text: string, maxLength: number): string {
+  const head = text.slice(0, maxLength);
+
+  // A lone high surrogate makes the backend's JSON decoder reject the whole body.
+  return /[\uD800-\uDBFF]$/.test(head) ? head.slice(0, -1) : head;
+}
+
 function cutError(error: SerializedClientLogError): SerializedClientLogError {
   const cut: SerializedClientLogError = {
-    name: error.name.slice(0, MAX_LENGTH.errorName),
-    message: error.message.slice(0, MAX_LENGTH.errorMessage),
+    name: cutText(error.name, MAX_LENGTH.errorName),
+    message: cutText(error.message, MAX_LENGTH.errorMessage),
   };
 
   if (error.stack !== undefined) {
-    cut.stack = error.stack.slice(0, MAX_LENGTH.errorStack);
+    cut.stack = cutText(error.stack, MAX_LENGTH.errorStack);
   }
 
   return cut;
@@ -96,10 +104,10 @@ function buildPayload(
 ): ClientLogPayload {
   const payload: ClientLogPayload = {
     level: entry.level,
-    event: entry.event.slice(0, MAX_LENGTH.event),
+    event: cutText(entry.event, MAX_LENGTH.event),
     occurredAt: options.now().toISOString(),
-    path: options.currentPath().slice(0, MAX_LENGTH.path),
-    release: options.release.slice(0, MAX_LENGTH.release),
+    path: cutText(options.currentPath(), MAX_LENGTH.path),
+    release: cutText(options.release, MAX_LENGTH.release),
   };
 
   if (entry.context !== undefined) {
@@ -113,11 +121,18 @@ function buildPayload(
   return payload;
 }
 
-/** The JSON body, without `context` when the whole entry would exceed the backend limit. */
+function fitsBackendLimit(body: string): boolean {
+  return new TextEncoder().encode(body).length <= MAX_BODY_BYTES;
+}
+
+/**
+ * The JSON body. Over the backend limit it drops `context`, and if a multibyte stack still
+ * keeps it over, the stack as well: the backend drops a larger body without telling.
+ */
 function serializePayload(payload: ClientLogPayload): string {
   const body = JSON.stringify(payload);
 
-  if (new TextEncoder().encode(body).length <= MAX_BODY_BYTES) {
+  if (fitsBackendLimit(body)) {
     return body;
   }
 
@@ -125,7 +140,17 @@ function serializePayload(payload: ClientLogPayload): string {
 
   delete withoutContext.context;
 
-  return JSON.stringify(withoutContext);
+  const bodyWithoutContext = JSON.stringify(withoutContext);
+
+  if (fitsBackendLimit(bodyWithoutContext) || withoutContext.error === undefined) {
+    return bodyWithoutContext;
+  }
+
+  const errorWithoutStack = { ...withoutContext.error };
+
+  delete errorWithoutStack.stack;
+
+  return JSON.stringify({ ...withoutContext, error: errorWithoutStack });
 }
 
 /**
@@ -149,7 +174,7 @@ export function createClientLogRemoteSink(
 }
 
 /** The build's release: the short commit SHA, or `dev` for a build without one. */
-function buildRelease(): string {
+function currentRelease(): string {
   const release = import.meta.env.VITE_RELEASE?.trim();
 
   return release === undefined || release === "" ? "dev" : release;
@@ -158,7 +183,7 @@ function buildRelease(): string {
 /** The remote sink of the running app, on the browser's own transport, clock and location. */
 export function createBrowserClientLogRemoteSink(): ClientLogRemoteSink {
   return createClientLogRemoteSink({
-    release: buildRelease(),
+    release: currentRelease(),
     now: () => new Date(),
     currentPath: () => window.location.pathname,
   });

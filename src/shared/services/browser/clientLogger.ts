@@ -136,7 +136,7 @@ function emitClientLog(
   event: string,
   details?: ClientLogDetails,
 ): void {
-  const { sink, remoteSink } = sinks;
+  const { consoleSink, remoteSink } = sinks;
   const entry: ClientLogEntry = {};
 
   if (details?.context !== undefined) {
@@ -147,19 +147,21 @@ function emitClientLog(
     entry.error = serializeClientLogError(details.error);
   }
 
-  remoteSink?.({ level, event, ...entry });
-
   if (Object.keys(entry).length === 0) {
-    sink[level](`[client:${level}] ${event}`);
-
-    return;
+    consoleSink[level](`[client:${level}] ${event}`);
+  } else {
+    consoleSink[level](`[client:${level}] ${event}`, entry);
   }
 
-  sink[level](`[client:${level}] ${event}`, entry);
+  try {
+    remoteSink?.({ level, event, ...entry });
+  } catch {
+    // The console has the entry already; a failing remote sink must not log, or it loops.
+  }
 }
 
 interface ClientLogSinks {
-  sink: ClientLogSink;
+  consoleSink: ClientLogSink;
   remoteSink: ClientLogRemoteSink | undefined;
 }
 
@@ -171,7 +173,7 @@ export function createClientLogger(
   sink: ClientLogSink = console,
   remoteSink?: ClientLogRemoteSink,
 ): ClientLogger {
-  const sinks: ClientLogSinks = { sink, remoteSink };
+  const sinks: ClientLogSinks = { consoleSink: sink, remoteSink };
 
   return {
     warn: (event: string, details?: ClientLogDetails): void => {

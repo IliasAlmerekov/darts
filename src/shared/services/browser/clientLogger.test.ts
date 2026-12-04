@@ -283,4 +283,18 @@ describe("createClientLogger with a remote sink", () => {
     expect(sendBeacon).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it("still writes the console line when the remote sink throws", () => {
+    const consoleSink = { warn: vi.fn(), error: vi.fn() };
+
+    const logger = createClientLogger(consoleSink, () => {
+      throw new Error("sink failed");
+    });
+
+    expect(() => {
+      logger.error("window.error");
+    }).not.toThrow();
+    expect(consoleSink.error).toHaveBeenCalledWith("[client:error] window.error");
+    expect(consoleSink.warn).not.toHaveBeenCalled();
+  });
 });

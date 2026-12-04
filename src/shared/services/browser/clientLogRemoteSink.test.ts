@@ -212,4 +212,40 @@ describe("client log remote sink", () => {
       error: { name: "n".repeat(200), message: "m".repeat(2000) },
     });
   });
+
+  it("never cuts a field inside a surrogate pair", async () => {
+    const { beacons, transport } = createFakeTransport();
+    const { sink } = createSink(transport);
+
+    sink({ level: "warn", event: `${"e".repeat(199)}😀` });
+
+    const body = await (beacons[0]?.body.text() ?? "");
+
+    expect(body).not.toMatch(/\\ud83d/i);
+    expect(JSON.parse(body)).toMatchObject({ event: "e".repeat(199) });
+  });
+
+  it("drops the stack too when a multibyte stack alone exceeds 16 KB", async () => {
+    const { beacons, transport } = createFakeTransport();
+    const { sink } = createSink(transport);
+
+    sink({
+      level: "error",
+      event: "window.error",
+      context: { note: "x" },
+      error: { name: "Error", message: "boom", stack: "€".repeat(20_000) },
+    });
+
+    const body = beacons[0]?.body;
+
+    expect(body?.size).toBeLessThanOrEqual(16 * 1024);
+    expect(JSON.parse(await (body?.text() ?? ""))).toEqual({
+      level: "error",
+      event: "window.error",
+      occurredAt: "2026-12-04T10:15:00.000Z",
+      path: "/game/42",
+      release: "a1b2c3d",
+      error: { name: "Error", message: "boom" },
+    });
+  });
 });
