@@ -19,7 +19,7 @@ interface ProfileHistoryRow {
   summary: string;
   /** The game's three-dart average with two decimals, such as `45.30`. */
   average: string;
-  participants: ProfileParticipant[];
+  participants: Array<ProfileParticipant>;
 }
 
 export interface ScoringTrendPoint {
@@ -65,14 +65,14 @@ export interface ProfileStatistics {
   hitDistributions: Record<HitDistributionFilter, ProfileStats["hitDistribution"]>;
   /** `name` reads in a sentence: `segment 20`, or `Bull`. */
   mostHitSegment: { segment: string; name: string; share: string } | null;
-  favoriteDoubles: FavoriteDouble[];
-  highestFinish: { score: string; darts: string; throws: FinishDart[] } | null;
+  favoriteDoubles: Array<FavoriteDouble>;
+  highestFinish: { score: string; darts: string; throws: Array<FinishDart> } | null;
 }
 
 /** The Player profile as the page shows it. */
 export interface PlayerProfile extends ProfileStatistics {
-  history: ProfileHistoryRow[];
-  scoringTrend: ScoringTrendPoint[];
+  history: Array<ProfileHistoryRow>;
+  scoringTrend: Array<ScoringTrendPoint>;
   /** The Registration month, such as `Feb 2026`, or null without a valid Registration date. */
   memberSince: string | null;
 }
@@ -176,7 +176,7 @@ function formatThreeDartAverage(roundAverage: number): string {
   return roundAverage.toFixed(2);
 }
 
-function joinParts(parts: (string | null)[]): string {
+function joinParts(parts: Array<string | null>): string {
   return parts.filter((part): part is string => part !== null).join(" · ");
 }
 

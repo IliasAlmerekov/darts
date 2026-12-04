@@ -48,7 +48,7 @@ test.describe("Pre-create game settings", () => {
       tripleOut: false,
     });
 
-    const settingsRequests: string[] = [];
+    const settingsRequests: Array<string> = [];
     page.on("request", (request) => {
       if (
         request.method() === "GET" &&

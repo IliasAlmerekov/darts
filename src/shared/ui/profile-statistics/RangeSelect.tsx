@@ -9,7 +9,7 @@ interface RangeSelectOption<Value extends string> {
 
 interface RangeSelectProps<Value extends string> {
   label: string;
-  options: readonly RangeSelectOption<Value>[];
+  options: ReadonlyArray<RangeSelectOption<Value>>;
   value: Value;
   onSelect?: (value: Value) => void;
 }

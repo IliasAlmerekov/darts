@@ -19,7 +19,7 @@ type AudioInstance = {
 
 type AudioConstructor = new (src?: string) => AudioInstance;
 
-const audioInstances: AudioInstance[] = [];
+const audioInstances: Array<AudioInstance> = [];
 
 function createAudioMock(options?: {
   playImplementation?: () => Promise<void>;
@@ -298,7 +298,7 @@ describe("soundPlayer", () => {
     const { isSoundEnabled, setSoundEnabled, subscribeSoundEnabled } =
       await loadSoundPlayerModule();
 
-    const seen: boolean[] = [];
+    const seen: Array<boolean> = [];
     const unsubscribe = subscribeSoundEnabled(() => seen.push(isSoundEnabled()));
 
     setSoundEnabled(false);

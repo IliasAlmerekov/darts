@@ -13,7 +13,7 @@ interface PlayerProfileGameBody {
   placement: number | null;
   roundAverage: number;
   participantsCount: number;
-  participants: PlayerProfileParticipantBody[];
+  participants: Array<PlayerProfileParticipantBody>;
 }
 
 interface PlayerProfileStatsBody {
@@ -24,20 +24,20 @@ interface PlayerProfileStatsBody {
   checkoutRate: number | null;
   checkoutHits: number;
   checkoutAttempts: number;
-  hitDistribution: { field: string; hits: number }[];
+  hitDistribution: Array<{ field: string; hits: number }>;
   hitDistributionByOutRule: Record<
     "singleout" | "doubleout" | "tripleout",
-    { field: string; hits: number }[]
+    Array<{ field: string; hits: number }>
   >;
   mostHitSegment: { segment: string; hits: number; share: number } | null;
-  favoriteDoubles: { double: string; hits: number; attempts: number; hitRate: number }[];
-  highestFinish: { score: number; darts: number; throws: string[] } | null;
+  favoriteDoubles: Array<{ double: string; hits: number; attempts: number; hitRate: number }>;
+  highestFinish: { score: number; darts: number; throws: Array<string> } | null;
 }
 
 /** Body of `GET /api/player/profile`. */
 interface PlayerProfileBody {
   stats: PlayerProfileStatsBody;
-  recentGames: PlayerProfileGameBody[];
+  recentGames: Array<PlayerProfileGameBody>;
   registeredAt: string | null;
 }
 

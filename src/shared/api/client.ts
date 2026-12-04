@@ -159,7 +159,7 @@ function readRetryAfterSeconds(response: Response): number | undefined {
   return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : undefined;
 }
 
-function isAcceptedStatus(status: number, acceptedStatuses?: number[]): boolean {
+function isAcceptedStatus(status: number, acceptedStatuses?: Array<number>): boolean {
   return acceptedStatuses?.includes(status) ?? false;
 }
 

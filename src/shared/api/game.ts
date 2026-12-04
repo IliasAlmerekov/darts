@@ -123,7 +123,7 @@ export interface FinishedPlayerResponse {
   roundAverage: number;
 }
 
-export type GameSummaryResponse = FinishedPlayerResponse[];
+export type GameSummaryResponse = Array<FinishedPlayerResponse>;
 
 function toFinishedPlayer(
   item: v.InferOutput<typeof gameSummaryEnvelopeSchema>["finishedPlayers"][number],

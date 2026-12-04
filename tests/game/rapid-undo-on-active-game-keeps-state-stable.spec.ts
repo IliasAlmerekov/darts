@@ -12,7 +12,7 @@ type PlayerThrow = {
 
 type RoundHistory = {
   round?: number;
-  throws: PlayerThrow[];
+  throws: Array<PlayerThrow>;
 };
 
 type MockPlayer = {
@@ -24,8 +24,8 @@ type MockPlayer = {
   isGuest: boolean;
   position: number | null;
   throwsInCurrentRound: number;
-  currentRoundThrows: PlayerThrow[];
-  roundHistory: RoundHistory[];
+  currentRoundThrows: Array<PlayerThrow>;
+  roundHistory: Array<RoundHistory>;
 };
 
 type MockGameState = {
@@ -34,7 +34,7 @@ type MockGameState = {
   currentRound: number;
   activePlayerId: number;
   currentThrowCount: number;
-  players: MockPlayer[];
+  players: Array<MockPlayer>;
   winnerId: number | null;
   settings: {
     startScore: number;
@@ -149,7 +149,7 @@ const openGame = async (page: Page, gameId = 1): Promise<void> => {
 
 test.describe("Undo Race Condition on Game Page", () => {
   test("Rapid Undo on active game should not corrupt state", async ({ page }) => {
-    const consoleMessages: string[] = [];
+    const consoleMessages: Array<string> = [];
     page.on("console", (message) => {
       consoleMessages.push(message.text());
     });

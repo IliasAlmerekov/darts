@@ -14,7 +14,7 @@ test.describe("Lobby roster stream", () => {
   test("keeps the last valid roster through malformed players events", async ({ page }) => {
     await mockLobbyApi(page);
 
-    const invalidPayloadLogs: string[] = [];
+    const invalidPayloadLogs: Array<string> = [];
     page.on("console", (message) => {
       if (message.text().includes(INVALID_PAYLOAD_LOG)) {
         invalidPayloadLogs.push(message.text());

@@ -5,7 +5,7 @@ export interface Seat {
 }
 
 /** Orders players by position. Players without a position go last. */
-export function sortRoster(players: readonly Seat[]): Seat[] {
+export function sortRoster(players: ReadonlyArray<Seat>): Array<Seat> {
   return [...players].sort(
     (a, b) => (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER),
   );
@@ -13,13 +13,13 @@ export function sortRoster(players: readonly Seat[]): Seat[] {
 
 /** Maps server players to seats in position order. */
 export function toRoster(
-  players: readonly {
+  players: ReadonlyArray<{
     id: number;
     name?: string | null | undefined;
     username?: string | null | undefined;
     position?: number | null | undefined;
-  }[],
-): Seat[] {
+  }>,
+): Array<Seat> {
   return sortRoster(
     players.map((player) => ({
       id: player.id,

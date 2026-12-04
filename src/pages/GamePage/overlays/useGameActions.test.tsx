@@ -290,7 +290,7 @@ describe("useGameExitFlow", () => {
       rematchResponse.mockReturnValue(rematch.promise);
       const { navigate, result } = renderExitFlow();
 
-      let calls: Promise<void>[] = [];
+      let calls: Array<Promise<void>> = [];
       await act(async () => {
         calls = [result.current.handleExitGame(), result.current.handleExitGame()];
         await Promise.resolve();

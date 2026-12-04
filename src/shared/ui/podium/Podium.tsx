@@ -10,7 +10,7 @@ const PODIUM_THIRD_PLACE_INDEX = 2;
 const PODIUM_PLACEMENT_OFFSET = 1;
 
 interface PodiumProps {
-  userMap?: StandingsEntry[];
+  userMap?: Array<StandingsEntry>;
 }
 
 function Podium({ userMap }: PodiumProps): React.JSX.Element {

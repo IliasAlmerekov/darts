@@ -59,7 +59,7 @@ function gated(name: string): React.JSX.Element {
 let currentRouter: ReturnType<typeof createMemoryRouter> | null = null;
 
 // Mirrors the admin routes in App.tsx with stub pages.
-function renderAdminRoutes(entries: string[]): ReturnType<typeof createMemoryRouter> {
+function renderAdminRoutes(entries: Array<string>): ReturnType<typeof createMemoryRouter> {
   const router = createMemoryRouter(
     [
       {

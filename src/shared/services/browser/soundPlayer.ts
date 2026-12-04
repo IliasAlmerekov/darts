@@ -119,7 +119,7 @@ export function setSoundEnabled(enabled: boolean): void {
 const AUDIO_POOL_SIZE = 3;
 
 interface AudioPool {
-  elements: HTMLAudioElement[];
+  elements: Array<HTMLAudioElement>;
   plays: number;
 }
 

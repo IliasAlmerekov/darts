@@ -22,7 +22,7 @@ const SecondThrowingRoute = (): React.JSX.Element => {
   throw secondCrash;
 };
 
-const routeCrashLogs = (): unknown[] =>
+const routeCrashLogs = (): Array<unknown> =>
   vi
     .mocked(clientLogger.error)
     .mock.calls.filter(([event]) => event === "route_error_boundary_crash")

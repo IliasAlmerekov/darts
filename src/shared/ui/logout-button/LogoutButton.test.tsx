@@ -93,7 +93,7 @@ describe("LogoutButton", () => {
     acceptGame(buildGameThrowsResponse());
     queryClient.setQueryData(["session-test"], 1);
     const router = renderOnJoinedPage();
-    const pathnamesAtClear: string[] = [];
+    const pathnamesAtClear: Array<string> = [];
 
     const unsubscribe = $currentGameId.subscribe((gameId) => {
       if (gameId === null) {

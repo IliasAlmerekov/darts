@@ -21,7 +21,7 @@ function waitForPositionsRequest(page: Page): Promise<Request> {
   );
 }
 
-function playerIdsByPosition(request: Request): number[] {
+function playerIdsByPosition(request: Request): Array<number> {
   // Throws when an entry has no numeric playerId and position.
   const { positions } = v.parse(positionsRequestSchema, request.postDataJSON());
 

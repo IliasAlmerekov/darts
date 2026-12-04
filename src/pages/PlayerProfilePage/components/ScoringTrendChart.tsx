@@ -5,7 +5,7 @@ import { ProfileMessage } from "@/shared/ui/profile-statistics";
 import styles from "./ScoringTrendChart.module.css";
 
 interface ScoringTrendChartProps {
-  points: ScoringTrendPoint[];
+  points: Array<ScoringTrendPoint>;
   isLarge?: boolean;
 }
 
@@ -25,7 +25,7 @@ function round(value: number): number {
 }
 
 // The points' <title>s stay hidden inside role="img", so the label carries the trend itself.
-function describeTrend(points: ScoringTrendPoint[]): string {
+function describeTrend(points: Array<ScoringTrendPoint>): string {
   const first = points[0]?.roundAverage.toFixed(2);
   const last = points[points.length - 1]?.roundAverage.toFixed(2);
 

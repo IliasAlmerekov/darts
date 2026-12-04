@@ -32,7 +32,7 @@ const undoLastThrowResponse = vi.fn<() => Promise<UndoAckResponse>>();
 const updateGameSettingsResponse = vi.fn<() => Promise<gameApi.GameSettingsResponse>>();
 let recordThrowMock: ReturnType<typeof vi.spyOn>;
 let undoLastThrowMock: ReturnType<typeof vi.spyOn>;
-const playedSounds: string[] = [];
+const playedSounds: Array<string> = [];
 
 const GAME_ID = 4;
 

@@ -69,7 +69,7 @@ const REJECTED_PLAYER: PostAuthCase = {
   currentGameId: null,
 };
 
-const CASES: PostAuthCase[] = [
+const CASES: Array<PostAuthCase> = [
   JOINED_PLAYER,
   {
     name: "a player who joined a game replaces a stale stored game",

@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 const eslint = new ESLint({ overrideConfig: tseslint.configs.disableTypeChecked });
 
-async function ruleIds(code: string, filePath = "src/shared/lib/x.ts"): Promise<string[]> {
+async function ruleIds(code: string, filePath = "src/shared/lib/x.ts"): Promise<Array<string>> {
   const [result] = await eslint.lintText(code, { filePath });
 
   return result?.messages.map((message) => message.ruleId ?? "") ?? [];

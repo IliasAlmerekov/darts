@@ -4,9 +4,9 @@ export class FakeEventSource {
   static CONNECTING = 0 as const;
   static OPEN = 1 as const;
   static CLOSED = 2 as const;
-  static instances: FakeEventSource[] = [];
+  static instances: Array<FakeEventSource> = [];
   static last: FakeEventSource | null = null;
-  static urls: string[] = [];
+  static urls: Array<string> = [];
 
   onopen: (() => void) | null = null;
   onerror: (() => void) | null = null;

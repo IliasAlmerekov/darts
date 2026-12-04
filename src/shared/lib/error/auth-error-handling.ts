@@ -91,7 +91,7 @@ function readErrorCode(error: ApiError): string | null {
 }
 
 // A malformed violation is skipped; the valid ones still show.
-function readViolations(error: ApiError): Violation[] {
+function readViolations(error: ApiError): Array<Violation> {
   return (readApiErrorPayload(error).violations ?? []).flatMap((item) => {
     const result = v.safeParse(violationSchema, item);
 
@@ -121,7 +121,7 @@ function mapLoginRateLimitMessage(error: ApiError): string {
 }
 
 // The backend's `message` is for developers; the text comes from field and code only.
-function mapViolations(violations: Violation[]): string[] {
+function mapViolations(violations: Array<Violation>): Array<string> {
   const messages = new Set<string>();
 
   for (const { field, code } of violations) {

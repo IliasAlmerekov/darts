@@ -9,7 +9,7 @@ test.describe("Registration email domain", () => {
   test("sends an address on another domain and shows the backend's @db-n.com rule", async ({
     page,
   }) => {
-    const registerEmails: unknown[] = [];
+    const registerEmails: Array<unknown> = [];
     await page.route("**/api/register", async (route) => {
       registerEmails.push(route.request().postDataJSON()?.email);
       await route.fulfill({

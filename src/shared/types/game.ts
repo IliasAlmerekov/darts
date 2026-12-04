@@ -24,7 +24,7 @@ export interface WinnerPlayerProps {
   score: number;
   isActive: boolean;
   index: number;
-  rounds: Round[];
+  rounds: Array<Round>;
   isPlaying?: boolean;
   isBust?: boolean;
   throwCount?: number;
@@ -41,6 +41,6 @@ export interface FinishedGameProps {
 }
 
 export interface GameDataProps {
-  items: FinishedGameProps[];
+  items: Array<FinishedGameProps>;
   total: number;
 }

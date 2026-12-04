@@ -14,12 +14,12 @@ function board(): HTMLElement {
 }
 
 /** The hit dots, in a group assistive technology skips. */
-function hitDots(): Element[] {
+function hitDots(): Array<Element> {
   return Array.from(board().querySelectorAll('g[aria-hidden="true"] > circle'));
 }
 
 /** Identify fields from rendered coordinates, independently of the dot generator's order. */
-function dotsInField(field: HitDot["field"]): Element[] {
+function dotsInField(field: HitDot["field"]): Array<Element> {
   return hitDots().filter((dot) => {
     const x = Number(dot.getAttribute("cx"));
     const y = Number(dot.getAttribute("cy"));

@@ -57,7 +57,7 @@ test.describe("Public profile", () => {
         },
       }),
     );
-    const publicProfileReads: string[] = [];
+    const publicProfileReads: Array<string> = [];
     page.on("request", (request) => {
       if (new URL(request.url()).pathname === "/api/player/7/profile") {
         publicProfileReads.push(request.url());

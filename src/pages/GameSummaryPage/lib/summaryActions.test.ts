@@ -51,10 +51,10 @@ const undo = {
 const originalInvitation = { gameId: 42, invitationLink: "/invite/42" };
 const tablet = { game: { id: 50, status: "started" as const }, lastFinishedGameId: 42 };
 
-const rows: {
+const rows: Array<{
   action: SummaryAction;
   result: "success" | "conflict" | "error" | "start-failure";
-}[] = [
+}> = [
   ...(["undo", "rematch-start", "rematch"] as const).flatMap((action) =>
     (["success", "conflict", "error"] as const).map((result) => ({ action, result })),
   ),

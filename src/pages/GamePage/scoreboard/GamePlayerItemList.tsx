@@ -20,7 +20,7 @@ function isOnScreen(element: HTMLElement): boolean {
 }
 
 interface GamePlayerItemListProps {
-  userMap: WinnerPlayerProps[];
+  userMap: Array<WinnerPlayerProps>;
   round: number;
   mode?: GameMode;
   gameFinished?: boolean;

@@ -15,7 +15,7 @@ interface WarmUpScheduler {
 }
 
 // Warm up only the most common post-auth landing routes.
-export const selectiveRouteWarmUpTargets: readonly RouteWarmUpTarget[] = [
+export const selectiveRouteWarmUpTargets: ReadonlyArray<RouteWarmUpTarget> = [
   {
     id: "start",
     load: () => import("@/pages/StartPage/StartPage"),
@@ -27,7 +27,7 @@ export const selectiveRouteWarmUpTargets: readonly RouteWarmUpTarget[] = [
 ];
 
 export function warmUpSelectiveRoutes(
-  targets: readonly RouteWarmUpTarget[] = selectiveRouteWarmUpTargets,
+  targets: ReadonlyArray<RouteWarmUpTarget> = selectiveRouteWarmUpTargets,
 ): void {
   targets.forEach((target) => {
     void target.load();

@@ -47,7 +47,7 @@ function matchPath(pattern: RegExp): (url: URL) => boolean {
  * count plus one when no seat has a position. A reorder stores the positions the client
  * sends, so after one the next guest follows the client's 0-based order.
  */
-function nextPosition(players: LobbyPlayer[]): number {
+function nextPosition(players: Array<LobbyPlayer>): number {
   const positions = players.flatMap(({ position }) => (position === null ? [] : [position]));
 
   return positions.length > 0 ? Math.max(...positions) + 1 : players.length + 1;
@@ -63,7 +63,7 @@ function lastPathSegmentAsId(route: Route): number {
  * The tablet game is the room whose invitation the start page loaded last.
  */
 export async function mockLobbyApi(page: Page): Promise<void> {
-  const players: LobbyPlayer[] = [];
+  const players: Array<LobbyPlayer> = [];
   let settings: LobbySettings = { startScore: 301, doubleOut: false, tripleOut: false };
   let status: "lobby" | "started" = "lobby";
   let tabletGameId: number | null = null;

@@ -9,7 +9,7 @@ import { parseOffset } from "./lib/parseOffset";
 const GAMES_OVERVIEW_ERROR_MESSAGE = "Could not load games overview";
 
 interface UseGamesOverviewResult {
-  games: FinishedGameProps[];
+  games: Array<FinishedGameProps>;
   total: number;
   loading: boolean;
   error: string | null;

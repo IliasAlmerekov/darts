@@ -90,7 +90,7 @@ test.describe("Player profile", () => {
 
     await expect(dots).toHaveCount(55);
 
-    const opacities = (): Promise<number[]> =>
+    const opacities = (): Promise<Array<number>> =>
       dots.evaluateAll((circles) =>
         circles.map((circle) => Number(getComputedStyle(circle).fillOpacity)),
       );

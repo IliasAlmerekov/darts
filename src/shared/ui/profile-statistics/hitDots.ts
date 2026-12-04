@@ -174,7 +174,7 @@ function centreDot(field: "BULL" | "BULLSEYE", index: number): Point {
  * field always lands on the same spot, so more hits add dots and never move the ones already
  * drawn.
  */
-export function toHitDots(hitDistribution: HitDistribution): HitDot[] {
+export function toHitDots(hitDistribution: HitDistribution): Array<HitDot> {
   return hitDistribution.flatMap(({ field, hits }) =>
     Array.from({ length: Math.max(0, hits) }, (_, index) => ({
       field,

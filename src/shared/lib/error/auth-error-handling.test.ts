@@ -96,7 +96,7 @@ describe("mapAuthErrorMessage", () => {
 });
 
 describe("mapAuthErrorMessage violations", () => {
-  function validationFailed(violations: { field: string; code: string }[]): ApiError {
+  function validationFailed(violations: Array<{ field: string; code: string }>): ApiError {
     return new ApiError("REQUEST_VALIDATION_FAILED", {
       status: 422,
       data: {

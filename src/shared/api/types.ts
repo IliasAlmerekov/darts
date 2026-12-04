@@ -6,7 +6,7 @@ export type JsonValue =
   | number
   | boolean
   | null
-  | readonly JsonValue[]
+  | ReadonlyArray<JsonValue>
   | { readonly [key: string]: JsonValue | undefined };
 
 /** A request body: JSON, or a string, form or blob that fetch sends as is. */
@@ -28,6 +28,6 @@ export interface ApiRequestConfig extends Omit<
   signal?: AbortSignal | null | undefined;
   skipAuthRedirect?: boolean;
   timeoutMs?: number;
-  acceptedStatuses?: number[];
+  acceptedStatuses?: Array<number>;
   returnResponse?: boolean;
 }

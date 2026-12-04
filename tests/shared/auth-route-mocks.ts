@@ -22,7 +22,7 @@ export const MOCK_LOGIN_CREDENTIALS = {
 
 interface SessionResponse {
   success: true;
-  roles: string[];
+  roles: Array<string>;
   id: number;
   username: string;
   redirect: string;
@@ -155,7 +155,7 @@ type InvitationError =
 
 type RememberedPlayerSessionResponse = {
   success: true;
-  roles: string[];
+  roles: Array<string>;
   id: number;
   username: string;
   redirect: string;

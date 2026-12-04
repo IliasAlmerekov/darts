@@ -54,12 +54,12 @@ function mapThrowsToRound(throws: BackendRoundHistory["throws"]): UIRound {
   return round;
 }
 
-function mapRoundHistory(roundHistory: BackendRoundHistory[]): UIRound[] {
+function mapRoundHistory(roundHistory: Array<BackendRoundHistory>): Array<UIRound> {
   if (!Array.isArray(roundHistory)) {
     return [];
   }
 
-  const rounds: UIRound[] = [];
+  const rounds: Array<UIRound> = [];
 
   roundHistory.forEach((roundData, index) => {
     const throws = roundData.throws;
@@ -125,11 +125,14 @@ function mapPlayerToUI(
   };
 }
 
-export function mapPlayersToUI(players: BackendPlayer[], currentRoundNumber?: number): UIPlayer[] {
+export function mapPlayersToUI(
+  players: Array<BackendPlayer>,
+  currentRoundNumber?: number,
+): Array<UIPlayer> {
   return players.map((player, index) => mapPlayerToUI(player, index, currentRoundNumber));
 }
 
-export function getFinishedPlayers(players: UIPlayer[]): UIPlayer[] {
+export function getFinishedPlayers(players: Array<UIPlayer>): Array<UIPlayer> {
   return players
     .filter((p) => p.score === 0)
     .sort((a, b) => {

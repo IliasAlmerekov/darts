@@ -16,7 +16,7 @@ interface FetchRequest {
 
 interface FetchStub {
   fetch: (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
-  requests: FetchRequest[];
+  requests: Array<FetchRequest>;
   respond: (
     method: string,
     path: string,
@@ -26,9 +26,9 @@ interface FetchStub {
 }
 
 export function createFetchStub(): FetchStub {
-  const requests: FetchRequest[] = [];
+  const requests: Array<FetchRequest> = [];
   const responses = new Map<string, StubResponse | (() => Promise<Response>)>();
-  const unanswered: string[] = [];
+  const unanswered: Array<string> = [];
 
   function respond(
     method: string,

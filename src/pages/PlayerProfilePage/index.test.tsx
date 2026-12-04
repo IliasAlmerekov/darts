@@ -128,12 +128,12 @@ function statValue(name: string): HTMLElement {
   return screen.getByRole("group", { name });
 }
 
-function pointTitles(chart: HTMLElement): string[] {
+function pointTitles(chart: HTMLElement): Array<string> {
   return Array.from(chart.querySelectorAll("circle > title")).map((title) => title.textContent);
 }
 
 /** The decorative images in the card's identity block: the avatar or its fallback icon. */
-function avatarImages(): HTMLElement[] {
+function avatarImages(): Array<HTMLElement> {
   const card = screen.getByRole("region", { name: "Player stats" });
   const name = within(card).getByRole("heading", { level: 2 });
 
@@ -151,19 +151,19 @@ function block(name: string): HTMLElement {
 }
 
 /** The hit dots, one per hit in the order of `toHitDots`, in a group assistive technology skips. */
-function hitDots(): Element[] {
+function hitDots(): Array<Element> {
   return Array.from(
     block("Hit distribution").querySelectorAll('svg g[aria-hidden="true"] > circle'),
   );
 }
 
 /** The board fields filled with blue, in board order, when the board has too many hits for dots. */
-function heatFields(): Element[] {
+function heatFields(): Array<Element> {
   return Array.from(block("Hit distribution").querySelectorAll("svg [data-field]"));
 }
 
 /** Identify fields from rendered coordinates, independently of the dot generator's order. */
-function dotsInField(field: HitDot["field"]): Element[] {
+function dotsInField(field: HitDot["field"]): Array<Element> {
   return hitDots().filter((dot) => {
     const x = Number(dot.getAttribute("cx"));
     const y = Number(dot.getAttribute("cy"));

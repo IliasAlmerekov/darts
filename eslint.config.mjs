@@ -173,6 +173,8 @@ export default [
       "react/jsx-no-script-url": "error",
       "react/jsx-props-no-spread-multi": "error",
       "react/void-dom-elements-no-children": "error",
+      // Array<string | number> leaves no doubt that string | number[] would.
+      "@typescript-eslint/array-type": ["error", { default: "generic" }],
       "@typescript-eslint/no-unnecessary-parameter-property-assignment": "error",
     },
   },

@@ -205,7 +205,7 @@ Rules:
 - Optional URL parameters use `:id?` (e.g. `/start/:id?`, `/settings/:id?`). Declare one
   route per page, not two parallel ones.
 - Role-restricted routes are nested inside a `<ProtectedRoutes allowedRoles={[...]}>`
-  wrapper. Roles are a typed `Role[]` (from `@/shared/api/auth`), not `string[]`.
+  wrapper. Roles are a typed `Array<Role>` (from `@/shared/api/auth`), not `Array<string>`.
 - All paths come from the central `ROUTES` table in `src/shared/lib/router/routes.ts`.
   `ROUTES` exports both static patterns (`gamePattern: "/game/:id"`) and builders
   (`game: (id) => /game/${id}`). Pages use `ROUTES`, never inline route literals.

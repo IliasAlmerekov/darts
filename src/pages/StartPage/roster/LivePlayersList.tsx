@@ -13,7 +13,7 @@ interface LivePlayersListProps {
   onRemovePlayer?: (playerId: number) => void;
   dragEnd?: boolean;
   maxPlayers?: number;
-  players: LivePlayer[];
+  players: Array<LivePlayer>;
   playerCount: number;
 }
 

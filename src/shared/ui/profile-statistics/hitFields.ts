@@ -23,7 +23,7 @@ export interface SectorHits {
   name: string;
   hits: number;
   /** Single, double and triple of a number; Bull and Bullseye of the centre. */
-  rows: { label: string; hits: number }[];
+  rows: Array<{ label: string; hits: number }>;
 }
 
 function fieldLabel(field: BoardField): string {
@@ -40,7 +40,7 @@ export function drawsHitDots(hitDistribution: HitDistribution): boolean {
 }
 
 /** The five most hit board fields, most hits first; a tie keeps board field order. */
-export function topHitFields(hitDistribution: HitDistribution): FieldHits[] {
+export function topHitFields(hitDistribution: HitDistribution): Array<FieldHits> {
   return hitDistribution
     .filter(({ hits }) => hits > 0)
     .sort((a, b) => b.hits - a.hits)

@@ -18,7 +18,7 @@ export interface UseGuestFlowResult {
   isGuestOverlayOpen: boolean;
   guestUsername: string;
   guestError: string | null;
-  guestSuggestions: string[];
+  guestSuggestions: Array<string>;
   isAddingGuest: boolean;
   openGuestOverlay: () => void;
   closeGuestOverlay: () => void;
@@ -38,7 +38,7 @@ export function useGuestFlow({
   const [isGuestOverlayOpen, setIsGuestOverlayOpen] = useState(false);
   const [guestUsername, setGuestUsernameState] = useState("");
   const [guestError, setGuestError] = useState<string | null>(null);
-  const [guestSuggestions, setGuestSuggestions] = useState<string[]>([]);
+  const [guestSuggestions, setGuestSuggestions] = useState<Array<string>>([]);
   const [isAddingGuest, setIsAddingGuest] = useState(false);
   const addGuestInFlightRef = useRef(false);
   const isCurrentGame = useIsCurrentGame(gameId);

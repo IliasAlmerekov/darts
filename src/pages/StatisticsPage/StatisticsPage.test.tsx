@@ -38,7 +38,7 @@ async function givenStats({
 }: {
   loading: boolean;
   error: string | null;
-  stats: PlayerProps[];
+  stats: Array<PlayerProps>;
   total: number;
   retry: () => void;
 }): Promise<void> {

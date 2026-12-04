@@ -22,7 +22,7 @@ type PlaywrightAuthCredentialResolution =
   | {
       isConfigured: false;
       credentials: null;
-      missingVariableNames: PlaywrightAuthCredentialEnvName[];
+      missingVariableNames: Array<PlaywrightAuthCredentialEnvName>;
       missingReason: string;
     };
 
