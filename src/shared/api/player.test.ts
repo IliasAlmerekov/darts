@@ -284,7 +284,7 @@ describe("getPlayerProfile", () => {
 
   it("rejects with ApiValidationError when registeredAt is not a string", async () => {
     vi.mocked(apiClient.get).mockImplementationOnce(
-      respondWith({ ...profileExample, registeredAt: 1756707300 }),
+      respondWith({ ...profileExample, registeredAt: 1_756_707_300 }),
     );
 
     await expect(getPlayerProfile()).rejects.toBeInstanceOf(ApiValidationError);

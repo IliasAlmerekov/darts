@@ -9,7 +9,7 @@ import { gameQueries } from "@/shared/query/game.queries";
 import { queryClient } from "@/shared/query/queryClient";
 
 // The loader of the redirect target runs right after the redirect.
-const REDIRECT_READ_MS = 1_000;
+const REDIRECT_READ_MS = 1000;
 
 // The read behind the last redirect. The target route's loader reuses it once, so a redirect
 // costs one request, not two in a row.

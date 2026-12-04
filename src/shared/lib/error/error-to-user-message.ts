@@ -12,7 +12,7 @@ const UNREADABLE_REQUEST_CODES = new Set([
 ]);
 
 function normalizeText(value: string): string {
-  return value.trim().toLowerCase().replace(/[_-]+/g, " ");
+  return value.trim().toLowerCase().replaceAll(/[_-]+/g, " ");
 }
 
 function mapTextToMessage(rawText: string): string | null {

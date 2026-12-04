@@ -27,7 +27,7 @@ function round(value: number): number {
 // The points' <title>s stay hidden inside role="img", so the label carries the trend itself.
 function describeTrend(points: Array<ScoringTrendPoint>): string {
   const first = points[0]?.roundAverage.toFixed(2);
-  const last = points[points.length - 1]?.roundAverage.toFixed(2);
+  const last = points.at(-1)?.roundAverage.toFixed(2);
 
   return points.length === 1
     ? `Scoring trend chart, 1 game, three-dart average ${first}`
@@ -64,7 +64,7 @@ export function ScoringTrendChart({
 
   const linePoints = coordinates.map(({ x, y }) => `${x},${y}`).join(" ");
   const first = coordinates[0];
-  const last = coordinates[coordinates.length - 1];
+  const last = coordinates.at(-1);
 
   const areaPoints =
     first && last ? `${first.x},${baseline} ${linePoints} ${last.x},${baseline}` : "";

@@ -518,14 +518,14 @@ export function createGameSession(options: Options): GameSessionController {
       }
 
       commit(applyReloadedGame(state, game));
-    } catch (caught) {
+    } catch (reloadError) {
       if (disposed) {
         return;
       }
 
       if (first) {
         const fetchError =
-          caught instanceof Error ? caught : new Error("Failed to fetch game data");
+          reloadError instanceof Error ? reloadError : new Error("Failed to fetch game data");
 
         log.error("game.fetch.failed", { context: { gameId }, error: fetchError });
 
@@ -535,7 +535,7 @@ export function createGameSession(options: Options): GameSessionController {
           error = fetchError;
         }
       } else {
-        log.error("game.sync.reload.failed", { context: { gameId }, error: caught });
+        log.error("game.sync.reload.failed", { context: { gameId }, error: reloadError });
         commit(markSessionOffline(state));
       }
     } finally {
@@ -585,12 +585,12 @@ export function createGameSession(options: Options): GameSessionController {
         }
 
         commit(applied);
-      } catch (caught) {
+      } catch (syncError) {
         if (disposed) {
           return;
         }
 
-        log.error("game.sync.failed", { context: { gameId, op: next.op.kind }, error: caught });
+        log.error("game.sync.failed", { context: { gameId, op: next.op.kind }, error: syncError });
         recover();
 
         return;
@@ -617,8 +617,8 @@ export function createGameSession(options: Options): GameSessionController {
         context: { gameId, activePlayerId: getShownGame(state)?.activePlayerId ?? null },
       });
       recover();
-    } catch (caught) {
-      log.error("game.throw.invalid-value", { context: { gameId }, error: caught });
+    } catch (parseError) {
+      log.error("game.throw.invalid-value", { context: { gameId }, error: parseError });
       playSound("error");
     }
   }
@@ -676,14 +676,17 @@ export function createGameSession(options: Options): GameSessionController {
 
       onFinished(summary);
       commit(markGameFinished(state));
-    } catch (caught) {
+    } catch (finishRequestError) {
       if (isDisposed()) {
         return;
       }
 
       finishPending = false;
-      log.error("game.finish.failed", { context: { gameId }, error: caught });
-      finishError = toUserErrorMessage(caught, "Could not finish the game. Please try again.");
+      log.error("game.finish.failed", { context: { gameId }, error: finishRequestError });
+      finishError = toUserErrorMessage(
+        finishRequestError,
+        "Could not finish the game. Please try again.",
+      );
       notify();
     }
   }
