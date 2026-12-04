@@ -91,6 +91,7 @@ export function useGameSession(gameId: number | null): UseGameSessionResult {
         void queryClient.cancelQueries({ queryKey });
         queryClient.setQueryData(queryKey, summary);
       },
+      onlineTarget: window,
     });
 
     sessionRef.current = session;

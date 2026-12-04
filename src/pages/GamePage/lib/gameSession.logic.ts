@@ -401,6 +401,9 @@ export interface GameSessionTransport {
   finishGame: (id: number, signal: AbortSignal) => Promise<GameSummaryResponse>;
 }
 
+/** Where the session hears the browser's `online` event: `window` on the page, an `EventTarget` in tests. */
+type OnlineTarget = Pick<Window, "addEventListener" | "removeEventListener">;
+
 interface Options {
   gameId: number;
   cachedGame: GameThrowsResponse | null;
@@ -409,6 +412,7 @@ interface Options {
   log: ClientLogger;
   onGameChange: (game: GameThrowsResponse | null) => void;
   onFinished: (summary: GameSummaryResponse) => void;
+  onlineTarget: OnlineTarget;
 }
 
 export interface GameSessionView extends QueueView {
@@ -436,7 +440,7 @@ export interface GameSessionController {
 }
 
 export function createGameSession(options: Options): GameSessionController {
-  const { gameId, transport, playSound, log, onGameChange, onFinished } = options;
+  const { gameId, transport, playSound, log, onGameChange, onFinished, onlineTarget } = options;
   const controller = new AbortController();
   const listeners = new Set<() => void>();
   const cached = options.cachedGame;
@@ -709,6 +713,14 @@ export function createGameSession(options: Options): GameSessionController {
     commit(applySessionSettings(state, settings));
   }
 
+  // Only `offline` reloads by itself; retry() moves it to `reloading`, so a second event waits.
+  function handleOnline(): void {
+    if (state.recovery === "offline") {
+      retry();
+    }
+  }
+
+  onlineTarget.addEventListener("online", handleOnline);
   void load(true);
 
   return {
@@ -725,6 +737,7 @@ export function createGameSession(options: Options): GameSessionController {
     },
     dispose: (): void => {
       disposed = true;
+      onlineTarget.removeEventListener("online", handleOnline);
       controller.abort();
       listeners.clear();
     },
