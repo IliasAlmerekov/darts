@@ -11,7 +11,7 @@ images from a registry. Caddy and MySQL images come from Docker Hub.
 | --------------------- | -------------------------------------------------------------------------------------- |
 | `compose.yaml`        | Production stack. Project name `darts-production`. Server copy only.                   |
 | `Caddyfile`           | TLS, routing and security headers. `/api` and `/api/*` go to the backend. Server only. |
-| `frontend.Dockerfile` | Frontend image (Vite build served by nginx).                                           |
+| `frontend.Dockerfile` | Frontend image (Vite build served by nginx). Build arg `VITE_RELEASE`: short SHA.      |
 | `backend-ref`         | Backend commit that every release builds.                                              |
 | `package-release.sh`  | Packs built images and `release.env` into the release archive.                         |
 | `init-server.sh`      | One-time server setup. Safe to re-run.                                                 |

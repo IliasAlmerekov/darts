@@ -6,6 +6,37 @@
         "version": "1.0.0"
     },
     "paths": {
+        "/api/client-logs": {
+            "post": {
+                "tags": [
+                    "Logging"
+                ],
+                "summary": "Logs one client entry on the `client` channel and answers 204, whatever happened to it.",
+                "operationId": "post_api_client_logs",
+                "requestBody": {
+                    "description": "Ein Log-Eintrag als JSON. `navigator.sendBeacon` sendet ihn als `text/plain`; beide Content-Types werden gleich gelesen. Ein Body \u00fcber 16 KB, ung\u00fcltiges JSON oder ein fehlendes Pflichtfeld verwirft den Eintrag, die Antwort bleibt 204.",
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ClientLogEntryRequest"
+                            }
+                        },
+                        "text/plain": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ClientLogEntryRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "Immer ohne Body, auch wenn der Eintrag verworfen wurde: \u00fcber 30 Requests pro Minute und IP, Body \u00fcber 16 KB, ung\u00fcltiges JSON, ung\u00fcltiger Eintrag, oder weder `Origin` noch `Sec-Fetch-Site` gesetzt. Ein Request anderer Herkunft antwortet wie jeder schreibende `/api`-Request mit 403 `CROSS_ORIGIN_REQUEST` und wird nicht geloggt."
+                    }
+                },
+                "security": []
+            }
+        },
         "/api/game/{gameId}/start": {
             "post": {
                 "tags": [
@@ -2682,6 +2713,88 @@
                 },
                 "type": "object"
             },
+            "ClientLogErrorRequest": {
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "example": "TypeError",
+                        "nullable": true
+                    },
+                    "message": {
+                        "type": "string",
+                        "example": "Cannot read properties of undefined (reading 'id')",
+                        "nullable": true
+                    },
+                    "stack": {
+                        "type": "string",
+                        "example": "TypeError: Cannot read properties of undefined\n    at GamePage (app.js:1:1)",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "ClientLogEntryRequest": {
+                "required": [
+                    "level",
+                    "event",
+                    "occurredAt"
+                ],
+                "properties": {
+                    "level": {
+                        "type": "string",
+                        "example": "error",
+                        "enum": [
+                            "warn",
+                            "error"
+                        ]
+                    },
+                    "event": {
+                        "description": "Name des Ereignisses, wird nach 200 Zeichen gek\u00fcrzt.",
+                        "type": "string",
+                        "example": "window.error"
+                    },
+                    "occurredAt": {
+                        "description": "Zeitpunkt im Browser, ISO 8601 mit Zeitzone, optional mit Sekundenbruchteilen.",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-04T10:15:00.000Z"
+                    },
+                    "path": {
+                        "description": "Pfad der Frontend-Seite, wird nach 500 Zeichen gek\u00fcrzt.",
+                        "type": "string",
+                        "example": "/game/42",
+                        "nullable": true
+                    },
+                    "release": {
+                        "description": "Build-Kennung des Frontends, wird nach 100 Zeichen gek\u00fcrzt.",
+                        "type": "string",
+                        "example": "a1b2c3d",
+                        "nullable": true
+                    },
+                    "context": {
+                        "description": "Beliebiges JSON, vom Client schon redigiert. Der Server redigiert erneut jeden Schl\u00fcssel, der einen dieser Teilstrings enth\u00e4lt, ohne R\u00fccksicht auf Gro\u00df- und Kleinschreibung: `authorization|cookie|csrf|invitationlink|password|secret|session|token`. Er beh\u00e4lt 5 Ebenen und 50 Eintr\u00e4ge pro Ebene und k\u00fcrzt Strings nach 1000 Zeichen.",
+                        "type": "object",
+                        "nullable": true,
+                        "additionalProperties": true
+                    },
+                    "error": {
+                        "description": "Der gefangene Fehler, ein Objekt. `message` wird nach 2000 Zeichen gek\u00fcrzt, `stack` nach 8000, `name` nach 200.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/ClientLogErrorRequest"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ]
+                    }
+                },
+                "type": "object"
+            },
             "ThrowResponseDto": {
                 "required": [
                     "value",
@@ -2711,7 +2824,11 @@
                     "name",
                     "score",
                     "isActive",
-                    "isBust"
+                    "isBust",
+                    "throwsInCurrentRound",
+                    "currentRoundThrows",
+                    "roundHistory",
+                    "isGuest"
                 ],
                 "properties": {
                     "id": {
@@ -2731,24 +2848,20 @@
                     },
                     "position": {
                         "type": "integer",
-                        "nullable": true,
-                        "default": null
+                        "nullable": true
                     },
                     "placement": {
                         "type": "integer",
-                        "nullable": true,
-                        "default": null
+                        "nullable": true
                     },
                     "throwsInCurrentRound": {
-                        "type": "integer",
-                        "default": 0
+                        "type": "integer"
                     },
                     "currentRoundThrows": {
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/ThrowResponseDto"
-                        },
-                        "default": []
+                        }
                     },
                     "roundHistory": {
                         "type": "array",
@@ -2767,18 +2880,17 @@
                                     }
                                 ]
                             }
-                        },
-                        "default": []
+                        }
                     },
                     "isGuest": {
-                        "type": "boolean",
-                        "default": false
+                        "type": "boolean"
                     }
                 },
                 "type": "object"
             },
             "GameResponseDto": {
                 "required": [
+                    "type",
                     "id",
                     "status",
                     "currentRound",
@@ -2791,7 +2903,6 @@
                         "title": "Discriminator the frontend uses to tell a full-state payload from an ack.",
                         "type": "string",
                         "example": "full-state",
-                        "default": "full-state",
                         "enum": [
                             "full-state"
                         ]
@@ -4022,6 +4133,9 @@
         }
     ],
     "tags": [
+        {
+            "name": "Logging"
+        },
         {
             "name": "Game Lifecycle"
         },

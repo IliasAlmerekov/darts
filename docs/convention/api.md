@@ -44,6 +44,7 @@ src/shared/api/
   room.ts              # room flows
   statistics.ts        # stats flows
   player.ts            # the player's current game and profile
+  clientLogs.ts        # POST /api/client-logs over sendBeacon, keepalive fetch fallback
 src/shared/query/
   queryClient.ts       # the one QueryClient and its defaults
   <domain>.queries.ts  # queryOptions factories: auth, game, player, statistics
@@ -77,7 +78,10 @@ shared strict fetch stub, so the real client and response schemas run.
 ## `apiClient`: single gateway
 
 `fetch()` is called in exactly one place: `src/shared/api/client.ts`. Every other network
-call goes through `apiClient.{get,post,put,patch,delete,request}`.
+call goes through `apiClient.{get,post,put,patch,delete,request}`. The one exception is
+`clientLogs.ts`: a log entry must outlive the page, so it goes out with
+`navigator.sendBeacon` and a keepalive `fetch` with a `text/plain` body, which `apiClient`
+cannot send. The response is always an empty 204 and is never read.
 
 - Every call passes `validate`: the Valibot schema of the response body. Calls without it
   are a type error.
@@ -277,7 +281,7 @@ User-facing messages come from `toUserErrorMessage(error, fallback?)` in
 Types enforce most rules (`validate` is a required schema, typed errors). `npm run eslint`
 checks the structural rules through the local rules in `eslint/conventions.mjs`:
 
-- `fetch(` only in `src/shared/api/client.ts`;
+- `fetch(` only in `src/shared/api/client.ts` and `src/shared/api/clientLogs.ts`;
 - `apiClient` only inside `src/shared/api/`;
 - no `data as T` or `response as T` casts, hand-written `is...Response` guards,
   `: unknown = await apiClient` re-checks or `v.custom(` inside `src/shared/api/`;
