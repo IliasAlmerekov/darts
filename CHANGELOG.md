@@ -9,7 +9,6 @@ and this project does **not** yet follow [Semantic Versioning](https://semver.or
 
 ### Changed
 
-- Agent docs: manual browser checks use the `agent-browser` CLI in a named, headless session (#570)
 - Tests: `npm run mutate` runs StrykerJS mutation testing with the Vitest runner on demand. `docs/convention/testing.md` asks to run it on the source files whose tests change and to cover surviving mutants that change visible behaviour. It is not part of CI or `validate:push`, because a full run over `src/` takes over an hour (#568)
 - Lint: `npm run depcruise` fails on a circular import in `src/`, in `validate:push` and as a CI step. It uses `dependency-cruiser` and skips cycles that run only through `import type`, which the build erases. `src/` has no runtime cycle today (#560)
 - Build: Node.js moves from 24 to 26.14.0, the current LTS release, in `.nvmrc`, the GitLab CI, dev Compose and production images, and `@types/node` 26. The production image built on 24.22.3 while the other pins read 24.22.1; all pins now agree (#561)
@@ -46,6 +45,7 @@ and this project does **not** yet follow [Semantic Versioning](https://semver.or
 
 ### Added
 
+- Local stack: a `browser` service runs agent-browser 0.44.0 with Chrome for Testing 158.0.8127.107; agents drive it through `scripts/browser.sh` for manual browser checks (#570)
 - Profile: in the History tab, another registered player's name links to their Public profile at `/playerprofile/{id}`, read from `GET /api/player/{id}/profile`. The player-only page shows the player's name, avatar and Profile statistics, without recent games, registration date or Log out. A player without games sees empty statistics, the own id redirects to the Player profile, and `404` shows "Player not found". The admin has no route to it. The statistics card and the Overview blocks move to `src/shared/ui/profile-statistics/`, so both pages share them (#498)
 
 ### Changed
