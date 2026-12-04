@@ -18,6 +18,7 @@ async function sessionWith(game: GameThrowsResponse) {
     log: { error: vi.fn(), warn: vi.fn() },
     onGameChange: vi.fn(),
     onFinished: vi.fn(),
+    onlineTarget: new EventTarget(),
   });
 
   for (let i = 0; i < 8; i++) {

@@ -11,6 +11,7 @@ and this project does **not** yet follow [Semantic Versioning](https://semver.or
 
 - Logging: production builds also send each `clientLogger.warn` and `clientLogger.error` entry to `POST /api/client-logs`, as a `text/plain` beacon with a keepalive `fetch` fallback. At most 10 entries a minute leave the browser, a repeated event and error message once; each entry is cut to the backend limits and drops `context` above 16 KB. Uncaught runtime errors and unhandled rejections are logged as `window.error` and `window.unhandledrejection`. Each entry carries the build's release, the short commit SHA the release workflow passes into the image as `VITE_RELEASE`, or `dev` (#515)
 - Local stack: a `browser` service runs agent-browser 0.44.0 with Chrome for Testing 158.0.8127.107; agents drive it through `scripts/browser.sh` for manual browser checks (#570)
+- Game: while a failed reload leaves the game waiting for Retry (`offline`), the browser's `online` event starts that reload once by itself. A failed first load over a cached game (`loadFailed`) still waits for a tap, and the Retry button works as before (#518)
 
 ### Changed
 

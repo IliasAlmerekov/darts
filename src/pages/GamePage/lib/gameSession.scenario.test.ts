@@ -43,9 +43,11 @@ function setup(cachedGame: GameThrowsResponse | null = null) {
   const log = { error: vi.fn(), warn: vi.fn() };
   const onGameChange = vi.fn();
   const onFinished = vi.fn();
+  const onlineTarget = new EventTarget();
 
   return {
     transport,
+    onlineTarget,
     playSound,
     log,
     onGameChange,
@@ -59,8 +61,28 @@ function setup(cachedGame: GameThrowsResponse | null = null) {
         log,
         onGameChange,
         onFinished,
+        onlineTarget,
       }),
   };
+}
+
+type Scenario = ReturnType<typeof setup>;
+
+function countLoads(context: Scenario): number {
+  return context.transport.requests.filter((request) => request.kind === "load").length;
+}
+
+/** A rejected throw and a failed reload leave the session offline. */
+async function startOffline(context: Scenario) {
+  context.transport.loads.push(game(), new Error("offline"));
+  context.transport.throws.push(new Error("conflict"));
+  const session = context.start();
+  await flush();
+  session.throwDart(1);
+  await flush();
+  expect(session.getView().status).toBe("offline");
+
+  return session;
 }
 
 it("blocks input over a cached game until the first load answers", async () => {
@@ -175,6 +197,77 @@ it("blocks input on reload, goes offline if reload fails and retries", async () 
   await flush();
   expect(session.getView().status).toBe("failed");
   expect(session.getView().canThrow).toBe(true);
+});
+
+it("reloads once when the browser comes back online while offline", async () => {
+  const context = setup();
+  const session = await startOffline(context);
+  expect(countLoads(context)).toBe(2);
+  context.transport.loads.push(game());
+  context.onlineTarget.dispatchEvent(new Event("online"));
+  await flush();
+  expect(countLoads(context)).toBe(3);
+  // The reload succeeded; the "not saved" notice of the rejected throw stays until the next tap.
+  expect(session.getView().status).toBe("failed");
+  expect(session.getView().canThrow).toBe(true);
+  session.dispose();
+});
+
+it("starts no second reload for another online event while the first is in flight", async () => {
+  const context = setup();
+  const session = await startOffline(context);
+  const reload = deferred<GameThrowsResponse>();
+  context.transport.loads.push(reload.promise);
+  context.onlineTarget.dispatchEvent(new Event("online"));
+  context.onlineTarget.dispatchEvent(new Event("online"));
+  await flush();
+  expect(countLoads(context)).toBe(3);
+  expect(session.getView().status).toBe("syncing");
+  reload.resolve(game());
+  await flush();
+  expect(session.getView().status).toBe("failed");
+  context.onlineTarget.dispatchEvent(new Event("online"));
+  await flush();
+  expect(countLoads(context)).toBe(3);
+  session.dispose();
+});
+
+it("starts no load on online while nothing waits for retry", async () => {
+  const context = setup();
+  context.transport.loads.push(game());
+  const session = context.start();
+  await flush();
+  expect(session.getView().status).toBe("idle");
+  context.onlineTarget.dispatchEvent(new Event("online"));
+  await flush();
+  expect(countLoads(context)).toBe(1);
+  session.dispose();
+});
+
+it("keeps a failed first load over a cached game waiting for retry on online", async () => {
+  const context = setup(game());
+  context.transport.loads.push(new Error("offline"));
+  const session = context.start();
+  await flush();
+  expect(session.getView().status).toBe("loadFailed");
+  context.onlineTarget.dispatchEvent(new Event("online"));
+  await flush();
+  expect(countLoads(context)).toBe(1);
+  expect(session.getView().status).toBe("loadFailed");
+  session.dispose();
+});
+
+it("stops listening for online after disposal", async () => {
+  const context = setup();
+  const addListener = vi.spyOn(context.onlineTarget, "addEventListener");
+  const removeListener = vi.spyOn(context.onlineTarget, "removeEventListener");
+  const session = await startOffline(context);
+  expect(removeListener).not.toHaveBeenCalled();
+  session.dispose();
+  expect(removeListener).toHaveBeenCalledWith("online", addListener.mock.calls[0]?.[1]);
+  context.onlineTarget.dispatchEvent(new Event("online"));
+  await flush();
+  expect(countLoads(context)).toBe(2);
 });
 
 it("drops the queue after a timed-out head throw and shows a throw the server kept once", async () => {
