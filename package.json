@@ -39,6 +39,7 @@
     "prepare": "husky",
     "commitlint": "commitlint --edit",
     "knip": "knip",
+    "mutate": "stryker run",
     "depcruise": "depcruise src"
   },
   "browserslist": {
@@ -59,6 +60,8 @@
     "@eslint/js": "^9.39.5",
     "@oxlint/plugins": "1.96.0",
     "@playwright/test": "^1.65.1",
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
