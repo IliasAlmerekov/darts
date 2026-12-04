@@ -95,6 +95,31 @@ const rules = {
     ],
     "Declare a hook's return shape as `interface Use<Name>Result` (docs/convention/react.md, Hooks).",
   ),
+  "no-nested-ternary-in-view": selectorRule(
+    [
+      "ConditionalExpression > ConditionalExpression.consequent",
+      "ConditionalExpression > ConditionalExpression.alternate",
+    ],
+    "Do not nest ternaries in a component. Use a lookup object, a small function with early returns, or separate conditions in JSX (docs/convention/react.md, View layer).",
+  ),
+  "no-visibility-prop": selectorRule(
+    [
+      "JSXOpeningElement[name.name=/^[A-Z]/] > JSXAttribute[name.name=/^(isVisible|visible|isShown|shouldShow|shouldRender)$/]",
+    ],
+    "The parent decides whether a component renders: wrap it in a condition and remove the prop (docs/convention/react.md, View layer).",
+  ),
+  "no-effect-in-page-view": selectorRule(
+    [
+      "ImportSpecifier[imported.name=/^use(Layout|Insertion)?Effect$/]",
+      "MemberExpression[object.name='React'][property.name=/^use(Layout|Insertion)?Effect$/]",
+      "ImportDeclaration[source.value=/useIsomorphicLayoutEffect(\\.ts)?$/]",
+    ],
+    "A page component only renders. Move the effect into a use* hook in a .ts file next to it (docs/convention/react.md, View layer).",
+  ),
+  "no-ui-kit-outside-shared-ui": importSourceRule(
+    /^@fujiui\/react(\/.*)?$/,
+    "Import @fujiui/react only inside src/shared/ui/. Render or add a wrapper component there (docs/convention/react.md, View layer).",
+  ),
 
   // typescript.md
   "no-as-unknown": selectorRule(

@@ -1,9 +1,10 @@
 import type React from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import type { LoginValues } from "../useLoginPage";
 import styles from "./LoginForm.module.css";
+import { useLiveRegionText } from "./useLiveRegionText";
 import { ROUTES } from "@/lib/router/routes";
 
 interface LoginFormProps {
@@ -23,19 +24,7 @@ export function LoginForm({
   values,
 }: LoginFormProps): React.JSX.Element {
   const [showPassword, setShowPassword] = useState(false);
-  // The status region mounts empty and receives its text on the next frame, because
-  // screen readers announce changes to a live region, not a region that appears filled.
-  const [announcedSuccess, setAnnouncedSuccess] = useState<string | null>(null);
-
-  useEffect(() => {
-    const frameId = window.requestAnimationFrame(() => {
-      setAnnouncedSuccess(success ?? null);
-    });
-
-    return () => {
-      window.cancelAnimationFrame(frameId);
-    };
-  }, [success]);
+  const announcedSuccess = useLiveRegionText(success);
 
   function handleTogglePassword(): void {
     setShowPassword((prev) => !prev);

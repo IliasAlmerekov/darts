@@ -10,6 +10,23 @@ Rules for React components, hooks, and effects in this project.
 - Props are a local `interface FooProps { ... }` in the same file as `Foo`, never a
   `*.types.ts` file.
 
+## View layer
+
+A component renders; logic lives next to it in plain functions and hooks.
+
+- **Effects in page hooks.** A component under `src/pages/` runs no effect:
+  `useEffect`, `useLayoutEffect`, `useInsertionEffect` and `useIsomorphicLayoutEffect` live
+  in a `use*` hook in a `.ts` file, which the component calls
+  (`src/pages/GamePage/scoreboard/useScrollToActivePlayer.ts`). Components in `src/app/`
+  and `src/shared/ui/` may keep effects that only touch their own DOM.
+- **No nested ternaries.** A value picked from three or more cases comes from a lookup
+  object (`COPY_FEEDBACK_TEXT` in `src/pages/StartPage/qr-code/QRCode.tsx`) or a small
+  function with early returns.
+- **Visibility at the call site.** The parent decides whether a component renders. A
+  component takes no `isVisible`, `visible`, `isShown`, `shouldShow` or `shouldRender` prop.
+- **UI kit behind `shared/ui`.** Only `src/shared/ui/` imports `@fujiui/react`. Other code
+  renders the shared component, or a new one is added there first.
+
 ## Memoization
 
 `React.memo` is the convention; `memo` imported bare from `"react"` is not. Three forms:
@@ -110,6 +127,7 @@ The router itself is in `architecture.md`. The components under `src/app/`:
 ## Verification
 
 `npm run eslint` and TypeScript check these rules. Beyond the `react`, `react-hooks` and
-`jsx-a11y` presets, the local rules in `eslint/conventions.mjs` reject `useLayoutEffect` outside its wrapper and hook return
-shapes named `...Return` or declared with `type`, and `react/no-array-index-key` rejects index
+`jsx-a11y` presets, the local rules in `eslint/conventions.mjs` reject `useLayoutEffect` outside its wrapper, hook return
+shapes named `...Return` or declared with `type`, effects in page components, nested ternaries
+and visibility props in components, and `@fujiui/react` imports outside `src/shared/ui/`, and `react/no-array-index-key` rejects index
 keys outside `src/shared/ui/skeletons/`.

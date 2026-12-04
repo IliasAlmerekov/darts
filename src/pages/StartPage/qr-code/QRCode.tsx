@@ -9,6 +9,14 @@ function getClipboard(): Clipboard | undefined {
   return navigator.clipboard;
 }
 
+type CopyFeedback = "idle" | "copied" | "failed";
+
+const COPY_FEEDBACK_TEXT: Record<CopyFeedback, string> = {
+  idle: "",
+  copied: "Copied",
+  failed: "Copy failed. Select the link above and copy it manually.",
+};
+
 interface QRCodeProps {
   invitationLink: string;
   gameId: number | undefined;
@@ -17,7 +25,7 @@ interface QRCodeProps {
 }
 
 function QRCode({ invitationLink, gameId, isLobbyFull, children }: QRCodeProps): React.JSX.Element {
-  const [copyFeedback, setCopyFeedback] = useState<"idle" | "copied" | "failed">("idle");
+  const [copyFeedback, setCopyFeedback] = useState<CopyFeedback>("idle");
   const invitationLinkInputRef = useRef<HTMLInputElement>(null);
   const copyFeedbackId = useId();
 
@@ -101,11 +109,7 @@ function QRCode({ invitationLink, gameId, isLobbyFull, children }: QRCodeProps):
             Copy Invite Link
           </button>
           <span id={copyFeedbackId} className={styles.copyFeedback} aria-live="polite">
-            {copyFeedback === "copied"
-              ? "Copied"
-              : copyFeedback === "failed"
-                ? "Copy failed. Select the link above and copy it manually."
-                : ""}
+            {COPY_FEEDBACK_TEXT[copyFeedback]}
           </span>
         </div>
         {children}
