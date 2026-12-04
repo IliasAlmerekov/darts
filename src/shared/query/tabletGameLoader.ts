@@ -61,6 +61,13 @@ export async function fetchTabletGame(request: Request): Promise<TabletGameRespo
   request.signal.addEventListener("abort", cancelOnAbort, { once: true });
 
   try {
+    // Marks the cached read stale whatever the clock says. Query compares `Date.now()` with the
+    // read's time, so a wall clock that stepped back would make an older read look fresh.
+    await queryClient.invalidateQueries({
+      queryKey: gameQueries.tablet().queryKey,
+      refetchType: "none",
+    });
+
     return await queryClient.query(gameQueries.tablet());
   } catch {
     return null;

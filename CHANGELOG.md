@@ -25,6 +25,7 @@ and this project does **not** yet follow [Semantic Versioning](https://semver.or
 
 ### Fixed
 
+- Routing: the `/start`, `/game` and `/settings` loaders read the tablet game again even when the wall clock stepped back. TanStack Query compares `Date.now()` with the read's time, so after a backward step an older read looked fresh and a loader could redirect by it, for example to `/start` while game 7 had started. WSL2 steps its clock back by about 1.9 s under heavy CPU load, which made a tablet game gate test fail (#553)
 - Tests: the App routing, admin layout, game page, Player profile, start and statistics page tests wait in `act()` for their router or query requests (`settleRouter`, the new `src/test/settleQueries.ts`) before they query the page. The App routing suite loads the lazily imported pages while Vitest collects the file and waits on the router it hands to `App` through `createAppRouter`, so the first import of a page (up to 1.4 s on an idle host) no longer counts against a test's 5000 ms timeout. The Public profile and start page tests no longer raise their timeouts (#552)
 - Tests: the games overview page tests wait in `act()` until the router's loader finishes (`src/test/settleRouter.ts`) before they query the page, so a slow first render under a busy CPU no longer runs out the 1-second `findBy` timeout (#546)
 - Tests: the keyboard reorder spec waits until dnd-kit binds its keydown listener, a `setTimeout(0)` after the pick-up, before it presses Arrow Down. In CI it sometimes pressed the key too early and passed only on retry (#547)
