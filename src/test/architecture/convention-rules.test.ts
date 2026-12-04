@@ -127,6 +127,24 @@ const cases: Array<RuleCase> = [
     valid: 'import { useScrollToActivePlayer } from "./useScrollToActivePlayer";',
   },
   {
+    rule: "conventions/no-nested-ternary-in-view",
+    filePath: "src/pages/StartPage/StartPage.tsx",
+    invalid: 'export const x = (a ? b : c) ? "d" : "e";',
+    valid: 'export const x = a ? <Banner tone={b ? "on" : "off"} /> : null;',
+  },
+  {
+    rule: "conventions/no-visibility-prop",
+    filePath: "src/pages/StartPage/StartPage.tsx",
+    invalid: "export const x = <Widgets.Banner isVisible={open} />;",
+    valid: "export const x = open && <Widgets.Banner />;",
+  },
+  {
+    rule: "conventions/no-effect-in-page-view",
+    filePath: "src/pages/StartPage/StartPage.tsx",
+    invalid: 'import * as R from "react"; R.useEffect(() => undefined, []);',
+    valid: 'import * as R from "react"; R.useState(0);',
+  },
+  {
     rule: "conventions/no-ui-kit-outside-shared-ui",
     filePath: "src/pages/PlayerProfilePage/index.tsx",
     invalid: 'import { Popover } from "@fujiui/react";',
