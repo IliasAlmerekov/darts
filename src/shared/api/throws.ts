@@ -8,6 +8,12 @@ import { gameStatusSchema, integerSchema } from "./schemas";
 
 const THROW_DELTA_ENDPOINT = (id: number) => `/game/${id}/throw/delta`;
 
+/**
+ * Throw and undo give up after 8 s instead of the 30 s client default: a stalled head request
+ * of the throw queue blocks the keypad until it fails, and the game reloads after a failure.
+ */
+const THROW_REQUEST_TIMEOUT_MS = 8000;
+
 // ---------------------------------------------------------------------------
 // Schemas
 // ---------------------------------------------------------------------------
@@ -97,6 +103,7 @@ export async function recordThrow(
   payload: ThrowRequest,
 ): Promise<ThrowAckResponse> {
   return apiClient.post(THROW_DELTA_ENDPOINT(gameId), payload, {
+    timeoutMs: THROW_REQUEST_TIMEOUT_MS,
     validate: throwAckResponseSchema,
   });
 }
@@ -106,6 +113,7 @@ export async function recordThrow(
  */
 export async function undoLastThrow(gameId: number): Promise<UndoAckResponse> {
   return apiClient.delete(THROW_DELTA_ENDPOINT(gameId), {
+    timeoutMs: THROW_REQUEST_TIMEOUT_MS,
     validate: undoAckResponseSchema,
   });
 }

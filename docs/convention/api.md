@@ -85,7 +85,8 @@ call goes through `apiClient.{get,post,put,patch,delete,request}`.
   defines. `apiClient` runs `v.safeParse` and returns `v.InferOutput` of the schema. If
   parsing fails, it throws `ApiValidationError` with the raw body in `raw`.
 - Forward `AbortSignal` through the optional `signal` config. The client has a built-in 30s
-  timeout; add no second one.
+  timeout; add no second one. A call that must fail sooner passes `timeoutMs`, as
+  `recordThrow` and `undoLastThrow` do with 8 s (`THROW_REQUEST_TIMEOUT_MS`).
 - Use `apiClient.request(..., { returnResponse: true })` only when the caller needs the raw
   `Response` (status, headers), as in ETag flows. Otherwise use the helper methods.
 
