@@ -13,6 +13,9 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: "@eslint/js"
         update-types: [version-update:semver-major]
+      # eslint-plugin-unicorn 66 and later need ESLint 10.4 (#558); remove with the eslint entry.
+      - dependency-name: eslint-plugin-unicorn
+        update-types: [version-update:semver-major]
       # shortcut: typescript-eslint 8.72.0 accepts typescript >=4.8.4 <6.1.0 (#302),
       # remove this entry once a typescript-eslint release accepts TypeScript 7.
       - dependency-name: typescript
