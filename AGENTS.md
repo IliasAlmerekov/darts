@@ -65,7 +65,7 @@ the change touches browser flows, routing, auth, responsive layout, or a Playwri
 That is the mocked suite: every `/api` request needs a route mock. `npm run test:e2e:live` runs
 `tests/live/` against a real backend and needs `PLAYWRIGHT_TEST_*` and a reachable `VITE_API_TARGET`.
 
-For local Compose startup, worktree browser checks, or stale Vite imports, read
+For local Compose startup, manual browser checks, or stale Vite imports, read
 `docs/agents/runtime.md`.
 
 `.nvmrc` pins Node.js, and every workflow reads it. A Node.js update changes `.nvmrc` and
