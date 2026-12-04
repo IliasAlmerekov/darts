@@ -103,6 +103,60 @@ const cases: Array<RuleCase> = [
     valid: "export interface XProps { onChange: (value: number) => void }",
   },
   {
+    rule: "conventions/no-nested-ternary-in-view",
+    filePath: "src/pages/StartPage/StartPage.tsx",
+    invalid: 'export const x = a ? "a" : b ? "b" : "c";',
+    valid: 'export const x = a ? "a" : "c";',
+  },
+  {
+    rule: "conventions/no-visibility-prop",
+    filePath: "src/pages/StartPage/StartPage.tsx",
+    invalid: "export const x = <Banner isVisible={open} />;",
+    valid: "export const x = open && <Banner />;",
+  },
+  {
+    rule: "conventions/no-effect-in-page-view",
+    filePath: "src/pages/StartPage/StartPage.tsx",
+    invalid: 'import { useEffect } from "react";',
+    valid: 'import { useStartPage } from "./useStartPage";',
+  },
+  {
+    rule: "conventions/no-effect-in-page-view",
+    filePath: "src/pages/GamePage/scoreboard/GamePlayerItemList.tsx",
+    invalid: 'import useIsomorphicLayoutEffect from "@/lib/useIsomorphicLayoutEffect";',
+    valid: 'import { useScrollToActivePlayer } from "./useScrollToActivePlayer";',
+  },
+  {
+    rule: "conventions/no-nested-ternary-in-view",
+    filePath: "src/pages/StartPage/StartPage.tsx",
+    invalid: 'export const x = (a ? b : c) ? "d" : "e";',
+    valid: 'export const x = a ? <Banner tone={b ? "on" : "off"} /> : null;',
+  },
+  {
+    rule: "conventions/no-visibility-prop",
+    filePath: "src/pages/StartPage/StartPage.tsx",
+    invalid: "export const x = <Widgets.Banner isVisible={open} />;",
+    valid: "export const x = open && <Widgets.Banner />;",
+  },
+  {
+    rule: "conventions/no-effect-in-page-view",
+    filePath: "src/pages/StartPage/StartPage.tsx",
+    invalid: 'import * as R from "react"; R.useEffect(() => undefined, []);',
+    valid: 'import * as R from "react"; R.useState(0);',
+  },
+  {
+    rule: "conventions/no-effect-in-page-view",
+    filePath: "src/pages/StartPage/StartPage.tsx",
+    invalid: 'import React from "react"; const { useEffect: run } = React;',
+    valid: "export const x = preferences.useEffect;",
+  },
+  {
+    rule: "conventions/no-ui-kit-outside-shared-ui",
+    filePath: "src/pages/PlayerProfilePage/index.tsx",
+    invalid: 'import { Popover } from "@fujiui/react";',
+    valid: 'import { RangeSelect } from "@/shared/ui/profile-statistics";',
+  },
+  {
     rule: "conventions/no-atom-set-outside-store",
     filePath: "src/pages/GamePage/useGameSession.ts",
     invalid: "$gameData.set(null);",
@@ -201,6 +255,24 @@ describe("convention lint rules", () => {
     );
 
     expect(ids).not.toContain("react/no-array-index-key");
+  });
+
+  it("lets a page hook run effects", async () => {
+    const ids = await ruleIds(
+      'import { useEffect } from "react";',
+      "src/pages/GamePage/scoreboard/useScrollToActivePlayer.ts",
+    );
+
+    expect(ids).not.toContain("conventions/no-effect-in-page-view");
+  });
+
+  it("lets shared/ui wrap the UI kit", async () => {
+    const ids = await ruleIds(
+      'import { Popover } from "@fujiui/react";',
+      "src/shared/ui/profile-statistics/HitDistribution.tsx",
+    );
+
+    expect(ids).not.toContain("conventions/no-ui-kit-outside-shared-ui");
   });
 
   it("leaves test files free to deep-import test-support factories", async () => {

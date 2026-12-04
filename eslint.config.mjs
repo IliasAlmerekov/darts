@@ -606,6 +606,24 @@ export default [
     rules: { "conventions/no-use-layout-effect": "error" },
   },
   {
+    files: ["src/**/*.tsx"],
+    ignores: SRC_TESTS,
+    rules: {
+      "conventions/no-nested-ternary-in-view": "error",
+      "conventions/no-visibility-prop": "error",
+    },
+  },
+  {
+    files: ["src/pages/**/*.tsx"],
+    ignores: SRC_TESTS,
+    rules: { "conventions/no-effect-in-page-view": "error" },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [...SRC_TESTS, "src/shared/ui/**"],
+    rules: { "conventions/no-ui-kit-outside-shared-ui": "error" },
+  },
+  {
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["src/shared/store/**"],
     rules: { "conventions/no-atom-set-outside-store": "error" },
