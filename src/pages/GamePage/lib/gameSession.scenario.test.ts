@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import { buildBackendPlayer, buildGameThrowsResponse } from "@/shared/types/game.test-support";
 import { createScriptedGameBackend } from "@/shared/types/gameSession.test-support";
 import type { GameThrowsResponse } from "@/shared/api/game";
+import { TimeoutError } from "@/shared/api";
 import { createGameSession } from "./gameSession.logic";
 
 function game(alice = 301, bob = 301): GameThrowsResponse {
@@ -267,6 +268,50 @@ it("stops listening for online after disposal", async () => {
   context.onlineTarget.dispatchEvent(new Event("online"));
   await flush();
   expect(countLoads(context)).toBe(2);
+});
+
+it("drops the queue after a timed-out head throw and shows a throw the server kept once", async () => {
+  const context = setup();
+  const head = deferred<GameThrowsResponse>();
+  const withThrow = game(281);
+
+  const kept = {
+    ...withThrow,
+    players: withThrow.players.map((player) =>
+      player.id === 1
+        ? {
+            ...player,
+            throwsInCurrentRound: 1,
+            currentRoundThrows: [{ value: 20, isDouble: false, isTriple: false, isBust: false }],
+          }
+        : player,
+    ),
+  };
+
+  context.transport.loads.push(game(), kept);
+  context.transport.throws.push(head.promise);
+  const session = context.start();
+  await flush();
+
+  session.throwDart(20);
+  session.throwDart(5);
+  await flush();
+  expect(session.getView().status).toBe("syncing");
+  head.reject(new TimeoutError("Request timed out after 8000ms"));
+  await flush();
+
+  const view = session.getView();
+  const alice = view.activePlayers.find((player) => player.id === 1);
+  expect(view.status).toBe("failed");
+  expect(view.canThrow).toBe(true);
+  expect(alice?.score).toBe(281);
+  expect(alice?.throwCount).toBe(1);
+  expect(context.transport.requests.map((request) => request.kind)).toEqual([
+    "load",
+    "throw",
+    "load",
+  ]);
+  session.dispose();
 });
 
 it("ignores a load after disposal", async () => {
