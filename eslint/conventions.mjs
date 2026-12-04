@@ -133,7 +133,7 @@ const rules = {
       "CallExpression[callee.name='fetch']",
       "CallExpression[callee.object.name=/^(window|globalThis)$/][callee.property.name='fetch']",
     ],
-    "Call the backend through a domain function in src/shared/api/. Only apiClient in client.ts calls fetch (docs/convention/api.md).",
+    "Call the backend through a domain function in src/shared/api/. Only apiClient in client.ts and postClientLog in clientLogs.ts call fetch (docs/convention/api.md).",
   ),
   "no-api-client-outside-api": selectorRule(
     ["Identifier[name='apiClient']"],

@@ -3,7 +3,7 @@ import type { ClientLogTransport } from "@/shared/api/clientLogs";
 import { describe, expect, it, vi } from "vitest";
 import { createClientLogRemoteSink } from "./clientLogRemoteSink";
 
-const URL = "/api/client-logs";
+const CLIENT_LOGS_URL = "/api/client-logs";
 
 function createFakeTransport() {
   const beacons: Array<{ url: string; body: Blob }> = [];
@@ -52,7 +52,7 @@ describe("client log remote sink", () => {
     });
 
     expect(beacons).toHaveLength(1);
-    expect(beacons[0]?.url).toBe(URL);
+    expect(beacons[0]?.url).toBe(CLIENT_LOGS_URL);
     expect(beacons[0]?.body.type).toBe("text/plain;charset=utf-8");
     expect(JSON.parse(await (beacons[0]?.body.text() ?? ""))).toEqual({
       level: "error",
@@ -65,6 +65,24 @@ describe("client log remote sink", () => {
     });
     expect(transport.fetch).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["a string", "seat 3", { value: "seat 3" }],
+    ["a list", [1, 2], { value: [1, 2] }],
+    ["null", null, { value: null }],
+  ])(
+    "sends a context that is %s inside an object, as the contract types it",
+    async (_label, context, expected) => {
+      const { beacons, transport } = createFakeTransport();
+      const { sink } = createSink(transport);
+
+      sink({ level: "warn", event: "room.seat.taken", context });
+
+      expect(JSON.parse(await (beacons[0]?.body.text() ?? ""))).toMatchObject({
+        context: expected,
+      });
+    },
+  );
 
   it.each([
     [
@@ -87,7 +105,7 @@ describe("client log remote sink", () => {
 
     const [url, init] = fetch.mock.calls[0] ?? [];
 
-    expect(url).toBe(URL);
+    expect(url).toBe(CLIENT_LOGS_URL);
     expect(init).toMatchObject({
       method: "POST",
       keepalive: true,

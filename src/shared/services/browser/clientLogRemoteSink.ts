@@ -23,13 +23,19 @@ interface ClientLogRemoteSinkOptions {
   currentPath: () => string;
 }
 
+/** `context` as the contract types it: a JSON object. */
+type ClientLogPayloadContext = Exclude<
+  ClientLogValue,
+  string | number | boolean | null | undefined | Array<ClientLogValue>
+>;
+
 interface ClientLogPayload {
   level: ClientLogLevel;
   event: string;
   occurredAt: string;
   path: string;
   release: string;
-  context?: ClientLogValue;
+  context?: ClientLogPayloadContext;
   error?: SerializedClientLogError;
 }
 
@@ -98,6 +104,15 @@ function cutError(error: SerializedClientLogError): SerializedClientLogError {
   return cut;
 }
 
+/** Keeps an object `context` and wraps any other value as `{ value }`, so it stays an object. */
+function toPayloadContext(context: ClientLogValue): ClientLogPayloadContext {
+  if (context instanceof Object && !Array.isArray(context)) {
+    return context;
+  }
+
+  return { value: context };
+}
+
 function buildPayload(
   entry: ClientLogRemoteEntry,
   options: ClientLogRemoteSinkOptions,
@@ -111,7 +126,7 @@ function buildPayload(
   };
 
   if (entry.context !== undefined) {
-    payload.context = entry.context;
+    payload.context = toPayloadContext(entry.context);
   }
 
   if (entry.error !== undefined) {
