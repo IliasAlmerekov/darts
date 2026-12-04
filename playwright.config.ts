@@ -33,9 +33,9 @@ const workers =
 
 const config = defineConfig({
   testDir: "./tests",
-  timeout: 60000,
+  timeout: 60_000,
   expect: {
-    timeout: 10000,
+    timeout: 10_000,
   },
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -77,7 +77,7 @@ const config = defineConfig({
     command: `npm run dev -- --host ${devServerHost} --port ${devServerPort} --strictPort`,
     url: baseURL,
     reuseExistingServer: !process.env.CI && !isLinkedWorktree,
-    timeout: 120000,
+    timeout: 120_000,
     stdout: "ignore",
     stderr: "pipe",
   },

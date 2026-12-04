@@ -4,7 +4,7 @@ import { gameQueries } from "@/shared/query/game.queries";
 import { AdminLayout } from "@/shared/ui/admin-layout";
 
 // A route loader may have read the tablet game a moment before the layout mounts.
-const LOADER_READ_FRESH_MS = 1_000;
+const LOADER_READ_FRESH_MS = 1000;
 
 export default function AdminLayoutRoute(): React.JSX.Element {
   const { data } = useQuery({

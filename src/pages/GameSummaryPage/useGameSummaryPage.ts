@@ -23,7 +23,7 @@ interface UseGameSummaryPageResult extends FinishedGameStandings {
 }
 
 // Time to read the message before the page moves to the tablet game.
-const LEAVE_OLD_GAME_DELAY_MS = 2_000;
+const LEAVE_OLD_GAME_DELAY_MS = 2000;
 
 /**
  * Loads summary data for a finished game and provides rematch actions.

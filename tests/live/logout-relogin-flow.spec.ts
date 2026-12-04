@@ -33,7 +33,7 @@ test.describe("Authentication Flow and Redirects", () => {
 
     // Wait for auth redirect resolution.
     await expect
-      .poll(() => new URL(page.url()).pathname, { timeout: 10000 })
+      .poll(() => new URL(page.url()).pathname, { timeout: 10_000 })
       .toMatch(/^\/(?:start)?$/);
 
     const currentPath = new URL(page.url()).pathname;

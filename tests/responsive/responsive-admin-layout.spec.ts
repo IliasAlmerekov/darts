@@ -522,7 +522,7 @@ test.describe("Responsive admin layouts", () => {
     await expect(throwDisplay).toHaveCSS("flex-wrap", "nowrap");
 
     const paddingLeft = await scorePointer.evaluate((el) =>
-      parseFloat(getComputedStyle(el).paddingLeft),
+      Number.parseFloat(getComputedStyle(el).paddingLeft),
     );
 
     expect(paddingLeft).toBeGreaterThan(0);

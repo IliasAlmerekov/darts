@@ -49,11 +49,11 @@ test.describe("Cross-Browser and Responsive Tests", () => {
     expect(loginFormBox?.width).toBeGreaterThan(0);
 
     const emailFontSize = await emailField.evaluate((el) =>
-      parseFloat(getComputedStyle(el).fontSize),
+      Number.parseFloat(getComputedStyle(el).fontSize),
     );
 
     const passwordFontSize = await passwordField.evaluate((el) =>
-      parseFloat(getComputedStyle(el).fontSize),
+      Number.parseFloat(getComputedStyle(el).fontSize),
     );
 
     expect(emailFontSize).toBeGreaterThanOrEqual(16);

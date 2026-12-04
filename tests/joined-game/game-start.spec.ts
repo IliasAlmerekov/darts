@@ -139,6 +139,6 @@ test.describe("Waiting room", () => {
     await expect(lostConnection).toHaveCSS("color", "rgb(255, 32, 1)");
 
     isDown = false;
-    await expect(lostConnection).toHaveCount(0, { timeout: 5_000 });
+    await expect(lostConnection).toHaveCount(0, { timeout: 5000 });
   });
 });

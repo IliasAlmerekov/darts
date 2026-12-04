@@ -42,7 +42,7 @@ export interface HitDot {
 function uniforms(seed: string): [number, number] {
   const value = hash(seed);
 
-  return [((value & 0xffff) + 1) / 0x10000, (value >>> 16) / 0x10000];
+  return [((value & 0xff_ff) + 1) / 0x1_00_00, (value >>> 16) / 0x1_00_00];
 }
 
 /** The radii a number field's dot centres may take, the painted dot inside its ring. */

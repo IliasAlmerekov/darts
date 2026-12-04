@@ -8,7 +8,7 @@ const STARTED = { id: 7, status: "started" } as const;
 describe("parseRouteGameId", () => {
   it("should accept a positive integer", () => {
     expect(parseRouteGameId("7")).toBe(7);
-    expect(parseRouteGameId("9007199254740991")).toBe(9007199254740991);
+    expect(parseRouteGameId("9007199254740991")).toBe(9_007_199_254_740_991);
   });
 
   it.each(["-5", "0", "abc", "1e3", "07", "7.0", " 7", "", "9007199254740993"])(

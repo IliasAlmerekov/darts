@@ -84,7 +84,7 @@ describe("fetchTabletGame after the clock stepped back", () => {
       game: null,
       lastFinishedGameId: 5,
     });
-    vi.spyOn(Date, "now").mockReturnValue(Date.now() - 2_000);
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() - 2000);
     fetchStub.respond("GET", "/api/tablet/game", {
       body: { game: { id: 7, status: "started" }, lastFinishedGameId: 5 },
     });

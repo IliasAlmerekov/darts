@@ -76,7 +76,7 @@ function Dialog({
       }
 
       const firstFocusableElement = focusableElements[0] ?? dialogElement;
-      const lastFocusableElement = focusableElements[focusableElements.length - 1] ?? dialogElement;
+      const lastFocusableElement = focusableElements.at(-1) ?? dialogElement;
 
       const activeElement =
         document.activeElement instanceof HTMLElement ? document.activeElement : null;

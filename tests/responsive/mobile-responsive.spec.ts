@@ -30,11 +30,11 @@ test.describe("Cross-Browser and Responsive Tests", () => {
     expect(signInBox?.height).toBeGreaterThanOrEqual(44);
 
     const emailFontSize = await emailField.evaluate((el) =>
-      parseFloat(getComputedStyle(el).fontSize),
+      Number.parseFloat(getComputedStyle(el).fontSize),
     );
 
     const passwordFontSize = await passwordField.evaluate((el) =>
-      parseFloat(getComputedStyle(el).fontSize),
+      Number.parseFloat(getComputedStyle(el).fontSize),
     );
 
     expect(emailFontSize).toBeGreaterThanOrEqual(16);

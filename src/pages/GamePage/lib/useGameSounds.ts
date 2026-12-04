@@ -29,7 +29,7 @@ function getLastThrow(player: GameThrowsResponse["players"][number]): ThrowLike 
   const current = player.currentRoundThrows;
 
   if (current.length > 0) {
-    return current[current.length - 1] ?? null;
+    return current.at(-1) ?? null;
   }
 
   const history = player.roundHistory;
@@ -38,7 +38,7 @@ function getLastThrow(player: GameThrowsResponse["players"][number]): ThrowLike 
     const throws = history[i]?.throws ?? [];
 
     if (throws.length > 0) {
-      return throws[throws.length - 1] ?? null;
+      return throws.at(-1) ?? null;
     }
   }
 

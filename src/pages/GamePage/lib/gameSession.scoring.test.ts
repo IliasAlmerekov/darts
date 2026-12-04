@@ -170,7 +170,7 @@ function expectBustAtTurnStart({
   const wrapped = activeIndex === 1;
   const bustPlayer = nextState?.players[activeIndex];
   const roundHistory = bustPlayer?.roundHistory ?? [];
-  const lastRound = roundHistory[roundHistory.length - 1];
+  const lastRound = roundHistory.at(-1);
 
   expect(bustPlayer?.score).toBe(turnStartScore);
   expect(bustPlayer?.isBust).toBe(true);
