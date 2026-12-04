@@ -177,8 +177,9 @@ it("blocks input on reload, goes offline if reload fails and retries", async () 
   expect(session.getView().canThrow).toBe(true);
 });
 
-it("reloads after a timed-out throw and shows a throw the server kept once", async () => {
+it("drops the queue after a timed-out head throw and shows a throw the server kept once", async () => {
   const context = setup();
+  const head = deferred<GameThrowsResponse>();
   const withThrow = game(281);
 
   const kept = {
@@ -195,11 +196,15 @@ it("reloads after a timed-out throw and shows a throw the server kept once", asy
   };
 
   context.transport.loads.push(game(), kept);
-  context.transport.throws.push(new TimeoutError("Request timed out after 8000ms"));
+  context.transport.throws.push(head.promise);
   const session = context.start();
   await flush();
 
   session.throwDart(20);
+  session.throwDart(5);
+  await flush();
+  expect(session.getView().status).toBe("syncing");
+  head.reject(new TimeoutError("Request timed out after 8000ms"));
   await flush();
 
   const view = session.getView();

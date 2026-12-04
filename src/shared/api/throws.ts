@@ -8,10 +8,6 @@ import { gameStatusSchema, integerSchema } from "./schemas";
 
 const THROW_DELTA_ENDPOINT = (id: number) => `/game/${id}/throw/delta`;
 
-/**
- * Throw and undo give up after 8 s instead of the 30 s client default: a stalled head request
- * of the throw queue blocks the keypad until it fails, and the game reloads after a failure.
- */
 const THROW_REQUEST_TIMEOUT_MS = 8000;
 
 // ---------------------------------------------------------------------------

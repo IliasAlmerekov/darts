@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TimeoutError } from "./errors";
-import { getGameThrows, recordThrow, undoLastThrow } from "./game";
+import { getGameThrows } from "./game";
+import { recordThrow, undoLastThrow } from "./throws";
 
-/** A server that never answers: the request settles only when its signal aborts. */
 function stalledFetch(_input: string | URL | Request, init?: RequestInit): Promise<Response> {
   return new Promise((_resolve, reject) => {
     init?.signal?.addEventListener("abort", () => {
@@ -23,7 +23,7 @@ async function isSettledAfter(request: Promise<unknown>, ms: number): Promise<bo
   return isSettled;
 }
 
-describe("throw request deadline", () => {
+describe("request deadline without a server answer", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.stubGlobal("fetch", vi.fn(stalledFetch));
@@ -35,23 +35,14 @@ describe("throw request deadline", () => {
   });
 
   it.each([
-    ["recordThrow", () => recordThrow(42, { playerId: 7, value: 20 })],
-    ["undoLastThrow", () => undoLastThrow(42)],
-  ])("%s rejects with TimeoutError at 8 s and not before", async (_name, send) => {
+    ["recordThrow", 8000, () => recordThrow(42, { playerId: 7, value: 20 })],
+    ["undoLastThrow", 8000, () => undoLastThrow(42)],
+    ["getGameThrows", 30_000, () => getGameThrows(42)],
+  ])("%s rejects with TimeoutError at %i ms and not before", async (_name, deadline, send) => {
     const request = send();
     const assertion = expect(request).rejects.toBeInstanceOf(TimeoutError);
 
-    expect(await isSettledAfter(request, 7999)).toBe(false);
-    expect(await isSettledAfter(request, 1)).toBe(true);
-
-    await assertion;
-  });
-
-  it("leaves other game requests on the 30 s default", async () => {
-    const request = getGameThrows(42);
-    const assertion = expect(request).rejects.toBeInstanceOf(TimeoutError);
-
-    expect(await isSettledAfter(request, 29_999)).toBe(false);
+    expect(await isSettledAfter(request, deadline - 1)).toBe(false);
     expect(await isSettledAfter(request, 1)).toBe(true);
 
     await assertion;
