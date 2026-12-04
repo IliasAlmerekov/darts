@@ -1,6 +1,13 @@
 // @vitest-environment node
+import type { ClientLogTransport } from "@/shared/api/clientLogs";
 import { describe, expect, it, vi } from "vitest";
-import { REDACTED_VALUE, createClientLogger, serializeClientLogError } from "./clientLogger";
+import {
+  REDACTED_VALUE,
+  clientLogger,
+  createClientLogger,
+  serializeClientLogError,
+} from "./clientLogger";
+import { createClientLogRemoteSink } from "./clientLogRemoteSink";
 
 describe("client log context", () => {
   it("redacts sensitive keys recursively without mutating the original payload", () => {
@@ -161,5 +168,119 @@ describe("createClientLogger", () => {
         message: "quota exceeded",
       }),
     });
+  });
+});
+
+describe("createClientLogger with a remote sink", () => {
+  function createFakeTransport() {
+    const bodies: Array<Blob> = [];
+
+    return {
+      bodies,
+      transport: {
+        sendBeacon: vi.fn((_url: string, body: Blob): boolean => {
+          bodies.push(body);
+
+          return true;
+        }),
+        fetch: vi.fn((_url: string, _init: RequestInit): Promise<Response> =>
+          Promise.resolve(new Response(null, { status: 204 })),
+        ),
+      },
+    };
+  }
+
+  function createRemoteSink(transport: ClientLogTransport) {
+    return createClientLogRemoteSink({
+      release: "a1b2c3d",
+      transport,
+      now: () => new Date("2026-12-04T10:15:00.000Z"),
+      currentPath: () => "/start",
+    });
+  }
+
+  it("sends a warn and an error entry once each, with the redacted context", async () => {
+    const consoleSink = { warn: vi.fn(), error: vi.fn() };
+    const { bodies, transport } = createFakeTransport();
+    const logger = createClientLogger(consoleSink, createRemoteSink(transport));
+
+    logger.warn("room.restore.access_denied", { context: { roomId: 7, sessionId: "abc" } });
+    logger.error("game.undo.failed", { error: new TypeError("boom") });
+
+    expect(bodies).toHaveLength(2);
+
+    const warnEntry: unknown = JSON.parse(await (bodies[0]?.text() ?? ""));
+    const errorEntry: unknown = JSON.parse(await (bodies[1]?.text() ?? ""));
+
+    expect(warnEntry).toEqual({
+      level: "warn",
+      event: "room.restore.access_denied",
+      occurredAt: "2026-12-04T10:15:00.000Z",
+      path: "/start",
+      release: "a1b2c3d",
+      context: { roomId: 7, sessionId: REDACTED_VALUE },
+    });
+    expect(errorEntry).toEqual({
+      level: "error",
+      event: "game.undo.failed",
+      occurredAt: "2026-12-04T10:15:00.000Z",
+      path: "/start",
+      release: "a1b2c3d",
+      error: { name: "TypeError", message: "boom", stack: expect.any(String) },
+    });
+    expect(consoleSink.warn).toHaveBeenCalledWith("[client:warn] room.restore.access_denied", {
+      context: { roomId: 7, sessionId: REDACTED_VALUE },
+    });
+    expect(consoleSink.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("logs nothing new when the fallback fetch rejects", async () => {
+    const consoleSink = { warn: vi.fn(), error: vi.fn() };
+
+    const transport = {
+      sendBeacon: (): boolean => false,
+      fetch: vi.fn((_url: string, _init: RequestInit): Promise<Response> =>
+        Promise.reject(new TypeError("Failed to fetch")),
+      ),
+    };
+
+    const logger = createClientLogger(consoleSink, createRemoteSink(transport));
+
+    logger.error("window.error", { error: new Error("boom") });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+
+    expect(transport.fetch).toHaveBeenCalledTimes(1);
+    expect(consoleSink.error).toHaveBeenCalledTimes(1);
+    expect(consoleSink.warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps writing entries over the rate limit to the console", () => {
+    const consoleSink = { warn: vi.fn(), error: vi.fn() };
+    const { bodies, transport } = createFakeTransport();
+    const logger = createClientLogger(consoleSink, createRemoteSink(transport));
+
+    for (let index = 1; index <= 11; index += 1) {
+      logger.error(`event.${String(index)}`);
+    }
+
+    expect(bodies).toHaveLength(10);
+    expect(consoleSink.error).toHaveBeenCalledTimes(11);
+  });
+
+  it("sends no request from the app logger outside a production build", () => {
+    const sendBeacon = vi.fn(() => true);
+    const fetch = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    vi.stubGlobal("navigator", { sendBeacon });
+    vi.stubGlobal("fetch", fetch);
+
+    clientLogger.error("window.error", { error: new Error("boom") });
+
+    expect(consoleError).toHaveBeenCalledTimes(1);
+    expect(sendBeacon).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

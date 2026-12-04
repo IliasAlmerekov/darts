@@ -10,6 +10,9 @@ src/shared/api/client.ts                      # ApiValidationError + apiClient t
 src/shared/lib/error/error-to-user-message.ts # generic user-safe message mapping
 src/shared/lib/error/auth-error-handling.ts   # auth-specific user-safe message mapping
 src/shared/services/browser/clientLogger.ts   # logging and key-based redaction
+src/shared/services/browser/clientLogRemoteSink.ts # production: rate limit and cut entries for the backend
+src/shared/api/clientLogs.ts                  # POST /api/client-logs over sendBeacon, fetch fallback
+src/app/globalErrorHandlers.ts                # window error and unhandledrejection logging
 src/app/ErrorBoundary.tsx                     # React Router errorElement logging + fallback UI
 ```
 
@@ -108,6 +111,19 @@ Rules:
 - `clientLogger` redacts values by key name only (`SENSITIVE_KEY_PATTERN`: authorization,
   cookie, csrf, invitationlink, password, secret, session, token). Put such values under a
   matching key or leave them out; never inside a message string or an unrelated key.
+
+### Remote log entries
+
+- Production builds (`import.meta.env.PROD`) also send every warn and error entry to
+  `POST /api/client-logs`; dev and unit tests write to the console only. The entry sent is
+  the parsed and redacted one, so the redaction above applies to the backend too.
+- At most 10 entries a minute leave the browser, and an `event` with the same
+  `error.message` once a minute. Entries over the limit still reach the console.
+- The sink never logs its own failures, so it cannot loop. Code that runs inside it does not
+  call `clientLogger`.
+- `registerGlobalErrorHandlers` in `src/index.tsx` logs uncaught runtime errors as
+  `window.error` and unhandled rejections as `window.unhandledrejection`. It skips resource
+  load errors and the opaque cross-origin `"Script error."`.
 
 ## Route errors
 

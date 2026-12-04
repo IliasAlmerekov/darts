@@ -1,13 +1,17 @@
 import * as v from "valibot";
+import {
+  createBrowserClientLogRemoteSink,
+  type ClientLogRemoteSink,
+} from "@/shared/services/browser/clientLogRemoteSink";
 
 const SENSITIVE_KEY_PATTERN =
   /authorization|cookie|csrf|invitationlink|password|secret|session|token/i;
 
-type ClientLogLevel = "warn" | "error";
+export type ClientLogLevel = "warn" | "error";
 
 type ClientLogSink = Pick<Console, ClientLogLevel>;
 
-interface ClientLogDetails {
+export interface ClientLogDetails {
   /** Event data. The logger parses it and redacts sensitive keys before it writes the entry. */
   context?: unknown;
   /** The caught error or rejection reason. */
@@ -19,14 +23,14 @@ export interface ClientLogger {
   error(event: string, details?: ClientLogDetails): void;
 }
 
-interface SerializedClientLogError {
+export interface SerializedClientLogError {
   name: string;
   message: string;
   stack?: string;
 }
 
 /** A logged value after parsing: JSON-like data with errors serialized and secrets redacted. */
-type ClientLogValue =
+export type ClientLogValue =
   | string
   | number
   | boolean
@@ -127,11 +131,12 @@ export function serializeClientLogError(cause: unknown): SerializedClientLogErro
 }
 
 function emitClientLog(
-  sink: ClientLogSink,
+  sinks: ClientLogSinks,
   level: ClientLogLevel,
   event: string,
   details?: ClientLogDetails,
 ): void {
+  const { sink, remoteSink } = sinks;
   const entry: ClientLogEntry = {};
 
   if (details?.context !== undefined) {
@@ -142,6 +147,8 @@ function emitClientLog(
     entry.error = serializeClientLogError(details.error);
   }
 
+  remoteSink?.({ level, event, ...entry });
+
   if (Object.keys(entry).length === 0) {
     sink[level](`[client:${level}] ${event}`);
 
@@ -151,15 +158,34 @@ function emitClientLog(
   sink[level](`[client:${level}] ${event}`, entry);
 }
 
-export function createClientLogger(sink: ClientLogSink = console): ClientLogger {
+interface ClientLogSinks {
+  sink: ClientLogSink;
+  remoteSink: ClientLogRemoteSink | undefined;
+}
+
+/**
+ * Writes each entry to `sink` and, when given, also hands it to `remoteSink`. The remote
+ * sink gets the parsed and redacted entry, never the raw details.
+ */
+export function createClientLogger(
+  sink: ClientLogSink = console,
+  remoteSink?: ClientLogRemoteSink,
+): ClientLogger {
+  const sinks: ClientLogSinks = { sink, remoteSink };
+
   return {
     warn: (event: string, details?: ClientLogDetails): void => {
-      emitClientLog(sink, "warn", event, details);
+      emitClientLog(sinks, "warn", event, details);
     },
     error: (event: string, details?: ClientLogDetails): void => {
-      emitClientLog(sink, "error", event, details);
+      emitClientLog(sinks, "error", event, details);
     },
   };
 }
 
-export const clientLogger = createClientLogger();
+// Production builds also send warn and error entries to the backend; dev and tests keep
+// the console only.
+export const clientLogger = createClientLogger(
+  console,
+  import.meta.env.PROD ? createBrowserClientLogRemoteSink() : undefined,
+);

@@ -3,6 +3,10 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
+# Short commit SHA the app reports as its release in client log entries. .git is not in
+# the build context, so the release workflow passes it in; other builds report "dev".
+ARG VITE_RELEASE=dev
+ENV VITE_RELEASE=$VITE_RELEASE
 RUN npm run build
 
 FROM nginx:1.28-alpine

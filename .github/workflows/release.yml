@@ -102,6 +102,7 @@ jobs:
           VERSION: ${{ needs.checks.outputs.version }}
         run: |
           docker build --platform linux/amd64 \
+            --build-arg "VITE_RELEASE=${GITHUB_SHA::7}" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --label "org.opencontainers.image.version=$VERSION" \
             -f deploy/frontend.Dockerfile -t "$IMAGE" .

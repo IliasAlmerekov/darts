@@ -585,7 +585,9 @@ export default [
   },
   {
     files: ["src/**/*.{ts,tsx}"],
-    ignores: [...SRC_TESTS, "src/shared/api/client.ts"],
+    // clientLogs.ts posts log entries with sendBeacon and a keepalive fetch fallback, which
+    // apiClient cannot send: the request must outlive the page and carry a text/plain body.
+    ignores: [...SRC_TESTS, "src/shared/api/client.ts", "src/shared/api/clientLogs.ts"],
     rules: { "conventions/no-fetch-outside-client": "error" },
   },
   {
