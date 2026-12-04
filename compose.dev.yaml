@@ -21,5 +21,31 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
+  # Headless Chrome for agent browser checks, driven with scripts/browser.sh.
+  # Host networking lets Chrome open localhost:5173 and a worktree's :5174, so the
+  # page is a secure context and the backend's Secure session cookie is kept.
+  # Chrome for Testing ships linux64 only; Apple Silicon runs it under emulation.
+  browser:
+    platform: linux/amd64
+    build:
+      dockerfile_inline: |
+        FROM node:26.14.0-bookworm-slim
+        ARG AGENT_BROWSER_VERSION=0.44.0
+        ARG CHROME_VERSION=158.0.8127.107
+        RUN apt-get update \
+          && apt-get install -y --no-install-recommends ca-certificates curl unzip \
+          && curl -fsSL -o /tmp/chrome.zip "https://storage.googleapis.com/chrome-for-testing-public/$${CHROME_VERSION}/linux64/chrome-linux64.zip" \
+          && unzip -q /tmp/chrome.zip -d /opt && rm /tmp/chrome.zip \
+          && sed -E 's/ \|.*//; s/ \(.*//' /opt/chrome-linux64/deb.deps | xargs apt-get install -y --no-install-recommends \
+          && rm -rf /var/lib/apt/lists/* \
+          && npm install -g "agent-browser@$${AGENT_BROWSER_VERSION}" \
+          && npm cache clean --force
+        ENV AGENT_BROWSER_EXECUTABLE_PATH=/opt/chrome-linux64/chrome \
+            AGENT_BROWSER_ARGS=--no-sandbox
+    command: ["sleep", "infinity"]
+    init: true
+    network_mode: host
+    shm_size: 1gb
+
 volumes:
   frontend_node_modules:
