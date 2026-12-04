@@ -81,6 +81,25 @@ function hasPlanB(
   );
 }
 
+function compareEarlierDarts(a: Array<Segment>, b: Array<Segment>): number {
+  for (let i = 0; i < a.length - 1; i += 1) {
+    const dartA = a[i];
+    const dartB = b[i];
+
+    if (!dartA || !dartB) {
+      break;
+    }
+
+    const difference = earlierRank(dartA) - earlierRank(dartB);
+
+    if (difference !== 0) {
+      return difference;
+    }
+  }
+
+  return 0;
+}
+
 export function getCheckoutSuggestion(
   remaining: number,
   dartsLeft: number,
@@ -103,57 +122,38 @@ export function getCheckoutSuggestion(
     return null;
   }
 
+  const compareLastDart = (a: Array<Segment>, b: Array<Segment>): number => {
+    const lastA = a.at(-1);
+    const lastB = b.at(-1);
+
+    return lastA && lastB ? lastRank(lastA, mode) - lastRank(lastB, mode) : 0;
+  };
+
+  // Plan B depends only on a route's first dart, so the sort computes it once per segment.
+  const planBByFirstDart = new Map<Segment | undefined, boolean>();
+
+  const planB = ([first]: Array<Segment>): boolean => {
+    const known = planBByFirstDart.get(first);
+
+    if (known !== undefined) {
+      return known;
+    }
+
+    const result = hasPlanB(first, remaining, dartsLeft, mode);
+    planBByFirstDart.set(first, result);
+
+    return result;
+  };
+
+  const comparePlanB = (a: Array<Segment>, b: Array<Segment>): number =>
+    Number(planB(b)) - Number(planB(a));
+
   for (let length = 1; length <= dartsLeft; length += 1) {
     const candidates = routes(remaining, length, mode);
 
     if (candidates.length === 0) {
       continue;
     }
-
-    const compareLastDart = (a: Array<Segment>, b: Array<Segment>): number => {
-      const lastA = a.at(-1);
-      const lastB = b.at(-1);
-
-      return lastA && lastB ? lastRank(lastA, mode) - lastRank(lastB, mode) : 0;
-    };
-
-    // Plan B depends only on a route's first dart, so the sort computes it once per segment.
-    const planBByFirstDart = new Map<Segment | undefined, boolean>();
-
-    const planB = ([first]: Array<Segment>): boolean => {
-      const known = planBByFirstDart.get(first);
-
-      if (known !== undefined) {
-        return known;
-      }
-
-      const result = hasPlanB(first, remaining, dartsLeft, mode);
-      planBByFirstDart.set(first, result);
-
-      return result;
-    };
-
-    const comparePlanB = (a: Array<Segment>, b: Array<Segment>): number =>
-      Number(planB(b)) - Number(planB(a));
-
-    const compareEarlierDarts = (a: Array<Segment>, b: Array<Segment>): number => {
-      for (let i = 0; i < a.length - 1; i += 1) {
-        const dartA = a[i];
-        const dartB = b[i];
-
-        if (!dartA || !dartB) {
-          break;
-        }
-
-        const difference = earlierRank(dartA) - earlierRank(dartB);
-
-        if (difference !== 0) {
-          return difference;
-        }
-      }
-
-      return 0;
-    };
 
     const comparators = [compareLastDart, comparePlanB, compareEarlierDarts];
     candidates.sort((a, b) => {

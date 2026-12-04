@@ -46,6 +46,10 @@ function isNotFoundRouteError(cause: unknown): boolean {
   return isRouteErrorResponse(cause) && cause.status === 404;
 }
 
+function handleReload(): void {
+  window.location.reload();
+}
+
 export default function ErrorBoundary(): React.JSX.Element {
   const routeError = useRouteError();
   const isNotFound = isNotFoundRouteError(routeError);
@@ -73,10 +77,6 @@ export default function ErrorBoundary(): React.JSX.Element {
       error: normalized.error,
     });
   }, [routeError, isNotFound]);
-
-  const handleReload = (): void => {
-    window.location.reload();
-  };
 
   if (isNotFound) {
     return <NotFoundPage />;
