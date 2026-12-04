@@ -157,6 +157,20 @@ Rules:
 - Do not replace unit coverage with E2E coverage when the behavior is local and
   deterministic.
 
+## Mutation testing
+
+Coverage shows which lines the tests run, not whether a test fails when the code changes.
+StrykerJS (`stryker.config.json`) changes production code and reruns the tests that cover
+each change; a change that no test catches survives. It runs on demand only, because a full
+run over `src/` takes over an hour. Run it on the source files whose tests you add or change:
+
+```bash
+npm run mutate -- --mutate src/shared/lib/player/profile.ts
+```
+
+Open `reports/mutation/mutation.html` and add assertions for the surviving mutants that
+change behaviour the user can see. A survivor in log text or in an equivalent rewrite may stay.
+
 ## Verification
 
 Run affected Vitest files and, for browser flows, the relevant mocked Playwright specs.

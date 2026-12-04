@@ -29,3 +29,7 @@ yarn-error.log*
 
 # TypeScript incremental build output
 *.tsbuildinfo
+
+# mutation testing
+/reports
+/.stryker-tmp
