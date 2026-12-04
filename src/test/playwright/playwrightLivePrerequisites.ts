@@ -10,8 +10,8 @@ export const LIVE_BACKEND_HEALTH_PATH = "/api/health";
 export function findMissingLivePrerequisites(
   env: PlaywrightLiveTestEnv,
   health: LiveBackendHealth,
-): string[] {
-  const problems: string[] = [];
+): Array<string> {
+  const problems: Array<string> = [];
   const credentials = resolvePlaywrightAuthTestCredentials(env);
 
   if (!credentials.isConfigured) {

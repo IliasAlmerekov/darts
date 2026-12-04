@@ -18,7 +18,7 @@ type PlayerThrow = {
 
 type RoundHistory = {
   round?: number;
-  throws: PlayerThrow[];
+  throws: Array<PlayerThrow>;
 };
 
 type MockPlayer = {
@@ -31,8 +31,8 @@ type MockPlayer = {
   position: number | null;
   placement?: number | null;
   throwsInCurrentRound: number;
-  currentRoundThrows: PlayerThrow[];
-  roundHistory: RoundHistory[];
+  currentRoundThrows: Array<PlayerThrow>;
+  roundHistory: Array<RoundHistory>;
 };
 
 type MockGameState = {
@@ -41,7 +41,7 @@ type MockGameState = {
   currentRound: number;
   activePlayerId: number;
   currentThrowCount: number;
-  players: MockPlayer[];
+  players: Array<MockPlayer>;
   winnerId: number | null;
   settings: {
     startScore: number;
@@ -53,8 +53,8 @@ type MockGameState = {
 export type RouteOptions = {
   gameId?: number;
   initialState: MockGameState;
-  throwStates?: MockGameState[];
-  undoStates?: MockGameState[];
+  throwStates?: Array<MockGameState>;
+  undoStates?: Array<MockGameState>;
   undoResponseDelayMs?: number;
   conflictOnThrow?: boolean;
   conflictRefetchState?: MockGameState;

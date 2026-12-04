@@ -12,7 +12,7 @@ function KeyboardComponent({ onThrow, disabled }: KeyboardProps): React.JSX.Elem
   const [doubleNext, setDoubleNext] = useState(false);
   const [tripleNext, setTripleNext] = useState(false);
 
-  const btnValues: (number | "Triple" | "Double")[][] = [
+  const btnValues: Array<Array<number | "Triple" | "Double">> = [
     [1, 2, 3, 4, 5, "Double", 6, 7, 8],
     [9, 10, "Triple", 11, 12, 13, 14, 15, 16],
     [17, 18, 19, 20, 25, 0],

@@ -58,7 +58,7 @@ interface GameSession {
   /** The game as the server acknowledged it. */
   confirmed: GameThrowsResponse | null;
   /** Throws and undos the server has not acknowledged yet, in tap order. */
-  pending: readonly PendingOp[];
+  pending: ReadonlyArray<PendingOp>;
   /** True while the request for `pending[0]` is on its way. */
   isHeadSent: boolean;
   recovery: Recovery;
@@ -88,8 +88,8 @@ interface QueueView {
   shouldShowFinishOverlay: boolean;
   /** The overlay's Finish game may be sent: the server acknowledged every tap (#96). */
   canFinishGame: boolean;
-  activePlayers: UIPlayer[];
-  finishedPlayers: UIPlayer[];
+  activePlayers: Array<UIPlayer>;
+  finishedPlayers: Array<UIPlayer>;
   activePlayer: GameThrowsResponse["players"][number] | null;
 }
 
@@ -224,7 +224,7 @@ function enqueueUndo(session: GameSession): GameSession {
   const last = session.pending[lastIndex];
   const isLastSent = lastIndex === 0 && session.isHeadSent;
 
-  const pending: readonly PendingOp[] =
+  const pending: ReadonlyArray<PendingOp> =
     last?.kind === "throw" && !isLastSent
       ? session.pending.slice(0, lastIndex)
       : [...session.pending, { kind: "undo" }];

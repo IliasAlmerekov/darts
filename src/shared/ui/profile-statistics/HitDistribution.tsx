@@ -76,7 +76,7 @@ const SEGMENTS = BOARD_ORDER.map((segment, index) => {
   const single = index % 2 === 0 ? styles.singleDark : styles.singleLight;
   const ring = index % 2 === 0 ? styles.ringRed : styles.ringGreen;
 
-  const fields: BoardFieldArea[] = [
+  const fields: Array<BoardFieldArea> = [
     {
       field: `S${segment}`,
       path: ringSlice(OUTER_BULL_RADIUS, TREBLE_INNER, start, end),
@@ -102,7 +102,7 @@ const SEGMENTS = BOARD_ORDER.map((segment, index) => {
   return { segment, fields, labelX, labelY };
 });
 
-const CENTRE_FIELDS: BoardFieldArea[] = [
+const CENTRE_FIELDS: Array<BoardFieldArea> = [
   {
     field: "BULL",
     path: `${circlePath(OUTER_BULL_RADIUS)} ${circlePath(BULL_RADIUS)}`,

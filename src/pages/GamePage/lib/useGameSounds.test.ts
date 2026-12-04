@@ -7,8 +7,8 @@ import { useGameSounds } from "./useGameSounds";
 import type { GameThrowsResponse, PlayerThrow } from "@/shared/api/game";
 
 type PlayerOverrides = Partial<GameThrowsResponse["players"][number]> & {
-  throws?: PlayerThrow[];
-  historyThrows?: PlayerThrow[][];
+  throws?: Array<PlayerThrow>;
+  historyThrows?: Array<Array<PlayerThrow>>;
 };
 
 function createGame(overrides: Partial<GameThrowsResponse> = {}): GameThrowsResponse {
@@ -59,7 +59,7 @@ interface SoundsHookProps {
   game: GameThrowsResponse | null;
 }
 
-const sounds: string[] = [];
+const sounds: Array<string> = [];
 
 class FakeAudio {
   volume = 1;

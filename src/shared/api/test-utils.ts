@@ -61,7 +61,7 @@ const callConfigSchema = v.object({
 export function respondWith(
   payload: JsonValue,
   response?: Response,
-): (...args: unknown[]) => Promise<never> {
+): (...args: Array<unknown>) => Promise<never> {
   return (...args) => {
     const config = args.at(-1);
 

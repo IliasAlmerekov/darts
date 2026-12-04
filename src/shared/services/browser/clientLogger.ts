@@ -33,7 +33,7 @@ type ClientLogValue =
   | null
   | undefined
   | SerializedClientLogError
-  | ClientLogValue[]
+  | Array<ClientLogValue>
   | { [key: string]: ClientLogValue };
 
 interface ClientLogEntry {

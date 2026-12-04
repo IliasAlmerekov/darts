@@ -57,7 +57,7 @@ const loadStartRoute = vi.fn(() => null);
 // MockAudio — browser API boundary stub
 // ---------------------------------------------------------------------------
 
-const audioSources: string[] = [];
+const audioSources: Array<string> = [];
 
 class MockAudio {
   volume = 1;

@@ -14,7 +14,7 @@
 // implementation calls through to this wrapper, and the test still fails.
 import { afterAll, afterEach } from "vitest";
 
-const loggedMessages: string[] = [];
+const loggedMessages: Array<string> = [];
 
 function recordConsole(method: "error" | "warn"): void {
   const print = console[method];

@@ -142,7 +142,7 @@ function isPressed(name: string): boolean {
 
 // The Game Mode and Points buttons carry aria-pressed; Retry does not.
 /** Game setting options. The Sound group is a device setting and never waits for the game. */
-function getOptionButtons(): HTMLElement[] {
+function getOptionButtons(): Array<HTMLElement> {
   const soundGroup = screen.queryByRole("heading", { name: "Sound" })?.closest("section");
 
   return screen

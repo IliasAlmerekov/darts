@@ -18,7 +18,7 @@ import { buildBackendPlayer, buildGameThrowsResponse } from "@/shared/types/game
 type GameFixture = {
   id: number;
   status: "lobby" | "started" | "finished";
-  players: { id: number; name: string; position: number }[];
+  players: Array<{ id: number; name: string; position: number }>;
   settings: { startScore: number; doubleOut: boolean; tripleOut: boolean };
 };
 

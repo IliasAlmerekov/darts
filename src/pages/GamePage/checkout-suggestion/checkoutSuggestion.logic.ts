@@ -7,7 +7,7 @@ interface Segment {
   points: number;
 }
 
-const segments: Segment[] = (["single", "double", "triple"] as const).flatMap((ring) =>
+const segments: Array<Segment> = (["single", "double", "triple"] as const).flatMap((ring) =>
   Array.from({ length: ring === "triple" ? 20 : 21 }, (_, index) => {
     const number = index === 20 ? 25 : index + 1;
 
@@ -15,10 +15,10 @@ const segments: Segment[] = (["single", "double", "triple"] as const).flatMap((r
   }),
 );
 
-const cache = new Map<string, string[] | null>();
+const cache = new Map<string, Array<string> | null>();
 const doubleOrder = [20, 16, 8, 18, 12, 10, 25];
 
-function routes(score: number, length: number, mode: GameMode): Segment[][] {
+function routes(score: number, length: number, mode: GameMode): Array<Array<Segment>> {
   if (length === 1) {
     return segments.flatMap((s) =>
       s.points === score && allowsCheckoutWith(s.ring, mode) ? [[s]] : [],
@@ -85,7 +85,7 @@ export function getCheckoutSuggestion(
   remaining: number,
   dartsLeft: number,
   mode: GameMode,
-): string[] | null {
+): Array<string> | null {
   const key = `${mode}:${remaining}:${dartsLeft}`;
 
   if (cache.has(key)) {
@@ -110,7 +110,7 @@ export function getCheckoutSuggestion(
       continue;
     }
 
-    const compareLastDart = (a: Segment[], b: Segment[]): number => {
+    const compareLastDart = (a: Array<Segment>, b: Array<Segment>): number => {
       const lastA = a.at(-1);
       const lastB = b.at(-1);
 
@@ -120,7 +120,7 @@ export function getCheckoutSuggestion(
     // Plan B depends only on a route's first dart, so the sort computes it once per segment.
     const planBByFirstDart = new Map<Segment | undefined, boolean>();
 
-    const planB = ([first]: Segment[]): boolean => {
+    const planB = ([first]: Array<Segment>): boolean => {
       const known = planBByFirstDart.get(first);
 
       if (known !== undefined) {
@@ -133,10 +133,10 @@ export function getCheckoutSuggestion(
       return result;
     };
 
-    const comparePlanB = (a: Segment[], b: Segment[]): number =>
+    const comparePlanB = (a: Array<Segment>, b: Array<Segment>): number =>
       Number(planB(b)) - Number(planB(a));
 
-    const compareEarlierDarts = (a: Segment[], b: Segment[]): number => {
+    const compareEarlierDarts = (a: Array<Segment>, b: Array<Segment>): number => {
       for (let i = 0; i < a.length - 1; i += 1) {
         const dartA = a[i];
         const dartB = b[i];

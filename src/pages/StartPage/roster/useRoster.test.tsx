@@ -27,11 +27,11 @@ import { buildBackendPlayer, buildGameThrowsResponse } from "@/shared/types/game
 // Helpers
 // ---------------------------------------------------------------------------
 
-const getResponse = vi.fn<(...args: unknown[]) => Promise<JsonValue | void>>();
-const postResponse = vi.fn<(...args: unknown[]) => Promise<JsonValue | void>>();
-const deleteResponse = vi.fn<(...args: unknown[]) => Promise<JsonValue | void>>();
+const getResponse = vi.fn<(...args: Array<unknown>) => Promise<JsonValue | void>>();
+const postResponse = vi.fn<(...args: Array<unknown>) => Promise<JsonValue | void>>();
+const deleteResponse = vi.fn<(...args: Array<unknown>) => Promise<JsonValue | void>>();
 
-function responseBody(payload: JsonValue): (...args: unknown[]) => Promise<JsonValue> {
+function responseBody(payload: JsonValue): (...args: Array<unknown>) => Promise<JsonValue> {
   return () => Promise.resolve(payload);
 }
 
@@ -321,7 +321,7 @@ describe("useRoster", () => {
     testQueryClient.setQueryData(gameQueries.roster(5).queryKey, []);
     const { result } = renderGamePlayers(5);
 
-    const taken = (data: { message?: string; suggestions?: (string | number)[] }): ApiError =>
+    const taken = (data: { message?: string; suggestions?: Array<string | number> }): ApiError =>
       new ApiError("Conflict", {
         status: 409,
         data: { success: false, error: "USERNAME_TAKEN", ...data },

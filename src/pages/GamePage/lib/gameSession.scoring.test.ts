@@ -111,7 +111,7 @@ function buildTurnState({
 }: {
   rule: "single" | "double" | "triple";
   turnStartScore: number;
-  priorThrowValues: readonly number[];
+  priorThrowValues: ReadonlyArray<number>;
   activeIndex: 0 | 1;
 }): GameThrowsResponse {
   const base = buildGameData();
@@ -163,7 +163,7 @@ function expectBustAtTurnStart({
   nextState: GameThrowsResponse | null;
   activeIndex: 0 | 1;
   turnStartScore: number;
-  priorThrowValues: readonly number[];
+  priorThrowValues: ReadonlyArray<number>;
   lastThrowValue: number;
 }): void {
   const otherIndex = activeIndex === 0 ? 1 : 0;
@@ -594,7 +594,7 @@ describe("session scoring and undo", () => {
 describe("session undo after a completed turn", () => {
   function turn(
     round: number,
-    ...values: number[]
+    ...values: Array<number>
   ): GameThrowsResponse["players"][number]["roundHistory"][number] {
     return { round, throws: values.map(singleThrow) };
   }

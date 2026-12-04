@@ -54,7 +54,7 @@ function block(name: string): HTMLElement {
 }
 
 /** The decorative images before the name in the card: the avatar or its fallback icon. */
-function avatarImages(): HTMLElement[] {
+function avatarImages(): Array<HTMLElement> {
   const card = screen.getByRole("region", { name: "Player stats" });
   const name = within(card).getByRole("heading", { level: 2 });
 

@@ -4,7 +4,7 @@ import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { collectApplicationSourceFiles, SOURCE_ROOT } from "./applicationSourceFiles";
 
-function filesMatching(pattern: RegExp): string[] {
+function filesMatching(pattern: RegExp): Array<string> {
   return collectApplicationSourceFiles(SOURCE_ROOT)
     .filter((filePath) => pattern.test(readFileSync(filePath, "utf8")))
     .map((filePath) => relative(SOURCE_ROOT, filePath))

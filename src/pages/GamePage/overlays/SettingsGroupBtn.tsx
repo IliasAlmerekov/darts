@@ -8,7 +8,7 @@ interface ButtonOption {
 
 interface SettingsGroupProps {
   title: string;
-  options: readonly ButtonOption[];
+  options: ReadonlyArray<ButtonOption>;
   selectedId?: string | number;
   onClick?: (id: string | number) => void;
 }

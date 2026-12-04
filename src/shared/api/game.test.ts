@@ -184,7 +184,7 @@ const requiredAckKeys: ReadonlyArray<[path: string, wrongValue: JsonValue]> = [
 ];
 
 // Array.isArray does not narrow a readonly array out of a union.
-function isJsonArray(value: JsonValue | undefined): value is readonly JsonValue[] {
+function isJsonArray(value: JsonValue | undefined): value is ReadonlyArray<JsonValue> {
   return Array.isArray(value);
 }
 
@@ -194,7 +194,7 @@ function isJsonArray(value: JsonValue | undefined): value is readonly JsonValue[
  */
 function updateAt(
   value: JsonValue | undefined,
-  keys: readonly string[],
+  keys: ReadonlyArray<string>,
   update: () => JsonValue | undefined,
 ): JsonValue | undefined {
   const [head, ...rest] = keys;

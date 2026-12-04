@@ -14,7 +14,7 @@ type PlayerThrow = {
 
 type RoundHistory = {
   round?: number;
-  throws: PlayerThrow[];
+  throws: Array<PlayerThrow>;
 };
 
 type MockPlayer = {
@@ -27,8 +27,8 @@ type MockPlayer = {
   position: number | null;
   placement: number | null;
   throwsInCurrentRound: number;
-  currentRoundThrows: PlayerThrow[];
-  roundHistory: RoundHistory[];
+  currentRoundThrows: Array<PlayerThrow>;
+  roundHistory: Array<RoundHistory>;
 };
 
 type MockGameState = {
@@ -37,7 +37,7 @@ type MockGameState = {
   currentRound: number;
   activePlayerId: number;
   currentThrowCount: number;
-  players: MockPlayer[];
+  players: Array<MockPlayer>;
   winnerId: number | null;
   settings: {
     startScore: number;
@@ -545,7 +545,7 @@ test.describe("Basic Throw Mechanics and Validation", () => {
   test("1.7b Rapid undo from finish overlay keeps state stable for the next throw", async ({
     page,
   }) => {
-    const consoleMessages: string[] = [];
+    const consoleMessages: Array<string> = [];
     page.on("console", (message) => {
       consoleMessages.push(message.text());
     });

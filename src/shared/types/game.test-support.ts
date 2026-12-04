@@ -69,7 +69,7 @@ export function buildGameThrowsResponse(
  * Four finished players in finishing order. Cara has no recorded rounds, which is what the
  * API normalizer produces when the backend sends `roundsPlayed: null`.
  */
-export function buildFinishedPlayerResponses(): FinishedPlayerResponse[] {
+export function buildFinishedPlayerResponses(): Array<FinishedPlayerResponse> {
   return [
     {
       playerId: 1,
@@ -93,7 +93,7 @@ export function buildFinishedPlayerResponses(): FinishedPlayerResponse[] {
 }
 
 /** The standings entries the summary and detail pages show for `buildFinishedPlayerResponses()`. */
-export function buildExpectedStandings(): StandingsEntry[] {
+export function buildExpectedStandings(): Array<StandingsEntry> {
   return [
     { id: 1, name: "Alice", rounds: 5, threeDartAverage: "60.50" },
     { id: 2, name: "Bob", rounds: 6, threeDartAverage: "50.00" },

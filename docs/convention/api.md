@@ -226,7 +226,7 @@ A mapper is a pure function that turns a backend DTO shape into a UI type. Two k
 function are not mappers, and render-flow hooks may call them:
 
 - functions that reorder or derive values within UI types (`sortRoster` takes and
-  returns `Seat[]`, `getFinishedPlayers` takes and returns `UIPlayer[]`);
+  returns `Array<Seat>`, `getFinishedPlayers` takes and returns `Array<UIPlayer>`);
 - error -> user message functions (`mapInvitationErrorMessage`), which follow
   "Error -> user message".
 

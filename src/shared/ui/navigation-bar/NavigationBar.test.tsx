@@ -9,7 +9,7 @@ import NavigationBar from "./NavigationBar";
 import styles from "./NavigationBar.module.css";
 
 // The highlighted link at each route commit, read before passive effects run.
-let highlightAtRouteCommit: string[] = [];
+let highlightAtRouteCommit: Array<string> = [];
 
 function LocationProbe(): React.JSX.Element {
   const location = useLocation();
@@ -36,11 +36,11 @@ function LocationProbe(): React.JSX.Element {
 
 const LOBBY_7 = { id: 7, status: "lobby" } as const;
 
-function renderAt(...history: string[]): void {
+function renderAt(...history: Array<string>): void {
   renderWithGameAt(LOBBY_7, ...history);
 }
 
-function renderWithGameAt(tabletGame: TabletGame | null, ...history: string[]): void {
+function renderWithGameAt(tabletGame: TabletGame | null, ...history: Array<string>): void {
   render(
     <MemoryRouter initialEntries={history} initialIndex={history.length - 1}>
       <NavigationBar tabletGame={tabletGame} />

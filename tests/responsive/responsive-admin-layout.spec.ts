@@ -18,11 +18,11 @@ type MockPlayer = {
   isGuest: boolean;
   position: number;
   throwsInCurrentRound: number;
-  currentRoundThrows: unknown[];
-  roundHistory: unknown[];
+  currentRoundThrows: Array<unknown>;
+  roundHistory: Array<unknown>;
 };
 
-const createMockPlayers = (count: number): MockPlayer[] => {
+const createMockPlayers = (count: number): Array<MockPlayer> => {
   return Array.from({ length: count }, (_, index) => ({
     id: index + 1,
     name: `Player ${index + 1}`,
@@ -41,7 +41,7 @@ const mockGame = async (
   page: Page,
   gameId = 1,
   status: "started" | "lobby" = "started",
-  players: MockPlayer[] = createMockPlayers(2),
+  players: Array<MockPlayer> = createMockPlayers(2),
 ): Promise<void> => {
   await mockQuietRoomStream(page);
   await mockTabletGame(

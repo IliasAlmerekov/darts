@@ -3,9 +3,9 @@ import { getGameThrows } from "@/shared/api/game";
 import { gameQueries } from "./game.queries";
 import { queryClient } from "./queryClient";
 
-const pendingReorders = new Map<number, (seats: Seat[]) => void>();
+const pendingReorders = new Map<number, (seats: Array<Seat>) => void>();
 
-export function mergeRosterOrder(order: Seat[], members: Seat[]): Seat[] {
+export function mergeRosterOrder(order: Array<Seat>, members: Array<Seat>): Array<Seat> {
   const incoming = new Map(members.map((seat) => [seat.id, seat]));
 
   const kept = order.flatMap((seat) => {
@@ -18,11 +18,14 @@ export function mergeRosterOrder(order: Seat[], members: Seat[]): Seat[] {
   return [...kept, ...incoming.values()].map((seat, position) => ({ ...seat, position }));
 }
 
-export async function readRoster(gameId: number, signal: AbortSignal): Promise<Seat[]> {
+export async function readRoster(gameId: number, signal: AbortSignal): Promise<Array<Seat>> {
   return toRoster((await getGameThrows(gameId, signal)).players);
 }
 
-export function holdRosterOrder(gameId: number, reconcile: (seats: Seat[]) => void): () => void {
+export function holdRosterOrder(
+  gameId: number,
+  reconcile: (seats: Array<Seat>) => void,
+): () => void {
   pendingReorders.set(gameId, reconcile);
 
   return () => {
@@ -32,7 +35,7 @@ export function holdRosterOrder(gameId: number, reconcile: (seats: Seat[]) => vo
   };
 }
 
-export function writeServerRoster(gameId: number, seats: Seat[]): void {
+export function writeServerRoster(gameId: number, seats: Array<Seat>): void {
   const reconcile = pendingReorders.get(gameId);
 
   if (reconcile) {
@@ -42,7 +45,7 @@ export function writeServerRoster(gameId: number, seats: Seat[]): void {
   }
 }
 
-export function writeRoster(gameId: number, seats: Seat[]): void {
+export function writeRoster(gameId: number, seats: Array<Seat>): void {
   const { queryKey } = gameQueries.roster(gameId);
   void queryClient.cancelQueries({ queryKey });
   queryClient.setQueryData(queryKey, seats);

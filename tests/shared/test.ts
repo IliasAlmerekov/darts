@@ -3,7 +3,7 @@ import { mockTabletGame } from "./tablet-game-mocks";
 
 interface UnmockedApiGuardFixtures {
   failOnUnmockedApi: boolean;
-  unmockedApiRequests: string[];
+  unmockedApiRequests: Array<string>;
   backgroundApiMocks: void;
 }
 
@@ -24,7 +24,7 @@ export const test = base.extend<UnmockedApiGuardFixtures>({
   failOnUnmockedApi: [true, { option: true }],
   unmockedApiRequests: [
     async ({ page, failOnUnmockedApi }, use) => {
-      const unmockedApiRequests: string[] = [];
+      const unmockedApiRequests: Array<string> = [];
 
       await page.route(isApiRequest, async (route) => {
         const request = route.request();

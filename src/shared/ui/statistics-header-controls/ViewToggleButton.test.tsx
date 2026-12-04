@@ -8,7 +8,7 @@ import ViewToggleButton from "./ViewToggleButton";
 import styles from "./ViewToggleButton.module.css";
 
 // The highlighted link at each route commit, read before passive effects run.
-let highlightAtRouteCommit: string[] = [];
+let highlightAtRouteCommit: Array<string> = [];
 
 function LocationProbe(): React.JSX.Element {
   const location = useLocation();
@@ -33,7 +33,7 @@ function LocationProbe(): React.JSX.Element {
   );
 }
 
-function renderAt(...history: string[]): void {
+function renderAt(...history: Array<string>): void {
   render(
     <MemoryRouter initialEntries={history} initialIndex={history.length - 1}>
       <ViewToggleButton />

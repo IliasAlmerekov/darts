@@ -55,7 +55,7 @@ test.describe("Accessibility and Usability", () => {
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: "Sign up" })).toBeFocused();
 
-    const allFocusableElements: Locator[] = [
+    const allFocusableElements: Array<Locator> = [
       emailField,
       passwordField,
       page.getByRole("button", { name: "Show password" }),

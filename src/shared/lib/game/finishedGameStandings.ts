@@ -15,8 +15,8 @@ export interface StandingsEntry {
 }
 
 export interface FinishedGameStandings {
-  podiumData: StandingsEntry[];
-  leaderBoardList: StandingsEntry[];
+  podiumData: Array<StandingsEntry>;
+  leaderBoardList: Array<StandingsEntry>;
 }
 
 const PODIUM_PLACEHOLDER: StandingsEntry = {
@@ -44,7 +44,7 @@ function toStandingsEntry(player: FinishedPlayerResponse): StandingsEntry {
  * Missing players, as before the finished game query has data, give empty standings.
  */
 export function buildFinishedGameStandings(
-  players: readonly FinishedPlayerResponse[] | null | undefined,
+  players: ReadonlyArray<FinishedPlayerResponse> | null | undefined,
 ): FinishedGameStandings {
   const standings = [...(players ?? [])]
     .sort(

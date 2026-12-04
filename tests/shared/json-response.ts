@@ -6,7 +6,7 @@ export type JsonValue =
   | boolean
   | number
   | string
-  | readonly JsonValue[]
+  | ReadonlyArray<JsonValue>
   | { readonly [key: string]: JsonValue | undefined };
 
 /** Answers a mocked request with a 200 JSON body. */

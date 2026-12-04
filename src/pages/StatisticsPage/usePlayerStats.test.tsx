@@ -169,12 +169,12 @@ describe("usePlayerStats", () => {
   });
 
   it("keeps previous data visible while retry is reloading the same query", async () => {
-    let resolveRetry: ((value: { items: PlayerProps[]; total: number }) => void) | undefined;
+    let resolveRetry: ((value: { items: Array<PlayerProps>; total: number }) => void) | undefined;
 
     responseForStats.mockResolvedValueOnce({ items: PLAYERS, total: 20 });
     responseForStats.mockImplementationOnce(
       () =>
-        new Promise<{ items: PlayerProps[]; total: number }>((resolve) => {
+        new Promise<{ items: Array<PlayerProps>; total: number }>((resolve) => {
           resolveRetry = resolve;
         }),
     );
@@ -246,12 +246,13 @@ describe("usePlayerStats", () => {
   });
 
   it("keeps previous data while the next page is loading", async () => {
-    let resolveNextPage: ((value: { items: PlayerProps[]; total: number }) => void) | undefined;
+    let resolveNextPage:
+      ((value: { items: Array<PlayerProps>; total: number }) => void) | undefined;
 
     responseForStats.mockResolvedValueOnce({ items: PLAYERS, total: 20 });
     responseForStats.mockImplementationOnce(
       () =>
-        new Promise<{ items: PlayerProps[]; total: number }>((resolve) => {
+        new Promise<{ items: Array<PlayerProps>; total: number }>((resolve) => {
           resolveNextPage = resolve;
         }),
     );
@@ -310,13 +311,15 @@ describe("usePlayerStats", () => {
   });
 
   it("ignores a late response for a previous page", async () => {
-    let resolveFirstPage: ((value: { items: PlayerProps[]; total: number }) => void) | undefined;
+    let resolveFirstPage:
+      ((value: { items: Array<PlayerProps>; total: number }) => void) | undefined;
+
     const carol = { id: 3, playerId: 3, name: "Carol", scoreAverage: 62.1, gamesPlayed: 8 };
 
     responseForStats
       .mockImplementationOnce(
         () =>
-          new Promise<{ items: PlayerProps[]; total: number }>((resolve) => {
+          new Promise<{ items: Array<PlayerProps>; total: number }>((resolve) => {
             resolveFirstPage = resolve;
           }),
       )
@@ -340,13 +343,15 @@ describe("usePlayerStats", () => {
   });
 
   it("ignores a late response for a previous sort", async () => {
-    let resolveFirstSort: ((value: { items: PlayerProps[]; total: number }) => void) | undefined;
+    let resolveFirstSort:
+      ((value: { items: Array<PlayerProps>; total: number }) => void) | undefined;
+
     const carol = { id: 3, playerId: 3, name: "Carol", scoreAverage: 62.1, gamesPlayed: 8 };
 
     responseForStats
       .mockImplementationOnce(
         () =>
-          new Promise<{ items: PlayerProps[]; total: number }>((resolve) => {
+          new Promise<{ items: Array<PlayerProps>; total: number }>((resolve) => {
             resolveFirstSort = resolve;
           }),
       )

@@ -69,8 +69,8 @@ const CREATE_INVITE_ENDPOINT = (id: number) => `/invite/create/${id}`;
 // ---------------------------------------------------------------------------
 
 type CreateGamePayload = Partial<CreateGameSettingsPayload> & {
-  playerIds?: number[];
-  excludePlayerIds?: number[];
+  playerIds?: Array<number>;
+  excludePlayerIds?: Array<number>;
 };
 
 /**
@@ -171,7 +171,7 @@ const jsonTextSchema = v.pipe(v.string(), v.parseJson());
  * no player list; `"invalid"` means its data is no JSON or any part of it fails
  * validation, so none of it applies.
  */
-export function parsePlayersEvent(data: string): Seat[] | "no-roster" | "invalid" {
+export function parsePlayersEvent(data: string): Array<Seat> | "no-roster" | "invalid" {
   const json = v.safeParse(jsonTextSchema, data);
 
   if (!json.success) {

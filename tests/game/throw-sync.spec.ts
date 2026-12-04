@@ -22,7 +22,7 @@ const ALICE = { id: 1, name: "Alice" };
 const BOB = { id: 2, name: "Bob" };
 const CARA = { id: 3, name: "Cara" };
 
-function gameState(gameId: number, scores: PlayerScore[]): GameThrowsResponse {
+function gameState(gameId: number, scores: Array<PlayerScore>): GameThrowsResponse {
   const activePlayer = scores.find((player) => player.isActive) ?? null;
 
   return {
@@ -47,7 +47,11 @@ function gameState(gameId: number, scores: PlayerScore[]): GameThrowsResponse {
   };
 }
 
-function serverState(gameId: number, scores: PlayerScore[], finished = false): GameThrowsResponse {
+function serverState(
+  gameId: number,
+  scores: Array<PlayerScore>,
+  finished = false,
+): GameThrowsResponse {
   const state = gameState(gameId, scores);
 
   return {
@@ -78,7 +82,7 @@ const playerScores = (
   alice: number,
   bob: number,
   active: "Alice" | "Bob" = "Alice",
-): PlayerScore[] => [
+): Array<PlayerScore> => [
   { ...ALICE, score: alice, isActive: active === "Alice" },
   { ...BOB, score: bob, isActive: active === "Bob" },
 ];
@@ -126,7 +130,7 @@ test.describe("Throw sync on the game page", () => {
     backend.throws.push(serverState(gameId, playerScores(0, 301, "Bob"), true));
     await mockGameSettings(page, gameId);
     await mockFinishedGame(page, gameId);
-    const finishRequests: string[] = [];
+    const finishRequests: Array<string> = [];
     page.on("request", (request) => {
       if (request.url().endsWith(`/api/game/${gameId}/finish`)) {
         finishRequests.push(request.url());
@@ -146,7 +150,7 @@ test.describe("Throw sync on the game page", () => {
   test.describe("Finish game in the finish overlay", () => {
     const gameId = 1;
 
-    const threePlayers = (alice: number, active: "Alice" | "Bob"): PlayerScore[] => [
+    const threePlayers = (alice: number, active: "Alice" | "Bob"): Array<PlayerScore> => [
       ...playerScores(alice, 301, active),
       { ...CARA, score: 301, isActive: false },
     ];

@@ -7,7 +7,7 @@ import * as v from "valibot";
 
 const ROOT = process.cwd();
 
-function walkSrc(dir: string, result: string[] = []): string[] {
+function walkSrc(dir: string, result: Array<string> = []): Array<string> {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const fullPath = path.join(dir, entry.name);
 
@@ -45,7 +45,7 @@ describe("import aliases — TICKET-10: удаление alias @/store", () => {
   });
 
   describe("tsconfig.json", () => {
-    let paths: string[] = [];
+    let paths: Array<string> = [];
 
     beforeAll(() => {
       const raw = fs.readFileSync(path.join(ROOT, "tsconfig.json"), "utf-8");

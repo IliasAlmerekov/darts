@@ -91,7 +91,7 @@ describe("SelectedPlayerItem", () => {
     expect(onPointerDown).toHaveBeenCalledTimes(1);
     const event = createEvent.contextMenu(moveButton);
     const descriptor = Object.getOwnPropertyDescriptor(Event.prototype, "defaultPrevented");
-    const checkedStates: boolean[] = [];
+    const checkedStates: Array<boolean> = [];
 
     Object.defineProperty(event, "defaultPrevented", {
       get() {

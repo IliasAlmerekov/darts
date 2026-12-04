@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GameMode } from "@/types";
 import { getCheckoutSuggestion } from "./checkoutSuggestion.logic";
 
-const examples: [number, number, GameMode, string[] | null][] = [
+const examples: Array<[number, number, GameMode, Array<string> | null]> = [
   [60, 3, "single-out", ["T20"]],
   [20, 1, "single-out", ["20"]],
   [30, 1, "single-out", ["D15"]],
@@ -62,7 +62,7 @@ describe("checkout suggestion", () => {
             ? [...Array.from({ length: 20 }, (_, i) => (i + 1) * 2), 50]
             : Array.from({ length: 20 }, (_, i) => (i + 1) * 3);
 
-      const reachable: Set<number>[] = [new Set(), new Set(endings)];
+      const reachable: Array<Set<number>> = [new Set(), new Set(endings)];
 
       for (let length = 2; length <= 3; length += 1) {
         const previous = reachable[length - 1] ?? new Set<number>();

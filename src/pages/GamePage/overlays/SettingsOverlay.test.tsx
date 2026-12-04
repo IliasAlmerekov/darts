@@ -7,7 +7,7 @@ import useIsomorphicLayoutEffect from "@/shared/lib/useIsomorphicLayoutEffect";
 import SettingsOverlay from "./SettingsOverlay";
 
 // The selected game mode at each commit, read before passive effects run.
-let selectedModeAtCommit: string[] = [];
+let selectedModeAtCommit: Array<string> = [];
 
 function SelectedModeProbe(): null {
   useIsomorphicLayoutEffect(() => {

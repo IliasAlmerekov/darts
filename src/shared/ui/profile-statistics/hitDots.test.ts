@@ -33,7 +33,7 @@ function board(hits: Partial<Record<BoardField, number>>): HitDistribution {
   return BOARD_FIELDS.map((field) => ({ field, hits: hits[field] ?? 0 }));
 }
 
-function dotsOf(dots: HitDot[], field: BoardField): HitDot[] {
+function dotsOf(dots: Array<HitDot>, field: BoardField): Array<HitDot> {
   return dots.filter((dot) => dot.field === field);
 }
 
@@ -81,7 +81,7 @@ function ringOf(field: BoardField): readonly [number, number] {
 }
 
 /** The board fields whose dots cross their ring or their segment's edges. */
-function fieldsOutside(dots: HitDot[]): BoardField[] {
+function fieldsOutside(dots: Array<HitDot>): Array<BoardField> {
   const outside = dots.filter((dot) => {
     const ring = ringOf(dot.field);
 
@@ -102,7 +102,7 @@ function fieldsOutside(dots: HitDot[]): BoardField[] {
 }
 
 /** The share of number-field dots whose whole dot touches a ring or segment edge. */
-function shareOnEdge(dots: HitDot[]): number {
+function shareOnEdge(dots: Array<HitDot>): number {
   const onEdge = dots.filter((dot) => {
     if (dot.field === "BULL" || dot.field === "BULLSEYE") {
       return false;

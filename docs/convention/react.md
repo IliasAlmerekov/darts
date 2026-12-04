@@ -93,7 +93,7 @@ changes count; today that is only `src/shared/ui/skeletons/StartPageSkeleton.tsx
 
 The router itself is in `architecture.md`. The components under `src/app/`:
 
-- **`ProtectedRoutes`** wraps routes in `App.tsx` with a typed `allowedRoles?: Role[]` prop
+- **`ProtectedRoutes`** wraps routes in `App.tsx` with a typed `allowedRoles?: Array<Role>` prop
   (default `["ROLE_ADMIN"]`). While auth is checking, it returns the page's skeleton
   from `@/shared/ui/skeletons`, not a spinner. After the check it renders `<Outlet />` or
   `<Navigate />`.

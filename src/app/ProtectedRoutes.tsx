@@ -5,14 +5,14 @@ import { ROUTES } from "@/lib/router/routes";
 import type { Role } from "@/shared/api/auth";
 
 type ProtectedRoutesProps = {
-  allowedRoles?: Role[];
+  allowedRoles?: Array<Role>;
 };
 
 const ADMIN_ROLE: Role = "ROLE_ADMIN";
 const PLAYER_ROLE: Role = "ROLE_PLAYER";
-const DEFAULT_ALLOWED_ROLES: Role[] = [ADMIN_ROLE];
+const DEFAULT_ALLOWED_ROLES: Array<Role> = [ADMIN_ROLE];
 
-function getFallbackRouteForAuthenticatedUser(roles: Role[] | undefined): string {
+function getFallbackRouteForAuthenticatedUser(roles: Array<Role> | undefined): string {
   if (Array.isArray(roles) && roles.includes(ADMIN_ROLE)) {
     return ROUTES.start();
   }

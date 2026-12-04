@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 const eslint = new ESLint({ overrideConfig: tseslint.configs.disableTypeChecked });
 
-async function ruleIds(code: string, filePath: string): Promise<string[]> {
+async function ruleIds(code: string, filePath: string): Promise<Array<string>> {
   const [result] = await eslint.lintText(code, { filePath });
 
   return result?.messages.map((message) => message.ruleId ?? "") ?? [];
@@ -17,7 +17,7 @@ interface RuleCase {
   valid: string;
 }
 
-const cases: RuleCase[] = [
+const cases: Array<RuleCase> = [
   {
     rule: "anti-slop/no-module-mocking",
     filePath: "src/example.test.ts",

@@ -3,7 +3,7 @@ import { ApiError } from "@/shared/api";
 
 export interface UsernameTaken {
   message: string;
-  suggestions: string[];
+  suggestions: Array<string>;
 }
 
 /** The body of a 409 `USERNAME_TAKEN` answer to an add guest request. */

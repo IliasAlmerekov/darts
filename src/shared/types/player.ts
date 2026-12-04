@@ -25,7 +25,7 @@ export interface UIPlayer {
   position: number | null;
   placement: number | null;
   index: number;
-  rounds: UIRound[];
+  rounds: Array<UIRound>;
   isPlaying: boolean;
   throwCount: number;
 }
@@ -41,7 +41,7 @@ export interface PlayerProps {
 }
 
 export interface PlayerDataProps {
-  items: PlayerProps[];
+  items: Array<PlayerProps>;
   total: number;
 }
 

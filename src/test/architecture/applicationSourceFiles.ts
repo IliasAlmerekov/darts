@@ -7,7 +7,7 @@ export const SOURCE_ROOT = resolve(process.cwd(), "src");
 const SOURCE_FILE_EXTENSIONS = new Set([".ts", ".tsx"]);
 
 /** Every `.ts` and `.tsx` file below `directoryPath`, without test and spec files. */
-export function collectApplicationSourceFiles(directoryPath: string): string[] {
+export function collectApplicationSourceFiles(directoryPath: string): Array<string> {
   return readdirSync(directoryPath, { withFileTypes: true }).flatMap((entry) => {
     const entryPath = join(directoryPath, entry.name);
 

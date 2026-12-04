@@ -50,7 +50,7 @@ function scriptedUndoAck(gameId: number, game: GameThrowsResponse): UndoAckRespo
 }
 
 async function take<T extends GameThrowsResponse | GameSummaryResponse>(
-  steps: Step<T>[],
+  steps: Array<Step<T>>,
   name: string,
 ): Promise<T> {
   const step = steps.shift();
@@ -67,15 +67,15 @@ async function take<T extends GameThrowsResponse | GameSummaryResponse>(
 }
 
 interface ScriptedGameBackend {
-  loads: Step<GameThrowsResponse>[];
-  throws: Step<GameThrowsResponse>[];
-  undos: Step<GameThrowsResponse>[];
-  finishes: Step<GameSummaryResponse>[];
-  requests: {
+  loads: Array<Step<GameThrowsResponse>>;
+  throws: Array<Step<GameThrowsResponse>>;
+  undos: Array<Step<GameThrowsResponse>>;
+  finishes: Array<Step<GameSummaryResponse>>;
+  requests: Array<{
     kind: "load" | "throw" | "undo" | "finish";
     gameId: number;
     throwData?: ThrowRequest;
-  }[];
+  }>;
   loadGame: (gameId: number, signal: AbortSignal) => Promise<GameThrowsResponse>;
   recordThrow: (gameId: number, throwData: ThrowRequest) => Promise<ThrowAckResponse>;
   undoLastThrow: (gameId: number) => Promise<UndoAckResponse>;
@@ -83,16 +83,16 @@ interface ScriptedGameBackend {
 }
 
 export function createScriptedGameBackend(): ScriptedGameBackend {
-  const loads: Step<GameThrowsResponse>[] = [];
-  const throws: Step<GameThrowsResponse>[] = [];
-  const undos: Step<GameThrowsResponse>[] = [];
-  const finishes: Step<GameSummaryResponse>[] = [];
+  const loads: Array<Step<GameThrowsResponse>> = [];
+  const throws: Array<Step<GameThrowsResponse>> = [];
+  const undos: Array<Step<GameThrowsResponse>> = [];
+  const finishes: Array<Step<GameSummaryResponse>> = [];
 
-  const requests: {
+  const requests: Array<{
     kind: "load" | "throw" | "undo" | "finish";
     gameId: number;
     throwData?: ThrowRequest;
-  }[] = [];
+  }> = [];
 
   return {
     loads,

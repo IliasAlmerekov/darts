@@ -41,7 +41,7 @@ interface GuestPlayerOverlayProps {
   onClose: () => void;
   isAdding?: boolean;
   error?: string | null;
-  suggestions?: string[];
+  suggestions?: Array<string>;
   onSuggestionClick?: (value: string) => void;
 }
 

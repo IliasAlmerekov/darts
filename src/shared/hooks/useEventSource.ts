@@ -43,7 +43,7 @@ const DISCONNECTED: ConnectionState = { error: null, isConnected: false, url: nu
  */
 export const useEventSource = (
   url: string | null,
-  listeners: readonly EventSourceListener[],
+  listeners: ReadonlyArray<EventSourceListener>,
   options?: UseEventSourceOptions,
 ): UseEventSourceResult => {
   const [connection, setConnection] = useState<ConnectionState>(DISCONNECTED);

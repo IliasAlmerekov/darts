@@ -10,9 +10,9 @@ import { $invitation } from "@/shared/store";
 
 /** The lobby seats as the page shows them, with the actions that change them. */
 interface StartPageRoster {
-  seats: Seat[];
+  seats: Array<Seat>;
   count: number;
-  order: number[];
+  order: Array<number>;
   reorder: (playerId: number, overPlayerId: number) => void;
   remove: (playerId: number) => Promise<void>;
 }

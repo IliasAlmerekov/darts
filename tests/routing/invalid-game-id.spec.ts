@@ -12,7 +12,7 @@ test.describe("Invalid game id", () => {
     for (const id of INVALID_IDS) {
       test(`/${route}/${id} shows the not found page and reads no game`, async ({ page }) => {
         await mockAdminSession(page);
-        const apiPaths: string[] = [];
+        const apiPaths: Array<string> = [];
         page.on("request", (request) => {
           const { pathname } = new URL(request.url());
 

@@ -4,7 +4,7 @@
 import { test, expect, type Page } from "../shared/test";
 import { mockPlayerProfile } from "../shared/player-profile-mocks";
 
-async function mockAuthenticatedUser(page: Page, roles: string[]): Promise<void> {
+async function mockAuthenticatedUser(page: Page, roles: Array<string>): Promise<void> {
   await page.context().clearCookies();
 
   await page.route("**/api/login/success", async (route) => {

@@ -17,7 +17,7 @@ interface ProfileStatisticsOverviewProps {
   trendBlock?: React.ReactNode;
 }
 
-const HIT_FILTER_OPTIONS: { value: HitDistributionFilter; label: string }[] = [
+const HIT_FILTER_OPTIONS: Array<{ value: HitDistributionFilter; label: string }> = [
   { value: "all", label: "All games" },
   { value: "singleout", label: "Single-Out" },
   { value: "doubleout", label: "Double-Out" },

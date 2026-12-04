@@ -154,6 +154,31 @@ export default [
     },
   },
   {
+    // The rules of @nkzw/oxlint-config 4.1.0 that core ESLint, typescript-eslint and
+    // eslint-plugin-react provide (#556). Its unicorn, import, promise and @nkzw rules need new
+    // plugins, so they stay out.
+    files: ["**/*.ts", "**/*.tsx"],
+    rules: {
+      "array-callback-return": "error",
+      "no-extra-bind": "error",
+      "no-new-wrappers": "error",
+      "no-self-compare": "error",
+      "no-useless-assignment": "error",
+      "no-useless-rename": "error",
+      "no-warning-comments": "error",
+      "object-shorthand": "error",
+      // React.memo(function Name(...)) keeps the name React DevTools shows.
+      "prefer-arrow-callback": ["error", { allowNamedFunctions: true }],
+      "react/checked-requires-onchange-or-readonly": "error",
+      "react/jsx-no-script-url": "error",
+      "react/jsx-props-no-spread-multi": "error",
+      "react/void-dom-elements-no-children": "error",
+      // Array<string | number> leaves no doubt that string | number[] would.
+      "@typescript-eslint/array-type": ["error", { default: "generic" }],
+      "@typescript-eslint/no-unnecessary-parameter-property-assignment": "error",
+    },
+  },
+  {
     // The rules of typescript-eslint strictTypeChecked that the blocks above do not enable,
     // plus explicit module boundary types (#548). prefer-nullish-coalescing (stylistic preset)
     // stays off: || on strings and booleans here is deliberate, e.g. alt={alt || "Delete"}

@@ -12,7 +12,7 @@ interface RecordedAudio {
 
 describe("Keyboard", () => {
   let Keyboard: typeof KeyboardComponent;
-  let audios: RecordedAudio[];
+  let audios: Array<RecordedAudio>;
 
   beforeEach(async () => {
     audios = [];

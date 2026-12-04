@@ -9,7 +9,7 @@ function getThrowPoints(throwData: ParsedThrow): number {
   return throwData.value * multiplier;
 }
 
-function getSpentPointsInCurrentRound(currentRoundThrows: readonly PlayerThrow[]): number {
+function getSpentPointsInCurrentRound(currentRoundThrows: ReadonlyArray<PlayerThrow>): number {
   return currentRoundThrows.reduce((sum, currentThrow) => {
     const multiplier = currentThrow.isTriple ? 3 : currentThrow.isDouble ? 2 : 1;
 

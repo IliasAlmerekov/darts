@@ -8,7 +8,7 @@ interface FinishedGamePlayerItemProps {
 }
 
 interface Props {
-  userMap?: { name: string }[];
+  userMap?: Array<{ name: string }>;
 }
 
 function FinishedGamePlayerItem({ name, place }: FinishedGamePlayerItemProps): React.JSX.Element {

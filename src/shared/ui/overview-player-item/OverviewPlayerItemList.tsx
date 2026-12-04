@@ -5,7 +5,7 @@ import OverviewPlayerItem from "./OverviewPlayerItem";
 const OVERVIEW_PLACEMENT_START = 4;
 
 interface OverviewPlayerItemListProps {
-  userMap: StandingsEntry[];
+  userMap: Array<StandingsEntry>;
 }
 
 function OverviewPlayerItemList({ userMap }: OverviewPlayerItemListProps): React.JSX.Element {

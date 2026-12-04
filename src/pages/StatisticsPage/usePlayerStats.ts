@@ -3,14 +3,14 @@ import { statsQueries, type PlayerStatsParams } from "@/shared/query/statistics.
 import type { PlayerProps } from "@/types";
 
 interface UsePlayerStatsResult {
-  stats: PlayerProps[];
+  stats: Array<PlayerProps>;
   total: number;
   loading: boolean;
   error: string | null;
   retry: () => void;
 }
 
-const NO_STATS: PlayerProps[] = [];
+const NO_STATS: Array<PlayerProps> = [];
 
 export function usePlayerStats(params: PlayerStatsParams): UsePlayerStatsResult {
   const { data, isFetching, isError, refetch } = useQuery({

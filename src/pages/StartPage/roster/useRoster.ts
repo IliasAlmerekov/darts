@@ -35,13 +35,13 @@ export type AddGuestResult =
   | { status: "failed"; error: unknown };
 
 interface UseRosterResult {
-  seats: Seat[];
+  seats: Array<Seat>;
   add: (payload: AddGuestPayload) => Promise<AddGuestResult>;
   remove: (playerId: number) => Promise<void>;
   reorder: (playerId: number, overPlayerId: number) => void;
 }
 
-const NO_PLAYERS: Seat[] = [];
+const NO_PLAYERS: Array<Seat> = [];
 
 /**
  * `onStreamClosed` runs when the room stream ends with `EventSource.CLOSED`, which means the
@@ -96,7 +96,7 @@ export function useRoster(
   const [, rerender] = useReducer((count: number) => count + 1, 0);
 
   const updatePlayers = useCallback(
-    (update: (currentPlayers: Seat[]) => Seat[]): void => {
+    (update: (currentPlayers: Array<Seat>) => Array<Seat>): void => {
       if (gameId === null) {
         return;
       }
@@ -143,7 +143,7 @@ export function useRoster(
     [gameId, updatePlayers],
   );
 
-  const listeners = useMemo<readonly EventSourceListener[]>(() => {
+  const listeners = useMemo<ReadonlyArray<EventSourceListener>>(() => {
     return [{ event: "players", handler: handlePlayers }];
   }, [handlePlayers]);
 

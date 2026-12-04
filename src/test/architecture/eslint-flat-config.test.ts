@@ -13,21 +13,21 @@ const SHARED_FILES = ["src/shared/**/*.{ts,tsx}"];
 const UNTYPED_LINT = tseslint.configs.disableTypeChecked;
 
 type FlatConfigItem = {
-  files?: string[];
-  ignores?: string[];
+  files?: Array<string>;
+  ignores?: Array<string>;
   languageOptions?: {
     parserOptions?: {
-      project?: string | string[];
+      project?: string | Array<string>;
     };
   };
 };
 
-let flatConfig: FlatConfigItem[] = [];
+let flatConfig: Array<FlatConfigItem> = [];
 
 const hasFiles = (
   value: FlatConfigItem | undefined,
-  files: string[],
-): value is FlatConfigItem & { files: string[] } => {
+  files: Array<string>,
+): value is FlatConfigItem & { files: Array<string> } => {
   if (!value || !Array.isArray(value.files)) {
     return false;
   }
@@ -41,7 +41,7 @@ describe("eslint flat config global ignores", () => {
   beforeAll(async () => {
     const configModule = await import("../../../eslint.config.mjs");
     // SAFETY: eslint.config.mjs default-exports the flat config array ESLint loads.
-    flatConfig = configModule.default as FlatConfigItem[];
+    flatConfig = configModule.default as Array<FlatConfigItem>;
   }, 30_000);
 
   it("keeps global ignores in the first standalone config item", () => {

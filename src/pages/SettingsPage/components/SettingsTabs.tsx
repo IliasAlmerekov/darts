@@ -9,7 +9,7 @@ type SettingsTabOption = {
 
 type SettingsTabsProps = {
   title: string;
-  options: readonly SettingsTabOption[];
+  options: ReadonlyArray<SettingsTabOption>;
   selectedId: string | number | null;
   onChange: (id: string | number) => void;
   disabled?: boolean;
