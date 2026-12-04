@@ -86,9 +86,10 @@ function UnauthorizedNavigationBridge(): null {
   return null;
 }
 
-function createAppRouter(
-  statisticsElement: React.ReactNode = <Statistics />,
-): ReturnType<typeof createBrowserRouter> {
+type AppRouter = ReturnType<typeof createBrowserRouter>;
+
+/** Builds the app's router. Tests replace the Statistics page through `statisticsElement`. */
+export function createAppRouter(statisticsElement: React.ReactNode = <Statistics />): AppRouter {
   return createBrowserRouter(
     createRoutesFromElements(
       <Route element={<AppShell />} errorElement={<ErrorBoundary />}>
@@ -186,11 +187,12 @@ function createAppRouter(
 }
 
 interface AppProps {
-  statisticsElement?: React.ReactNode;
+  /** A router from `createAppRouter`, which a test keeps to wait for its loaders. */
+  router?: AppRouter;
 }
 
-function App({ statisticsElement }: AppProps): React.JSX.Element {
-  const [router] = useState(() => createAppRouter(statisticsElement));
+function App({ router: givenRouter }: AppProps): React.JSX.Element {
+  const [router] = useState(() => givenRouter ?? createAppRouter());
 
   useEffect(() => {
     const stopRouteWarmUp = scheduleSelectiveRouteWarmUp();

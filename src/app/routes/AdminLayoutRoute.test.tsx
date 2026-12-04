@@ -1,15 +1,18 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor } from "@testing-library/react";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createFetchStub } from "@/test/fetchStub";
 import { createQueryClient } from "@/shared/query/queryClient";
+import { settleQueries } from "@/test/settleQueries";
 import AdminLayoutRoute from "./AdminLayoutRoute";
 
-function renderStatistics(): void {
+function renderStatistics(): QueryClient {
+  const client = createQueryClient();
+
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={["/statistics"]}>
         <Routes>
           <Route element={<AdminLayoutRoute />}>
@@ -19,6 +22,8 @@ function renderStatistics(): void {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+
+  return client;
 }
 
 describe("AdminLayoutRoute", () => {
@@ -37,7 +42,8 @@ describe("AdminLayoutRoute", () => {
       },
     });
 
-    renderStatistics();
+    const client = renderStatistics();
+    await settleQueries(client);
 
     expect(screen.getByText("Statistics Page")).toBeTruthy();
     await waitFor(() => {

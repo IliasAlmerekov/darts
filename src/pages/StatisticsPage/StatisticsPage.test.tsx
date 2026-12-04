@@ -6,6 +6,7 @@ import { INITIAL_PLAYER_STATS_PARAMS, statsQueries } from "@/shared/query/statis
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/shared/query/queryClient";
 import { createFetchStub } from "@/test/fetchStub";
+import { settleQueries } from "@/test/settleQueries";
 import * as playerStats from "./usePlayerStats";
 import userIcon from "@/assets/icons/user-blue.svg";
 import type { PlayerProps } from "@/types";
@@ -139,6 +140,7 @@ describe("StatisticsPage", () => {
     });
 
     renderPage();
+    await settleQueries(queryClient);
 
     expect(await screen.findByText("Could not load player statistics")).toBeTruthy();
   });
@@ -153,6 +155,7 @@ describe("StatisticsPage", () => {
     });
 
     renderPage();
+    await settleQueries(queryClient);
 
     expect(await screen.findByRole("button", { name: /retry/i })).toBeTruthy();
   });
@@ -167,6 +170,7 @@ describe("StatisticsPage", () => {
     });
 
     renderPage();
+    await settleQueries(queryClient);
 
     fireEvent.click(await screen.findByRole("button", { name: /retry/i }));
 

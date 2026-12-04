@@ -2,7 +2,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MockInstance } from "vitest";
-import App from "./App";
+import App, { createAppRouter } from "./App";
 import * as api from "@/shared/api";
 import * as warmup from "@/app/routeWarmup";
 import * as roomStore from "@/shared/store/game-session";
@@ -19,6 +19,15 @@ import {
 } from "@/shared/types/game.test-support";
 import { createFetchStub } from "@/test/fetchStub";
 import { FakeEventSource } from "@/test/FakeEventSource";
+import { settleRouter } from "@/test/settleRouter";
+import "@/pages/JoinedGamePage";
+import "@/pages/LoginPage";
+import "@/pages/RegisterPage";
+import "@/pages/StartPage/StartPage";
+import "@/pages/GamePage";
+import "@/pages/SettingsPage";
+import "@/pages/StatisticsPage/StatisticsPage";
+import "@/pages/PublicProfilePage";
 
 class MockAudio {
   volume = 1;
@@ -35,7 +44,9 @@ describe("App routing", () => {
   let resetGame: ReturnType<typeof vi.spyOn>;
 
   const renderApp = async (statisticsElement?: React.ReactNode) => {
-    const result = render(<App statisticsElement={statisticsElement} />);
+    const router = createAppRouter(statisticsElement);
+    const result = render(<App router={router} />);
+    await settleRouter(router);
     await act(async () => {
       await vi.dynamicImportSettled();
     });
@@ -132,11 +143,9 @@ describe("App routing", () => {
   it("should render the Public profile page when the current route is /playerprofile/:id", async () => {
     window.history.pushState({}, "", "/playerprofile/7");
     await renderApp();
-    expect(
-      await screen.findByRole("region", { name: "Player stats" }, { timeout: 12000 }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Player stats" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Statistics" })).toBeNull();
-  }, 15000);
+  });
   it("should render the admin layout route when the current route is an admin shell page", async () => {
     window.history.pushState({}, "", "/statistics");
     await renderApp();
@@ -259,6 +268,11 @@ describe("App routing", () => {
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
     expect(window.location.pathname).toBe("/");
     expect(window.history.state?.usr).toEqual({ from: "/start" });
+  });
+  it("should build its own router when none is given", () => {
+    window.history.pushState({}, "", "/unknown-route");
+    render(<App />);
+    expect(screen.getByRole("heading", { name: "Page not found" })).toBeTruthy();
   });
   it("should render the 404 page when the current route is unknown", async () => {
     window.history.pushState({}, "", "/unknown-route");

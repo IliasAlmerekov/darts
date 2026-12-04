@@ -6,8 +6,10 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeAll, beforeEach, afterAll, describe, expect, it, vi } from "vitest";
 import type { GameThrowsResponse } from "@/shared/api/game";
 import * as gameStore from "@/shared/store/game-state";
+import { $gameData } from "@/shared/store";
 import * as roomStore from "@/shared/store/game-session";
 import { QueryClientWrapper } from "@/test/QueryClientWrapper";
+import { settleWhen } from "@/test/settleWhen";
 import GamePage from ".";
 import { createFetchStub } from "@/test/fetchStub";
 
@@ -73,6 +75,13 @@ function renderGamePage(initialEntry: string): ReturnType<typeof render> {
   );
 }
 
+async function settleGameLoad(id: number): Promise<void> {
+  await settleWhen(
+    () => $gameData.get()?.id === id,
+    (onChange) => $gameData.listen(onChange),
+  );
+}
+
 let originalScrollIntoView: typeof HTMLElement.prototype.scrollIntoView | undefined;
 
 beforeAll(() => {
@@ -105,6 +114,7 @@ describe("GamePage", () => {
     fetchStub.respond("GET", "/api/game/3", { body: buildGameData({ id: 3 }) });
 
     renderGamePage("/game/3");
+    await settleGameLoad(3);
 
     expect(await screen.findByRole("button", { name: "Back to Home" })).toBeTruthy();
     expect(FakeEventSource.instances).toHaveLength(0);

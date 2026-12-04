@@ -4,10 +4,11 @@ import { FakeEventSource } from "@/test/FakeEventSource";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { createFetchStub } from "@/test/fetchStub";
+import { settleQueries } from "@/test/settleQueries";
 import { createMockResponse } from "@/shared/api/test-utils";
 import type { GameThrowsResponse, GameSettingsResponse } from "@/shared/api/game";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { createQueryClient } from "@/shared/query/queryClient";
 import { queryClient } from "@/shared/query/queryClient";
 import StartPage from "./StartPage";
@@ -41,25 +42,26 @@ class MockAudio {
 // Helpers
 // ---------------------------------------------------------------------------
 
-// shortcut: waits on lobby players allow 3000 ms because the full parallel suite can delay
-// the mocked lobby fetch past Testing Library's 1000 ms default. Move to a global
-// `asyncUtilTimeout` once other test files flake on the same default.
-const LOBBY_LOAD_TIMEOUT_MS = 3000;
+async function findSeat(client: QueryClient, name: string): Promise<HTMLElement> {
+  await settleQueries(client);
 
-function findSeat(name: string): Promise<HTMLElement> {
-  return screen.findByText(name, undefined, { timeout: LOBBY_LOAD_TIMEOUT_MS });
+  return screen.findByText(name);
 }
 
-function renderStartPage(path: string): void {
+function renderStartPage(path: string): QueryClient {
   const router = createMemoryRouter([{ path: "/start/:id?", element: <StartPage /> }], {
     initialEntries: [path],
   });
 
+  const client = createQueryClient();
+
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+
+  return client;
 }
 
 // ---------------------------------------------------------------------------
@@ -126,9 +128,9 @@ describe("StartPage", () => {
       }),
     );
 
-    renderStartPage("/start/1");
+    const client = renderStartPage("/start/1");
 
-    await findSeat("Player 10");
+    await findSeat(client, "Player 10");
 
     expect(screen.getByRole("button", { name: "Play as a guest" })).toHaveProperty(
       "disabled",
@@ -285,14 +287,14 @@ describe("StartPage", () => {
     // getGameSettings never resolves — keeps component in "starting" state
     getGameSettingsResponse.mockReturnValue(new Promise(() => {}));
 
-    renderStartPage("/start/1");
+    const client = renderStartPage("/start/1");
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Start" })).toBeTruthy();
     });
 
     // Wait for players to load (so start is enabled)
-    await findSeat("Player 2");
+    await findSeat(client, "Player 2");
     expect(screen.getByRole("button", { name: "Start" })).toHaveProperty("disabled", false);
 
     await act(async () => {
@@ -312,8 +314,8 @@ describe("StartPage", () => {
       }),
     );
 
-    renderStartPage("/start/1");
+    const client = renderStartPage("/start/1");
 
-    await findSeat("Alex");
+    await findSeat(client, "Alex");
   });
 });
