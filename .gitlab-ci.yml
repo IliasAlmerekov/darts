@@ -14,7 +14,7 @@ workflow:
     - when: never
 
 .base_job: &base_job
-  image: node:24.22.1
+  image: node:26.14.0
   cache:
     key:
       files:

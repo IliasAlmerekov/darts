@@ -10,7 +10,7 @@ Dart score app is an app where you can effortlessly keep track of your dart game
 git clone <repository-url>
 ```
 
-2. Install Node.js 24.22.1 with npm. `.nvmrc` pins the version; older releases carry the October 2026 Node.js security bugs. Then install the dependencies and the Playwright browser:
+2. Install Node.js 26.14.0 with npm. `.nvmrc` pins the version; releases before 26.13.1 carry the November 2026 Node.js security bugs. Then install the dependencies and the Playwright browser:
 
 ```bash
 nvm use
