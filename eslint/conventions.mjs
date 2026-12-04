@@ -60,6 +60,62 @@ function importSourceRule(source, message) {
   };
 }
 
+const EFFECT_HOOK = /^use(Layout|Insertion)?Effect$/;
+
+/**
+ * A rule that reports effect hooks taken from "react" however the file reaches them: a named
+ * import, a call through the default or namespace binding under any name, or destructuring
+ * from that binding. It also reports importing the useIsomorphicLayoutEffect wrapper. A
+ * property named useEffect on any other object is not an effect.
+ * @param {string} message
+ */
+function effectInPageViewRule(message) {
+  return {
+    meta: { type: "problem", schema: [], messages: { violation: message } },
+    create(context) {
+      const reactBindings = new Set();
+      const report = (node) => context.report({ node, messageId: "violation" });
+      const isReactBinding = (node) => node?.type === "Identifier" && reactBindings.has(node.name);
+      const isEffectName = (node) => node?.type === "Identifier" && EFFECT_HOOK.test(node.name);
+
+      return {
+        ImportDeclaration(node) {
+          const source = node.source.value;
+          if (typeof source === "string" && /useIsomorphicLayoutEffect(\.ts)?$/.test(source)) {
+            report(node);
+            return;
+          }
+          if (source !== "react") {
+            return;
+          }
+          for (const specifier of node.specifiers) {
+            if (specifier.type !== "ImportSpecifier") {
+              reactBindings.add(specifier.local.name);
+            } else if (isEffectName(specifier.imported)) {
+              report(specifier);
+            }
+          }
+        },
+        MemberExpression(node) {
+          if (isReactBinding(node.object) && isEffectName(node.property)) {
+            report(node);
+          }
+        },
+        VariableDeclarator(node) {
+          if (!isReactBinding(node.init) || node.id.type !== "ObjectPattern") {
+            return;
+          }
+          for (const property of node.id.properties) {
+            if (property.type === "Property" && isEffectName(property.key)) {
+              report(property);
+            }
+          }
+        },
+      };
+    },
+  };
+}
+
 const rules = {
   // architecture.md
   "no-api-internal-import": importSourceRule(
@@ -109,12 +165,7 @@ const rules = {
     ],
     "The parent decides whether a component renders: wrap it in a condition and remove the prop (docs/convention/react.md, View layer).",
   ),
-  "no-effect-in-page-view": selectorRule(
-    [
-      "ImportSpecifier[imported.name=/^use(Layout|Insertion)?Effect$/]",
-      "MemberExpression[property.name=/^use(Layout|Insertion)?Effect$/]",
-      "ImportDeclaration[source.value=/useIsomorphicLayoutEffect(\\.ts)?$/]",
-    ],
+  "no-effect-in-page-view": effectInPageViewRule(
     "A page component only renders. Move the effect into a use* hook in a .ts file next to it (docs/convention/react.md, View layer).",
   ),
   "no-ui-kit-outside-shared-ui": importSourceRule(

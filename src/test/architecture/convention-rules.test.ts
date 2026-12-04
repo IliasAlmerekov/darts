@@ -145,6 +145,12 @@ const cases: Array<RuleCase> = [
     valid: 'import * as R from "react"; R.useState(0);',
   },
   {
+    rule: "conventions/no-effect-in-page-view",
+    filePath: "src/pages/StartPage/StartPage.tsx",
+    invalid: 'import React from "react"; const { useEffect: run } = React;',
+    valid: "export const x = preferences.useEffect;",
+  },
+  {
     rule: "conventions/no-ui-kit-outside-shared-ui",
     filePath: "src/pages/PlayerProfilePage/index.tsx",
     invalid: 'import { Popover } from "@fujiui/react";',
