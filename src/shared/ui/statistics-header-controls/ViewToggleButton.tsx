@@ -12,18 +12,25 @@ interface Preview {
   view: View;
 }
 
+function viewOfPath(pathname: string): View | null {
+  if (matchPath(ROUTES.gamesOverview, pathname) !== null) {
+    return "games";
+  }
+
+  if (matchPath(ROUTES.statistics, pathname) !== null) {
+    return "players";
+  }
+
+  return null;
+}
+
 function ViewToggleButton(): React.JSX.Element {
   const location = useLocation();
   const navigate = useNavigate();
 
   // aria-current follows the real route only; the visual highlight may show a preview or fallback.
   // matchPath ignores case and a trailing slash, as the router does when it renders the page.
-  const activeView =
-    matchPath(ROUTES.gamesOverview, location.pathname) !== null
-      ? "games"
-      : matchPath(ROUTES.statistics, location.pathname) !== null
-        ? "players"
-        : null;
+  const activeView = viewOfPath(location.pathname);
 
   const [preview, setPreview] = useState<Preview | null>(null);
   const timerRef = useRef<number | null>(null);
