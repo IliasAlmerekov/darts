@@ -773,6 +773,36 @@ describe("GamePage state version", () => {
     expect(await screen.findByText("Summary state version v7")).toBeTruthy();
   });
 
+  it("keeps no version from a load that answers after saved settings", async () => {
+    loadedStateVersion = "v1";
+    const firstLoad = createDeferred<GameThrowsResponse>();
+    getGameThrowsResponse.mockReturnValueOnce(firstLoad.promise);
+    updateGameSettingsResponse.mockResolvedValueOnce({
+      gameId: GAME_ID,
+      status: "started",
+      startScore: 301,
+      doubleOut: true,
+      tripleOut: false,
+    });
+    recordThrowResponse.mockResolvedValueOnce(buildThrowAck({ alice: 281, bob: 301 }));
+    const game = buildGame({ alice: 301, bob: 301 });
+    acceptGame(game);
+    renderGamePage();
+
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    tap("Save");
+    await waitFor(() => expect(gameStore.$gameData.get()?.settings.doubleOut).toBe(true));
+    await act(async () => {
+      firstLoad.resolve(game);
+      await firstLoad.promise;
+    });
+    tap("20");
+
+    await waitFor(() => {
+      expect(sentIfMatchHeaders()).toEqual([null]);
+    });
+  });
+
   it("sends no If-Match with the first throw after saved settings", async () => {
     loadedStateVersion = "v1";
     updateGameSettingsResponse.mockResolvedValueOnce({

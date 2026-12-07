@@ -512,6 +512,8 @@ export function createGameSession(options: Options): GameSessionController {
   let finishPending = false;
   let finishError: string | null = null;
   let disposed = false;
+  /** Counts saved settings, so a load that started before a save keeps no version. */
+  let settingsSaves = 0;
   /** The 409 `GAME_THROW_NOT_ALLOWED` a `checkingFinish` reload decides about. */
   let refusedThrowError: ClientLogDetails["error"] = null;
 
@@ -575,6 +577,8 @@ export function createGameSession(options: Options): GameSessionController {
       notify();
     }
 
+    const settingsSavesAtStart = settingsSaves;
+
     try {
       const loaded = await transport.loadGame(gameId, controller.signal);
 
@@ -587,7 +591,12 @@ export function createGameSession(options: Options): GameSessionController {
       }
 
       const wasCheckingFinish = state.recovery === "checkingFinish";
-      const next = applyReloadedGame(state, loaded);
+      const reloaded = applyReloadedGame(state, loaded);
+
+      // The server read the version before the save changed the out rule.
+      const next =
+        settingsSaves === settingsSavesAtStart ? reloaded : { ...reloaded, stateVersion: null };
+
       commit(next);
 
       if (wasCheckingFinish && next.recovery === "failed") {
@@ -825,6 +834,7 @@ export function createGameSession(options: Options): GameSessionController {
       return;
     }
 
+    settingsSaves += 1;
     commit(applySessionSettings(state, settings));
   }
 
