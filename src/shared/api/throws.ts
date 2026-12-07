@@ -10,6 +10,20 @@ const THROW_DELTA_ENDPOINT = (id: number) => `/game/${id}/throw/delta`;
 
 const THROW_REQUEST_TIMEOUT_MS = 8000;
 
+/** A state version that fits inside the quotes of a strong entity tag. */
+export const STATE_VERSION_PATTERN = /^[^"\s]+$/;
+
+/**
+ * `If-Match` with the last state version the server reported, as a strong entity tag. Without
+ * a version, or with one that cannot go inside quotes, the request carries no condition, and
+ * the server records or undoes as before.
+ */
+function ifMatchHeader(stateVersion: string | null): Record<string, string> {
+  return stateVersion !== null && STATE_VERSION_PATTERN.test(stateVersion)
+    ? { "If-Match": `"${stateVersion}"` }
+    : {};
+}
+
 // ---------------------------------------------------------------------------
 // Schemas
 // ---------------------------------------------------------------------------
@@ -92,13 +106,16 @@ export type ThrowRequest = {
 // ---------------------------------------------------------------------------
 
 /**
- * Records a throw and returns compact server acknowledgement with scoreboard delta.
+ * Records a throw and returns compact server acknowledgement with scoreboard delta. With a
+ * `stateVersion` the server answers 409 `GAME_STATE_VERSION_MISMATCH` when the game has moved on.
  */
 export async function recordThrow(
   gameId: number,
   payload: ThrowRequest,
+  stateVersion: string | null = null,
 ): Promise<ThrowAckResponse> {
   return apiClient.post(THROW_DELTA_ENDPOINT(gameId), payload, {
+    headers: ifMatchHeader(stateVersion),
     timeoutMs: THROW_REQUEST_TIMEOUT_MS,
     validate: throwAckResponseSchema,
   });
@@ -106,9 +123,14 @@ export async function recordThrow(
 
 /**
  * Undoes the last throw and returns a compact server acknowledgement with scoreboard delta.
+ * `stateVersion` works as in `recordThrow`.
  */
-export async function undoLastThrow(gameId: number): Promise<UndoAckResponse> {
+export async function undoLastThrow(
+  gameId: number,
+  stateVersion: string | null = null,
+): Promise<UndoAckResponse> {
   return apiClient.delete(THROW_DELTA_ENDPOINT(gameId), {
+    headers: ifMatchHeader(stateVersion),
     timeoutMs: THROW_REQUEST_TIMEOUT_MS,
     validate: undoAckResponseSchema,
   });

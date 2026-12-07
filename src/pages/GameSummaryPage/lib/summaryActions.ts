@@ -28,14 +28,19 @@ export function enterRematchLobby(finishedGameId: number, lobbyGameId: number): 
   setCurrentGameId(lobbyGameId);
 }
 
+/**
+ * Runs a summary action. `stateVersion` is the version of the game page's last ack, which the
+ * undo sends as `If-Match`; without one the undo carries no condition.
+ */
 export async function runSummaryAction(
   action: SummaryAction,
   finishedGameId: number,
   isCurrent: () => boolean = () => true,
+  stateVersion: string | null = null,
 ): Promise<SummaryOutcome> {
   try {
     if (action === "undo") {
-      await undoLastThrow(finishedGameId);
+      await undoLastThrow(finishedGameId, stateVersion);
 
       if (isCurrent()) {
         playSound("undo");
@@ -69,6 +74,15 @@ export async function runSummaryAction(
     return { kind: "navigate", path: ROUTES.start(rematch.gameId) };
   } catch (error) {
     const failure = error instanceof RematchNotStartedError ? error.cause : error;
+
+    // The game changed since the game page's last ack, so the summary on screen may be stale.
+    // The game page loads what the server has now (#580).
+    if (action === "undo" && isApiErrorCode(failure, "GAME_STATE_VERSION_MISMATCH")) {
+      clientLogger.warn("game-summary.undo.version-mismatch", { context: { finishedGameId } });
+      releaseFinishedGame(finishedGameId);
+
+      return { kind: "navigate", path: ROUTES.game(finishedGameId) };
+    }
 
     const fallback =
       action === "undo"

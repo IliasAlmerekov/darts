@@ -114,7 +114,7 @@ export const installGameRoutes = async (page: Page, options: RouteOptions): Prom
     }
 
     backend.loads.push(serverState());
-    const game = await backend.loadGame(gameId, new AbortController().signal);
+    const { game } = await backend.loadGame(gameId, new AbortController().signal);
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -236,7 +236,7 @@ export async function installScriptedTransportRoutes(
         backend.loads.push(lastGame);
       }
 
-      const game = await backend.loadGame(gameId, new AbortController().signal);
+      const { game } = await backend.loadGame(gameId, new AbortController().signal);
       lastGame = game;
       await route.fulfill({
         status: 200,

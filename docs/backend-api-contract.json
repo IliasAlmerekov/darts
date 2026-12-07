@@ -1157,6 +1157,16 @@
                             "type": "integer",
                             "example": 123
                         }
+                    },
+                    {
+                        "name": "If-Match",
+                        "in": "header",
+                        "description": "Optional: die zuletzt bekannte `stateVersion` als `ETag` von `GET /api/game/{gameId}` (`\"<stateVersion>\"`), auch als Liste; `*` passt immer, ein schwacher Tag (`W/\"...\"`) nie. Gepr\u00fcft wird unter der Sperre des Spiels nach dem Status. Passt keine Version, antwortet die Route mit 409 `GAME_STATE_VERSION_MISMATCH`. Ohne Header wird nicht gepr\u00fcft.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "example": "\"c9a4f0d9...\""
+                        }
                     }
                 ],
                 "requestBody": {
@@ -1181,7 +1191,14 @@
                         }
                     },
                     "409": {
-                        "description": "Wurf ist im aktuellen Zustand nicht erlaubt. Eine parallele Anfrage hat dieselben Daten gesperrt, und MySQL hat die Transaktion als Deadlock oder nach einem Lock-Wait-Timeout zur\u00fcckgerollt (`CONCURRENT_CHANGE`). Der Request kann wiederholt werden."
+                        "description": "Wurf ist im aktuellen Zustand nicht erlaubt. If-Match nennt eine Zustandsversion, die das Spiel nicht mehr hat, z. B. weil derselbe Request wiederholt wurde (`GAME_STATE_VERSION_MISMATCH`). Es wird nichts ge\u00e4ndert; `stateVersion` ist die aktuelle Version, der Client l\u00e4dt das Spiel neu. Eine parallele Anfrage hat dieselben Daten gesperrt, und MySQL hat die Transaktion als Deadlock oder nach einem Lock-Wait-Timeout zur\u00fcckgerollt (`CONCURRENT_CHANGE`). Der Request kann wiederholt werden.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ThrowConflict"
+                                }
+                            }
+                        }
                     },
                     "400": {
                         "description": "Der Request-Body ist kein g\u00fcltiges JSON (`REQUEST_INVALID_JSON_BODY`).",
@@ -1240,6 +1257,16 @@
                             "type": "integer",
                             "example": 123
                         }
+                    },
+                    {
+                        "name": "If-Match",
+                        "in": "header",
+                        "description": "Optional: die zuletzt bekannte `stateVersion` als `ETag` von `GET /api/game/{gameId}` (`\"<stateVersion>\"`), auch als Liste; `*` passt immer, ein schwacher Tag (`W/\"...\"`) nie. Gepr\u00fcft wird unter der Sperre des Spiels nach dem Status. Passt keine Version, antwortet die Route mit 409 `GAME_STATE_VERSION_MISMATCH`. Ohne Header wird nicht gepr\u00fcft.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "example": "\"c9a4f0d9...\""
+                        }
                     }
                 ],
                 "responses": {
@@ -1264,7 +1291,14 @@
                         }
                     },
                     "409": {
-                        "description": "Das Spiel ist in der Lobby oder abgebrochen (`GAME_THROW_NOT_ALLOWED`); es wird nichts gel\u00f6scht. Oder der letzte Wurf hat das Spiel beendet, und das Spiel ist nicht das neueste Spiel (`GAME_NOT_NEWEST`). Das R\u00fcckg\u00e4ngigmachen w\u00fcrde das laufende Spiel abbrechen. Eine parallele Anfrage hat dieselben Daten gesperrt, und MySQL hat die Transaktion als Deadlock oder nach einem Lock-Wait-Timeout zur\u00fcckgerollt (`CONCURRENT_CHANGE`). Der Request kann wiederholt werden."
+                        "description": "Das Spiel ist in der Lobby oder abgebrochen (`GAME_THROW_NOT_ALLOWED`); es wird nichts gel\u00f6scht. Oder der letzte Wurf hat das Spiel beendet, und das Spiel ist nicht das neueste Spiel (`GAME_NOT_NEWEST`). Das R\u00fcckg\u00e4ngigmachen w\u00fcrde das laufende Spiel abbrechen. If-Match nennt eine Zustandsversion, die das Spiel nicht mehr hat, z. B. weil derselbe Request wiederholt wurde (`GAME_STATE_VERSION_MISMATCH`). Es wird nichts ge\u00e4ndert; `stateVersion` ist die aktuelle Version, der Client l\u00e4dt das Spiel neu. Eine parallele Anfrage hat dieselben Daten gesperrt, und MySQL hat die Transaktion als Deadlock oder nach einem Lock-Wait-Timeout zur\u00fcckgerollt (`CONCURRENT_CHANGE`). Der Request kann wiederholt werden.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ThrowConflict"
+                                }
+                            }
+                        }
                     },
                     "404": {
                         "description": "Kein Spiel hat diese ID (`GAME_NOT_FOUND`).",
@@ -2493,6 +2527,35 @@
                     },
                     "message": {
                         "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "ThrowConflict": {
+                "description": "409 of throw and undo: the ApiError body, plus `stateVersion` on `GAME_STATE_VERSION_MISMATCH`.",
+                "required": [
+                    "success",
+                    "error",
+                    "message"
+                ],
+                "properties": {
+                    "success": {
+                        "type": "boolean",
+                        "enum": [
+                            false
+                        ]
+                    },
+                    "error": {
+                        "type": "string",
+                        "example": "GAME_STATE_VERSION_MISMATCH"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "stateVersion": {
+                        "description": "Only on `GAME_STATE_VERSION_MISMATCH`: the game's current state version, the `ETag` of `GET /api/game/{gameId}` without its quotes.",
+                        "type": "string",
+                        "example": "c9a4f0d9..."
                     }
                 },
                 "type": "object"

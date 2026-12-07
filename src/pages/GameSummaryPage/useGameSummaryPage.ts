@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import * as v from "valibot";
 import { toUserErrorMessage } from "@/lib/error/error-to-user-message";
+import { parseLocationState } from "@/lib/router/locationState";
 import { parseRouteGameId } from "@/lib/router/tabletGameRoute";
 import type { FinishedGameStandings } from "@/lib/game/finishedGameStandings";
 import { gameQueries } from "@/shared/query/game.queries";
@@ -22,6 +24,9 @@ interface UseGameSummaryPageResult extends FinishedGameStandings {
   handleBackToStart: () => Promise<void>;
 }
 
+/** The game page passes the state version of its last ack, for the undo's `If-Match` (#580). */
+const summaryLocationStateSchema = v.object({ stateVersion: v.string() });
+
 // Time to read the message before the page moves to the tablet game.
 const LEAVE_OLD_GAME_DELAY_MS = 2000;
 
@@ -30,7 +35,11 @@ const LEAVE_OLD_GAME_DELAY_MS = 2000;
  */
 export function useGameSummaryPage(): UseGameSummaryPageResult {
   const navigate = useNavigate();
+  const location = useLocation();
   const { id: summaryGameIdParam } = useParams<{ id?: string }>();
+
+  const stateVersion =
+    parseLocationState(location, summaryLocationStateSchema)?.stateVersion ?? null;
 
   const [actionErrorState, setActionErrorState] = useState<{
     gameId: number | null;
@@ -141,7 +150,13 @@ export function useGameSummaryPage(): UseGameSummaryPageResult {
       actionInFlightRef.current = owner;
       setPendingGameId(finishedGameIdFromRoute);
       setActionError(null);
-      const outcome = await runSummaryAction(action, finishedGameIdFromRoute, () => owner.active);
+
+      const outcome = await runSummaryAction(
+        action,
+        finishedGameIdFromRoute,
+        () => owner.active,
+        stateVersion,
+      );
 
       if (!owner.active) {
         return;
@@ -166,7 +181,7 @@ export function useGameSummaryPage(): UseGameSummaryPageResult {
         }
       }
     },
-    [finishedGameIdFromRoute, navigate, setActionError],
+    [finishedGameIdFromRoute, navigate, setActionError, stateVersion],
   );
 
   const handleUndo = useCallback(() => runAction("undo"), [runAction]);
