@@ -19,6 +19,13 @@ let runSummaryAction: ReturnType<typeof vi.spyOn>;
 let enterRematchLobby: ReturnType<typeof vi.spyOn>;
 let navigate: ReturnType<typeof vi.spyOn>;
 let router: ReturnType<typeof createMemoryRouter>;
+let fetchStub: ReturnType<typeof createFetchStub>;
+
+/** The summary entry the router starts on; a test may add the game page's route state. */
+let initialEntry:
+  string | { pathname: string; state: { finishedGameId: number; stateVersion?: string } } =
+  "/summary/42";
+
 const client = createQueryClient();
 
 function Wrapper({ children }: { children: ReactNode }): ReactNode {
@@ -29,7 +36,7 @@ function Wrapper({ children }: { children: ReactNode }): ReactNode {
         { path: "/game/:id", element: null },
         { path: "/start/:id", element: null },
       ],
-      { initialEntries: ["/summary/42"] },
+      { initialEntries: [initialEntry] },
     );
 
     router = value;
@@ -57,8 +64,9 @@ describe("useGameSummaryPage", () => {
       game: { id: 77, status: "lobby" },
       lastFinishedGameId: null,
     });
-    const fetchStub = createFetchStub();
+    fetchStub = createFetchStub();
     vi.stubGlobal("fetch", fetchStub.fetch);
+    initialEntry = "/summary/42";
     vi.stubGlobal(
       "Audio",
       class {
@@ -190,6 +198,23 @@ describe("useGameSummaryPage", () => {
     expect(navigate).toHaveBeenCalledWith("/game/42", expect.anything());
     expect(router.state.location.pathname).toBe("/game/42");
     expect(result.current.isActionPending).toBe(true);
+  });
+
+  // #580
+  it.each([
+    ["the version the game page passed", { finishedGameId: 42, stateVersion: "v5" }, '"v5"'],
+    ["no version without one in the route state", { finishedGameId: 42 }, null],
+  ])("undo sends %s as If-Match", async (_label, state, ifMatch) => {
+    initialEntry = { pathname: "/summary/42", state };
+    outcomes.mockResolvedValue({ kind: "navigate", path: "/game/42" });
+    const { result } = renderHook(() => useGameSummaryPage(), { wrapper: Wrapper });
+
+    await act(async () => {
+      await result.current.handleUndo();
+    });
+
+    const undoRequest = fetchStub.requests.find(({ method }) => method === "DELETE");
+    expect(new Headers(undoRequest?.init?.headers).get("If-Match")).toBe(ifMatch);
   });
 
   it("shows a failure and unlocks for a retry", async () => {

@@ -17,6 +17,7 @@ import { ApiError } from "@/shared/api";
 import type { ThrowAckResponse, UndoAckResponse, GameThrowsResponse } from "@/shared/api/game";
 import * as gameApi from "@/shared/api/game";
 import { createFetchStub } from "@/test/fetchStub";
+import { clientLogger } from "@/shared/services/browser/clientLogger";
 import { createMockResponse } from "@/shared/api/test-utils";
 import { acceptGame } from "@/shared/store";
 import { gameQueries } from "@/shared/query/game.queries";
@@ -32,6 +33,10 @@ const undoLastThrowResponse = vi.fn<() => Promise<UndoAckResponse>>();
 const updateGameSettingsResponse = vi.fn<() => Promise<gameApi.GameSettingsResponse>>();
 let recordThrowMock: ReturnType<typeof vi.spyOn>;
 let undoLastThrowMock: ReturnType<typeof vi.spyOn>;
+let fetchStub: ReturnType<typeof createFetchStub>;
+
+/** Sent as `X-Game-State-Version` with every game load; `null` sends no version header. */
+let loadedStateVersion: string | null = null;
 const playedSounds: Array<string> = [];
 
 const GAME_ID = 4;
@@ -168,12 +173,34 @@ function buildWinningAck(): ThrowAckResponse {
   return ack;
 }
 
-/** Shows the game id the game page passed to the summary in the location state. */
+/** Shows the game id and state version the game page passed to the summary in the location state. */
 function SummaryProbe(): React.JSX.Element {
-  const state = v.safeParse(v.object({ finishedGameId: v.number() }), useLocation().state);
+  const location = useLocation();
+  const state = v.safeParse(v.object({ finishedGameId: v.number() }), location.state);
   const finishedGameId = state.success ? String(state.output.finishedGameId) : "none";
+  const version = v.safeParse(v.object({ stateVersion: v.string() }), location.state);
 
-  return <p>Summary page for game {finishedGameId}</p>;
+  return (
+    <>
+      <p>Summary page for game {finishedGameId}</p>
+      <p>Summary state version {version.success ? version.output.stateVersion : "none"}</p>
+    </>
+  );
+}
+
+/** The `If-Match` header of each throw and undo request, in order. */
+function sentIfMatchHeaders(): Array<string | null> {
+  return fetchStub.requests
+    .filter((request) => request.path.endsWith("/throw/delta"))
+    .map((request) => new Headers(request.init?.headers).get("If-Match"));
+}
+
+function throwNotAllowed(): ApiError {
+  return new ApiError("Conflict", { status: 409, data: { error: "GAME_THROW_NOT_ALLOWED" } });
+}
+
+function serverError(): ApiError {
+  return new ApiError("Request failed", { status: 500, data: { error: "INTERNAL_ERROR" } });
 }
 
 function stateVersionConflict(): ApiError {
@@ -249,16 +276,20 @@ beforeEach(() => {
       addEventListener() {}
     },
   );
-  const fetchStub = createFetchStub();
+  fetchStub = createFetchStub();
   vi.stubGlobal("fetch", fetchStub.fetch);
+  loadedStateVersion = null;
 
-  async function response<T>(action: () => Promise<T>): Promise<Response> {
+  async function response<T>(
+    action: () => Promise<T>,
+    headers: Record<string, string> = {},
+  ): Promise<Response> {
     try {
       const body = await action();
 
       return createMockResponse({
         body: JSON.stringify(body),
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...headers },
       });
     } catch (error) {
       if (error instanceof ApiError && error.status > 0) {
@@ -274,7 +305,12 @@ beforeEach(() => {
   }
 
   for (const id of [4, 5]) {
-    fetchStub.respond("GET", `/api/game/${id}`, () => response(() => getGameThrowsResponse(id)));
+    fetchStub.respond("GET", `/api/game/${id}`, () =>
+      response(
+        () => getGameThrowsResponse(id),
+        loadedStateVersion === null ? {} : { "X-Game-State-Version": loadedStateVersion },
+      ),
+    );
     fetchStub.respond("POST", `/api/game/${id}/throw/delta`, () => response(recordThrowResponse));
     fetchStub.respond("DELETE", `/api/game/${id}/throw/delta`, () =>
       response(undoLastThrowResponse),
@@ -438,7 +474,7 @@ describe("GamePage throw sync", () => {
     expect(within(playerCard("Alice")).getByText("241")).toBeTruthy();
     expect(within(playerCard("Bob")).getByText("296")).toBeTruthy();
 
-    firstThrow.reject(stateVersionConflict());
+    firstThrow.reject(serverError());
 
     expect(await screen.findByText(/not saved/i)).toBeTruthy();
     expect(within(playerCard("Alice")).getByText("301")).toBeTruthy();
@@ -514,6 +550,7 @@ describe("GamePage throw sync", () => {
   });
 
   it("shows the server's game after it refuses a throw", async () => {
+    const errorLog = vi.spyOn(clientLogger, "error");
     recordThrowResponse.mockRejectedValueOnce(
       new ApiError("Request failed", { status: 409, data: { error: "GAME_THROW_NOT_ALLOWED" } }),
     );
@@ -525,6 +562,19 @@ describe("GamePage throw sync", () => {
     expect(await screen.findByText(/not saved/i)).toBeTruthy();
     expect(within(playerCard("Alice")).getByText("250")).toBeTruthy();
     expect(screen.getByRole("button", { name: "20" }).hasAttribute("disabled")).toBe(false);
+    expect(playedSounds.some((src) => src.includes("error"))).toBe(true);
+    expect(errorLog).toHaveBeenCalledWith("game.sync.failed", expect.anything());
+  });
+
+  it("plays the error sound when the reload after a refused throw fails", async () => {
+    recordThrowResponse.mockRejectedValueOnce(throwNotAllowed());
+    await openGame(buildGame({ alice: 301, bob: 301 }));
+    getGameThrowsResponse.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    tap("20");
+
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeTruthy();
+    expect(playedSounds.some((src) => src.includes("error"))).toBe(true);
   });
 
   it("keeps throw and undo input disabled until the first load answers, also with a cached game", async () => {
@@ -589,7 +639,7 @@ describe("GamePage throw sync", () => {
   });
 
   it("keeps the sync status region on the page while idle and puts the failure in it", async () => {
-    recordThrowResponse.mockRejectedValueOnce(stateVersionConflict());
+    recordThrowResponse.mockRejectedValueOnce(serverError());
     getGameThrowsResponse.mockResolvedValue(buildGame({ alice: 301, bob: 301 }));
     await openGame(buildGame({ alice: 301, bob: 301 }));
 
@@ -614,6 +664,116 @@ describe("GamePage throw sync", () => {
 });
 
 // #321: the server locks the out rule once the game has a throw.
+// #580
+describe("GamePage state version", () => {
+  it("sends the version of the game load as If-Match with the first throw", async () => {
+    loadedStateVersion = "v1";
+    recordThrowResponse.mockResolvedValueOnce(buildThrowAck({ alice: 281, bob: 301 }));
+    await openGame(buildGame({ alice: 301, bob: 301 }));
+
+    tap("20");
+
+    await waitFor(() => {
+      expect(sentIfMatchHeaders()).toEqual(['"v1"']);
+    });
+  });
+
+  it("sends the version of the last ack with the next throw and undo", async () => {
+    loadedStateVersion = "v1";
+    recordThrowResponse
+      .mockResolvedValueOnce(buildThrowAck({ alice: 281, bob: 301 }))
+      .mockResolvedValueOnce({ ...buildThrowAck({ alice: 261, bob: 301 }), stateVersion: "v3" });
+    undoLastThrowResponse.mockResolvedValueOnce({
+      ...buildUndoAck({ alice: 281, bob: 301 }),
+      stateVersion: "v4",
+    });
+    await openGame(buildGame({ alice: 301, bob: 301 }));
+
+    // The queue sends the second throw once the first ack is in, and the undo after that.
+    tap("20");
+    tap("20");
+    await waitFor(() => {
+      expect(sentIfMatchHeaders()).toHaveLength(2);
+    });
+    tap("Undo");
+
+    await waitFor(() => {
+      expect(sentIfMatchHeaders()).toEqual(['"v1"', '"v2"', '"v3"']);
+    });
+  });
+
+  it("sends no If-Match when the game load carried no version", async () => {
+    recordThrowResponse.mockResolvedValueOnce(buildThrowAck({ alice: 281, bob: 301 }));
+    await openGame(buildGame({ alice: 301, bob: 301 }));
+
+    tap("20");
+
+    await waitFor(() => {
+      expect(sentIfMatchHeaders()).toEqual([null]);
+    });
+  });
+
+  it("reloads the server's game without an error after a stale throw", async () => {
+    loadedStateVersion = "v1";
+    recordThrowResponse.mockRejectedValueOnce(stateVersionConflict());
+    await openGame(buildGame({ alice: 301, bob: 301 }));
+    getGameThrowsResponse.mockResolvedValue(buildGame({ alice: 250, bob: 301 }));
+
+    tap("20");
+
+    await waitFor(() => {
+      expect(within(playerCard("Alice")).getByText("250")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "20" }).hasAttribute("disabled")).toBe(false);
+    });
+    expect(screen.queryByText(/not saved/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(playedSounds.some((src) => src.includes("error"))).toBe(false);
+  });
+
+  it("reloads the server's game without an error after a stale undo", async () => {
+    loadedStateVersion = "v1";
+    undoLastThrowResponse.mockRejectedValueOnce(stateVersionConflict());
+    await openGame(buildGameWithAliceThrow());
+    getGameThrowsResponse.mockResolvedValue(buildGame({ alice: 250, bob: 301 }));
+
+    tap("Undo");
+
+    await waitFor(() => {
+      expect(within(playerCard("Alice")).getByText("250")).toBeTruthy();
+    });
+    expect(screen.queryByText(/not saved/i)).toBeNull();
+    expect(playedSounds.some((src) => src.includes("error"))).toBe(false);
+  });
+
+  it("follows the finished game without an error when a repeated checkout is not allowed", async () => {
+    loadedStateVersion = "v1";
+    recordThrowResponse.mockRejectedValueOnce(throwNotAllowed());
+    await openGame(buildGame({ alice: 19, bob: 301 }));
+    loadedStateVersion = "v9";
+    getGameThrowsResponse.mockResolvedValue({
+      ...buildGame({ alice: 0, bob: 301 }),
+      status: "finished",
+      winnerId: 1,
+    });
+
+    tap("19");
+
+    expect(await screen.findByText(`Summary page for game ${GAME_ID}`)).toBeTruthy();
+    expect(screen.getByText("Summary state version v9")).toBeTruthy();
+    expect(playedSounds.some((src) => src.includes("error"))).toBe(false);
+  });
+
+  it("passes the version of the winning throw ack to the summary", async () => {
+    loadedStateVersion = "v1";
+    recordThrowResponse.mockResolvedValueOnce({ ...buildWinningAck(), stateVersion: "v7" });
+    await openGame(buildGame({ alice: 19, bob: 301 }));
+
+    tap("19");
+
+    expect(await screen.findByText("Summary state version v7")).toBeTruthy();
+  });
+});
+
 describe("GamePage settings lock", () => {
   it("mirrors saved settings to the game store and query", async () => {
     const settings = { startScore: 301, doubleOut: true, tripleOut: false };
