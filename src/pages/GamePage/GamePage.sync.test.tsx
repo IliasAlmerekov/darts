@@ -772,6 +772,28 @@ describe("GamePage state version", () => {
 
     expect(await screen.findByText("Summary state version v7")).toBeTruthy();
   });
+
+  it("sends no If-Match with the first throw after saved settings", async () => {
+    loadedStateVersion = "v1";
+    updateGameSettingsResponse.mockResolvedValueOnce({
+      gameId: GAME_ID,
+      status: "started",
+      startScore: 301,
+      doubleOut: true,
+      tripleOut: false,
+    });
+    recordThrowResponse.mockResolvedValueOnce(buildThrowAck({ alice: 281, bob: 301 }));
+    await openGame(buildGame({ alice: 301, bob: 301 }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    tap("Save");
+    await waitFor(() => expect(gameStore.$gameData.get()?.settings.doubleOut).toBe(true));
+    tap("20");
+
+    await waitFor(() => {
+      expect(sentIfMatchHeaders()).toEqual([null]);
+    });
+  });
 });
 
 describe("GamePage settings lock", () => {

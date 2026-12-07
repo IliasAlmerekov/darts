@@ -427,6 +427,10 @@ function markFirstLoadFailed(session: GameSession): GameSession {
   return { ...session, recovery: "loadFailed" };
 }
 
+/**
+ * The server saved new settings. The out rule is part of the game's state version, and the
+ * answer does not carry the new one.
+ */
 function applySessionSettings(session: GameSession, settings: GameSettings): GameSession {
   if (session.confirmed === null) {
     return session;
@@ -442,6 +446,7 @@ function applySessionSettings(session: GameSession, settings: GameSettings): Gam
         tripleOut: settings.tripleOut,
       },
     },
+    stateVersion: null,
   };
 }
 
