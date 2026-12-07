@@ -323,17 +323,18 @@ function takeNextOp(session: GameSession): { session: GameSession; op: PendingOp
 
 /**
  * True when `next` differs from `previous` only in `isHeadSent`. Nothing on screen depends on
- * `isHeadSent`, so such a state shows the same game and the same view.
+ * `isHeadSent`, so such a state shows the same game and the same view. Every other field is
+ * compared, so a field added to `GameSession` later is compared as well.
  */
 function isHeadSentOnlyChange(previous: GameSession, next: GameSession): boolean {
-  return (
-    next.isHeadSent !== previous.isHeadSent &&
-    next.confirmed === previous.confirmed &&
-    next.pending === previous.pending &&
-    next.recovery === previous.recovery &&
-    next.stateVersion === previous.stateVersion &&
-    next.finishOverlayPlayerId === previous.finishOverlayPlayerId
-  );
+  if (next.isHeadSent === previous.isHeadSent) {
+    return false;
+  }
+
+  const before = new Map(Object.entries({ ...previous, isHeadSent: next.isHeadSent }));
+  const after = Object.entries(next);
+
+  return after.length === before.size && after.every(([key, value]) => before.get(key) === value);
 }
 
 /** Hands the shown game and the view of `previous` to `next`, which shows the same. */
