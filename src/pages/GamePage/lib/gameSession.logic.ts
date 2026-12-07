@@ -87,6 +87,12 @@ interface GameSession {
 }
 
 /**
+ * The fields the screen is built from. Without `isHeadSent`: a state that differs only in it
+ * takes over the shown game and the view of the state before (`reuseShownState`).
+ */
+type VisibleSession = Omit<GameSession, "isHeadSent">;
+
+/**
  * `failed` and `offline` follow a rejected request, so throws were lost. `loadFailed` follows a
  * failed first load over a cached game, which lost no tap. `offline` and `loadFailed` wait for
  * Retry.
@@ -133,10 +139,10 @@ function applyOp(game: GameThrowsResponse, op: PendingOp): GameThrowsResponse {
 }
 
 /** Each state object's shown game, replayed once: one replay clones every player's rounds. */
-const shownGameCache = new WeakMap<GameSession, GameThrowsResponse | null>();
+const shownGameCache = new WeakMap<VisibleSession, GameThrowsResponse | null>();
 
 /** The scoreboard on screen: the pending throws and undos replayed over the confirmed game. */
-function getShownGame(session: GameSession): GameThrowsResponse | null {
+function getShownGame(session: VisibleSession): GameThrowsResponse | null {
   if (shownGameCache.has(session)) {
     return shownGameCache.get(session) ?? null;
   }
@@ -149,14 +155,14 @@ function getShownGame(session: GameSession): GameThrowsResponse | null {
   return shown;
 }
 
-function countUnconfirmedThrows(session: GameSession): number {
+function countUnconfirmedThrows(session: VisibleSession): number {
   return session.pending.filter((op) => op.kind === "throw").length;
 }
 
 /** Each state object's view, built once: a stable `activePlayers` lets the scoreboard skip renders. */
-const viewCache = new WeakMap<GameSession, QueueView>();
+const viewCache = new WeakMap<VisibleSession, QueueView>();
 
-function getGameSessionView(session: GameSession): QueueView {
+function getGameSessionView(session: VisibleSession): QueueView {
   const cached = viewCache.get(session);
 
   if (cached !== undefined) {
@@ -169,7 +175,7 @@ function getGameSessionView(session: GameSession): QueueView {
   return view;
 }
 
-function buildGameSessionView(session: GameSession): QueueView {
+function buildGameSessionView(session: VisibleSession): QueueView {
   const isWaitingForRetry = session.recovery === "offline" || session.recovery === "loadFailed";
   const isBlocked = isWaitingForRetry || isReloading(session.recovery);
   const isQueueFull = countUnconfirmedThrows(session) >= MAX_UNCONFIRMED_THROWS;
