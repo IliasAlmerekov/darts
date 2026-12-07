@@ -605,3 +605,25 @@ it("replays the pending queue once for a throw tap", async () => {
   expect(session.getView().game).toBe(shown);
   session.dispose();
 });
+
+it("keeps the same active players when the tapped throw is sent", async () => {
+  const context = setup();
+  const ack = deferred<GameThrowsResponse>();
+  context.transport.loads.push(game());
+  context.transport.throws.push(ack.promise);
+  const session = context.start();
+  await flush();
+  const activeInListener: Array<unknown> = [];
+
+  session.subscribe(() => {
+    activeInListener.push(session.getView().activePlayers);
+  });
+
+  activeInListener.length = 0;
+  session.throwDart(1);
+
+  expect(context.transport.requests.filter((request) => request.kind === "throw")).toHaveLength(1);
+  expect(activeInListener).toHaveLength(1);
+  expect(session.getView().activePlayers).toBe(activeInListener[0]);
+  session.dispose();
+});
