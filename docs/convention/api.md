@@ -19,8 +19,8 @@ call sites today:
 - `src/pages/StartPage/create/useCreateStartFlow.ts` and `src/shared/lib/game/startLobbyGame.ts`: `getGameSettings` before a game or rematch starts.
 - `src/shared/api/auth.ts`: `loginWithCredentials` calls `getAuthenticatedUser` in the
   post-login session fallback.
-- `src/pages/GamePage/useGameSession.ts`: `getGameThrows` after the server rejects a queued
-  throw or undo.
+- `src/pages/GamePage/useGameSession.ts`: `getVersionedGame` for the game session's loads,
+  also after the server rejects a queued throw or undo.
 
 A read that renders on its own, without such a workflow around it, goes through a query
 factory.
@@ -92,7 +92,8 @@ cannot send. The response is always an empty 204 and is never read.
   timeout; add no second one. A call that must fail sooner passes `timeoutMs`, as
   `recordThrow` and `undoLastThrow` do with 8 s (`THROW_REQUEST_TIMEOUT_MS`).
 - Use `apiClient.request(..., { returnResponse: true })` only when the caller needs the raw
-  `Response` (status, headers), as in ETag flows. Otherwise use the helper methods.
+  `Response` (status, headers), as in ETag flows (`getVersionedGame`). Otherwise use the
+  helper methods.
 
 ## Parse once
 
@@ -253,7 +254,10 @@ Mapper rules:
 
 ## Game reads
 
-Read the game unconditionally with `getGameThrows`. The session reloads after a rejected throw or undo.
+Read the game unconditionally with `getGameThrows`. The game session reads it with
+`getVersionedGame`, which also returns the state version from the `X-Game-State-Version` or
+strong `ETag` response header, and sends that version back as `If-Match` on `recordThrow` and
+`undoLastThrow`. The session reloads after a rejected throw or undo.
 
 `StartRematchResponse` is a workflow result in `src/shared/lib/game/startLobbyGame.ts`.
 

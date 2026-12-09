@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   finishGame,
-  getGameThrows,
+  getVersionedGame,
   recordThrow,
   undoLastThrow,
   type GameSettings,
@@ -47,6 +47,7 @@ const emptyView: GameSessionView = {
   finishedPlayers: [],
   activePlayer: null,
   game: null,
+  stateVersion: null,
   isLoading: true,
   error: null,
   isInteractionDisabled: true,
@@ -73,7 +74,7 @@ export function useGameSession(gameId: number | null): UseGameSessionResult {
     }
 
     const transport: GameSessionTransport = {
-      loadGame: getGameThrows,
+      loadGame: getVersionedGame,
       recordThrow,
       undoLastThrow,
       finishGame,

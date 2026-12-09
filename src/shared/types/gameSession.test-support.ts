@@ -4,6 +4,7 @@ import type {
   ThrowAckResponse,
   ThrowRequest,
   UndoAckResponse,
+  VersionedGame,
 } from "@/shared/api/game";
 
 type Step<T> = T | Error | Promise<T> | (() => Promise<T>);
@@ -76,7 +77,7 @@ interface ScriptedGameBackend {
     gameId: number;
     throwData?: ThrowRequest;
   }>;
-  loadGame: (gameId: number, signal: AbortSignal) => Promise<GameThrowsResponse>;
+  loadGame: (gameId: number, signal: AbortSignal) => Promise<VersionedGame>;
   recordThrow: (gameId: number, throwData: ThrowRequest) => Promise<ThrowAckResponse>;
   undoLastThrow: (gameId: number) => Promise<UndoAckResponse>;
   finishGame: (gameId: number, signal: AbortSignal) => Promise<GameSummaryResponse>;
@@ -100,10 +101,10 @@ export function createScriptedGameBackend(): ScriptedGameBackend {
     undos,
     finishes,
     requests,
-    async loadGame(gameId: number, _signal: AbortSignal): Promise<GameThrowsResponse> {
+    async loadGame(gameId: number, _signal: AbortSignal): Promise<VersionedGame> {
       requests.push({ kind: "load", gameId });
 
-      return take(loads, "load");
+      return { game: await take(loads, "load"), stateVersion: null };
     },
     async recordThrow(gameId: number, throwData: ThrowRequest): Promise<ThrowAckResponse> {
       requests.push({ kind: "throw", gameId, throwData });
