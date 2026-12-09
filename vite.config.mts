@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
+import { VitePWA } from "vite-plugin-pwa";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -11,7 +12,55 @@ export default defineConfig(({ mode }) => {
   const apiTarget = env.VITE_API_TARGET || "http://localhost:8001";
 
   return {
-    plugins: [react()],
+    plugins: [
+      react(),
+      VitePWA({
+        registerType: "autoUpdate",
+        injectRegister: false,
+        includeManifestIcons: false,
+        devOptions: {
+          enabled: false,
+        },
+        manifest: {
+          name: "Dart App",
+          short_name: "Dart App",
+          description: "An app where you can keep track of your dart games",
+          start_url: "/",
+          scope: "/",
+          display: "standalone",
+          theme_color: "#0000db",
+          background_color: "#ffffff",
+          icons: [
+            {
+              src: "/pwa-192x192.png",
+              sizes: "192x192",
+              type: "image/png",
+              purpose: "any",
+            },
+            {
+              src: "/pwa-512x512.png",
+              sizes: "512x512",
+              type: "image/png",
+              purpose: "any",
+            },
+            {
+              src: "/pwa-maskable-512x512.png",
+              sizes: "512x512",
+              type: "image/png",
+              purpose: "maskable",
+            },
+          ],
+        },
+        workbox: {
+          globPatterns: ["**/*.{js,css,html,ico,png,svg,webp,woff,woff2,mp3}"],
+          navigateFallback: "/index.html",
+          navigateFallbackDenylist: [/^\/api(?:\/|$)/],
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          skipWaiting: true,
+        },
+      }),
+    ],
     resolve: {
       alias: {
         "@/app": path.resolve(configDir, "./src/app"),
