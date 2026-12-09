@@ -9,6 +9,21 @@
         >Strict-Transport-Security max-age=31536000
     }
 
+    # Compress with zstd or gzip, as the client's Accept-Encoding allows. The
+    # explicit type list replaces Caddy's default matcher, which takes all of
+    # text/* and so would also catch the text/event-stream room stream: an
+    # encoder buffers output and could hold back single SSE events.
+    encode zstd gzip {
+        match {
+            header Content-Type text/html*
+            header Content-Type text/css*
+            header Content-Type text/javascript*
+            header Content-Type application/javascript*
+            header Content-Type application/json*
+            header Content-Type image/svg+xml*
+        }
+    }
+
     @api path /api /api/*
     handle @api {
         reverse_proxy backend:10000 {
