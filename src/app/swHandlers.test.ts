@@ -1,7 +1,6 @@
-// @vitest-environment jsdom
+// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import type { WorkboxPlugin } from "workbox-core";
-import { Route } from "workbox-routing";
 import { API_NAVIGATION_DENYLIST, setupServiceWorker } from "./swHandlers";
 
 describe("API_NAVIGATION_DENYLIST", () => {
@@ -23,12 +22,7 @@ describe("setupServiceWorker", () => {
   it("H2/AC4/AC5: registers RangeRequestsPlugin before precacheAndRoute and configures auto-update and denylist", () => {
     const callOrder: Array<string> = [];
     const rangePlugin: WorkboxPlugin = {};
-
-    const fakeRoute = new Route(
-      () => true,
-      async () => new Response(),
-    );
-
+    const fakeRoute = { id: "nav-route" };
     const manifest = [{ url: "index.html", revision: "rev-1" }];
 
     const skipWaiting = vi.fn(async () => {

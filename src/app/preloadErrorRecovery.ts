@@ -1,9 +1,19 @@
 import type React from "react";
 import { lazy } from "react";
+import * as v from "valibot";
 import type { ClientLogger } from "@/shared/services/browser/clientLogger";
 
 export const PRELOAD_ERROR_RELOAD_STORAGE_KEY = "darts_preload_error_reload_at";
 const PRELOAD_ERROR_SUPPRESSION_WINDOW_MS = 15_000;
+
+const storedTimestampSchema = v.pipe(
+  v.string(),
+  v.trim(),
+  v.nonEmpty(),
+  v.transform(Number),
+  v.number(),
+  v.finite(),
+);
 
 export interface PreloadErrorStorage {
   getItem: (key: string) => string | null;
@@ -37,7 +47,7 @@ function resolveStorage(
     return getStorage();
   } catch (error) {
     if (!isSecurityError(error)) {
-      logger.error("preload_error_recovery_storage_check_failed", { error });
+      logger.error("preload.storage-check.failed", { error });
     }
 
     return null;
@@ -50,16 +60,11 @@ function readLastReloadAt(
 ): { ok: true; value: number | null } | { ok: false } {
   try {
     const raw = storage.getItem(PRELOAD_ERROR_RELOAD_STORAGE_KEY);
+    const parsed = v.safeParse(storedTimestampSchema, raw);
 
-    if (raw === null || raw.trim() === "") {
-      return { ok: true, value: null };
-    }
-
-    const parsed = Number(raw);
-
-    return { ok: true, value: Number.isFinite(parsed) ? parsed : null };
+    return { ok: true, value: parsed.success ? parsed.output : null };
   } catch (error) {
-    logger.error("preload_error_recovery_read_failed", {
+    logger.error("preload.storage-read.failed", {
       context: { storageKey: PRELOAD_ERROR_RELOAD_STORAGE_KEY },
       error,
     });
@@ -78,7 +83,7 @@ function writeReloadAt(
 
     return true;
   } catch (error) {
-    logger.error("preload_error_recovery_write_failed", {
+    logger.error("preload.storage-write.failed", {
       context: { storageKey: PRELOAD_ERROR_RELOAD_STORAGE_KEY },
       error,
     });
@@ -152,10 +157,6 @@ export function lazyRoute<T extends React.ComponentType>(
       const loadedModule = await importer();
 
       if (loadedModule === undefined) {
-        if (isReloadInProgress()) {
-          return await new Promise<{ default: T }>(() => {});
-        }
-
         throw new Error("Lazy route module resolved to undefined");
       }
 

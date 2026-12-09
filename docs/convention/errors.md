@@ -13,6 +13,7 @@ src/shared/services/browser/clientLogger.ts   # logging and key-based redaction
 src/shared/services/browser/clientLogRemoteSink.ts # production: rate limit and cut entries for the backend
 src/shared/api/clientLogs.ts                  # POST /api/client-logs over sendBeacon, fetch fallback
 src/app/globalErrorHandlers.ts                # window error and unhandledrejection logging
+src/app/preloadErrorRecovery.ts               # stale lazy-chunk reload guard and storage error logging
 src/app/ErrorBoundary.tsx                     # React Router errorElement logging + fallback UI
 ```
 

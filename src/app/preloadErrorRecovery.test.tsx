@@ -122,7 +122,6 @@ describe("registerPreloadErrorRecovery", () => {
 
     firstDocument.dispatchEvent(createPreloadErrorEvent());
 
-    // Simulate the reloaded document registering a fresh listener with the same sessionStorage.
     registerPreloadErrorRecovery(secondDocument, {
       reload,
       getStorage: () => storage,
@@ -258,7 +257,7 @@ describe("registerPreloadErrorRecovery", () => {
     expect(() => target.dispatchEvent(event)).not.toThrow();
     expect(reload).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
-    expect(logError).toHaveBeenCalledWith("preload_error_recovery_storage_check_failed", {
+    expect(logError).toHaveBeenCalledWith("preload.storage-check.failed", {
       error: failure,
     });
   });
@@ -285,7 +284,7 @@ describe("registerPreloadErrorRecovery", () => {
     expect(() => target.dispatchEvent(event)).not.toThrow();
     expect(reload).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
-    expect(logError).toHaveBeenCalledWith("preload_error_recovery_read_failed", {
+    expect(logError).toHaveBeenCalledWith("preload.storage-read.failed", {
       context: { storageKey: PRELOAD_ERROR_RELOAD_STORAGE_KEY },
       error: failure,
     });
@@ -313,7 +312,7 @@ describe("registerPreloadErrorRecovery", () => {
     expect(() => target.dispatchEvent(event)).not.toThrow();
     expect(reload).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
-    expect(logError).toHaveBeenCalledWith("preload_error_recovery_write_failed", {
+    expect(logError).toHaveBeenCalledWith("preload.storage-write.failed", {
       context: { storageKey: PRELOAD_ERROR_RELOAD_STORAGE_KEY },
       error: failure,
     });

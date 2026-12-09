@@ -1,6 +1,5 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { registerSW } from "virtual:pwa-register";
 import App from "./app/App";
 import { registerGlobalErrorHandlers } from "./app/globalErrorHandlers";
 import { registerPreloadErrorRecovery } from "./app/preloadErrorRecovery";
@@ -24,9 +23,17 @@ registerPreloadErrorRecovery(window, {
   logger: clientLogger,
 });
 
-if (import.meta.env.PROD) {
-  registerSW({ immediate: true });
+function registerProductionServiceWorker(): void {
+  if (!import.meta.env.PROD || !("serviceWorker" in navigator)) {
+    return;
+  }
+
+  void navigator.serviceWorker.register("/sw.js").catch((cause: unknown) => {
+    clientLogger.error("pwa.sw-register.failed", { error: cause });
+  });
 }
+
+registerProductionServiceWorker();
 
 const root = ReactDOM.createRoot(rootElement, createRootErrorOptions(clientLogger));
 
