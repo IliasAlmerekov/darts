@@ -4,6 +4,7 @@ import { apiClient } from "./client";
 import { GAME_ENDPOINT } from "./endpoints";
 import { ApiError } from "./errors";
 import type { gameStatusSchema, playerThrowSchema } from "./schemas";
+import { STATE_VERSION_PATTERN } from "./throws";
 import {
   gameThrowsResponseSchema,
   integerSchema,
@@ -169,6 +170,47 @@ export async function getGameThrows(
   });
 
   return normalizeGameData(game);
+}
+
+/** A game read together with the state version the server sent with it. */
+export interface VersionedGame {
+  game: GameThrowsResponse;
+  /** `null` when the response carried no usable version. */
+  stateVersion: string | null;
+}
+
+const STRONG_ETAG_PATTERN = /^"([^"\s]+)"$/;
+
+/**
+ * The game's state version: `X-Game-State-Version`, else the strong `ETag` without its quotes.
+ * A weak or malformed tag, or a version that cannot go inside quotes, counts as absent, so it
+ * never turns into `If-Match`.
+ */
+function readStateVersion(headers: Headers): string | null {
+  const version = headers.get("X-Game-State-Version")?.trim() ?? "";
+
+  if (version !== "") {
+    return STATE_VERSION_PATTERN.test(version) ? version : null;
+  }
+
+  return STRONG_ETAG_PATTERN.exec(headers.get("ETag")?.trim() ?? "")?.[1] ?? null;
+}
+
+/**
+ * Fetches the game like `getGameThrows` and also returns its state version, which the game
+ * session sends back as `If-Match` on the next throw or undo.
+ */
+export async function getVersionedGame(
+  gameId: number,
+  signal?: AbortSignal,
+): Promise<VersionedGame> {
+  const { data, response } = await apiClient.request(GAME_ENDPOINT(gameId), {
+    signal,
+    validate: gameThrowsResponseSchema,
+    returnResponse: true,
+  });
+
+  return { game: normalizeGameData(data), stateVersion: readStateVersion(response.headers) };
 }
 
 /**

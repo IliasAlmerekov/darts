@@ -6,7 +6,15 @@ interface UseGameSummaryNavigationOptions {
   gameId: number | null;
   /** From the game session: the game is finished and every tap is acknowledged. */
   isFinished: boolean;
-  navigate: (to: string, options?: { state?: { finishedGameId: number } }) => void | Promise<void>;
+  /** From the game session: the last state version, which the summary's undo sends back. */
+  stateVersion: string | null;
+  navigate: (to: string, options?: { state?: SummaryLocationState }) => void | Promise<void>;
+}
+
+/** The route state the game page hands the summary. */
+interface SummaryLocationState {
+  finishedGameId: number;
+  stateVersion?: string;
 }
 
 export function useInteractionSoundUnlock(): void {
@@ -28,11 +36,17 @@ export function useInteractionSoundUnlock(): void {
 export function useGameSummaryNavigation({
   gameId,
   isFinished,
+  stateVersion,
   navigate,
 }: UseGameSummaryNavigationOptions): void {
   useEffect(() => {
     if (isFinished && gameId !== null) {
-      void navigate(ROUTES.summary(gameId), { state: { finishedGameId: gameId } });
+      const state: SummaryLocationState =
+        stateVersion === null
+          ? { finishedGameId: gameId }
+          : { finishedGameId: gameId, stateVersion };
+
+      void navigate(ROUTES.summary(gameId), { state });
     }
-  }, [gameId, isFinished, navigate]);
+  }, [gameId, isFinished, stateVersion, navigate]);
 }

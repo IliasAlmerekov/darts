@@ -140,6 +140,35 @@ describe("summary actions", () => {
           : originalInvitation,
     );
   });
+  // #580
+  it.each([
+    ["the version of the last ack", "v5", '"v5"'],
+    ["no version", null, null],
+  ])("undo sends If-Match with %s", async (_label, stateVersion, ifMatch) => {
+    fetchStub.respond("DELETE", "/api/game/42/throw/delta", { body: undo });
+
+    await runSummaryAction("undo", 42, () => true, stateVersion);
+
+    expect(new Headers(fetchStub.requests[0]?.init?.headers).get("If-Match")).toBe(ifMatch);
+  });
+
+  it("opens the game page when the undo finds a newer state version", async () => {
+    fetchStub.respond("DELETE", "/api/game/42/throw/delta", {
+      status: 409,
+      body: {
+        success: false,
+        error: "GAME_STATE_VERSION_MISMATCH",
+        message: "State version mismatch",
+        stateVersion: "v6",
+      },
+    });
+
+    const outcome = await runSummaryAction("undo", 42, () => true, "v5");
+
+    expect(outcome).toEqual({ kind: "navigate", path: "/game/42" });
+    expect(queryClient.getQueryData(gameQueries.finished(42).queryKey)).toBeUndefined();
+  });
+
   it("releases the finished game and room only when entering the lobby", () => {
     enterRematchLobby(42, 77);
     expect($currentGameId.get()).toBe(77);

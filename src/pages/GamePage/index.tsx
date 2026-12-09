@@ -51,7 +51,12 @@ function GamePage(): React.JSX.Element {
     isExitPending,
   } = useGameExitFlow({ gameId, navigate, setPageError });
 
-  useGameSummaryNavigation({ gameId, isFinished: view.isFinished, navigate });
+  useGameSummaryNavigation({
+    gameId,
+    isFinished: view.isFinished,
+    stateVersion: view.stateVersion,
+    navigate,
+  });
 
   const clearPageError = useCallback(() => {
     setPageError(null);

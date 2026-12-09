@@ -10,9 +10,11 @@ import type {
   ThrowAckResponse,
   ThrowRequest,
   UndoAckResponse,
+  VersionedGame,
 } from "@/shared/api/game";
-import type { ClientLogger } from "@/shared/services/browser/clientLogger";
+import type { ClientLogDetails, ClientLogger } from "@/shared/services/browser/clientLogger";
 import type { SoundType } from "@/shared/services/browser/soundPlayer";
+import { isApiErrorCode } from "@/lib/error/api-error-code";
 import { toUserErrorMessage } from "@/lib/error/error-to-user-message";
 
 /** True when any player has a throw in the current round or in a finished round. */
@@ -47,12 +49,22 @@ const MAX_UNCONFIRMED_THROWS = 6;
 type PendingOp = { kind: "throw"; playerId: number; throwData: ParsedThrow } | { kind: "undo" };
 
 /**
- * State after a rejected request. `reloading`: the game is being read again. `failed`: the
- * reload worked and the player still has to learn that the last throws were lost.
+ * State after a rejected request. `reloading`: the game is being read again. `resyncing`: the
+ * game is being read again after the server reported a newer state version (#580); the reload
+ * ends without a notice. `checkingFinish`: the game is being read again after the server refused
+ * a throw; the reload ends without a notice when the game is finished, else like `reloading`.
+ * `failed`: the reload worked and the player still has to learn that the last throws were lost.
  * `offline`: the reload failed as well, so input waits for Retry. `loadFailed`: the first load
  * failed while the store showed a copy of the game; no tap was lost, and input waits for Retry.
  */
-type Recovery = "none" | "reloading" | "failed" | "offline" | "loadFailed";
+type Recovery =
+  "none" | "reloading" | "resyncing" | "checkingFinish" | "failed" | "offline" | "loadFailed";
+
+type ReloadRecovery = Extract<Recovery, "reloading" | "resyncing" | "checkingFinish">;
+
+function isReloading(recovery: Recovery): recovery is ReloadRecovery {
+  return recovery === "reloading" || recovery === "resyncing" || recovery === "checkingFinish";
+}
 
 interface GameSession {
   /** The game as the server acknowledged it. */
@@ -62,6 +74,11 @@ interface GameSession {
   /** True while the request for `pending[0]` is on its way. */
   isHeadSent: boolean;
   recovery: Recovery;
+  /**
+   * The last state version the server reported for `confirmed`, sent as `If-Match` with the
+   * next throw or undo. `null` while unknown: the request then goes out without a condition.
+   */
+  stateVersion: string | null;
   /**
    * The player whose checkout opened the finish overlay. Only the first checkout, a throw that
    * takes a player to 0 while no other player is at 0, opens it. A load starts with none.
@@ -93,12 +110,16 @@ interface QueueView {
   activePlayer: GameThrowsResponse["players"][number] | null;
 }
 
-function createState(game: GameThrowsResponse | null): GameSession {
+function createState(
+  game: GameThrowsResponse | null,
+  stateVersion: string | null = null,
+): GameSession {
   return {
     confirmed: game,
     pending: [],
     isHeadSent: false,
     recovery: "none",
+    stateVersion,
     finishOverlayPlayerId: null,
   };
 }
@@ -126,7 +147,7 @@ function countUnconfirmedThrows(session: GameSession): number {
 
 function getGameSessionView(session: GameSession): QueueView {
   const isWaitingForRetry = session.recovery === "offline" || session.recovery === "loadFailed";
-  const isBlocked = isWaitingForRetry || session.recovery === "reloading";
+  const isBlocked = isWaitingForRetry || isReloading(session.recovery);
   const isQueueFull = countUnconfirmedThrows(session) >= MAX_UNCONFIRMED_THROWS;
   const shown = getShownGame(session);
   const players = mapPlayersToUI(shown?.players ?? [], shown?.currentRound);
@@ -143,7 +164,7 @@ function getGameSessionView(session: GameSession): QueueView {
 
   if (session.recovery === "offline" || session.recovery === "loadFailed") {
     status = session.recovery;
-  } else if (session.pending.length > 0 || session.recovery === "reloading") {
+  } else if (session.pending.length > 0 || isReloading(session.recovery)) {
     status = "syncing";
   } else if (session.recovery === "failed") {
     status = "failed";
@@ -237,18 +258,25 @@ function closeFinishOverlay(session: GameSession): GameSession {
   return { ...session, finishOverlayPlayerId: null };
 }
 
-/** The server finished the game from the overlay's Finish game, so the summary may open. */
+/**
+ * The server finished the game from the overlay's Finish game, so the summary may open. Finishing
+ * changed the game's state version, and the answer does not carry the new one.
+ */
 function markGameFinished(session: GameSession): GameSession {
   if (session.confirmed === null) {
     return session;
   }
 
-  return { ...session, confirmed: { ...session.confirmed, status: "finished" } };
+  return {
+    ...session,
+    confirmed: { ...session.confirmed, status: "finished" },
+    stateVersion: null,
+  };
 }
 
 function undoOverlay(session: GameSession): GameSession {
   if (
-    session.recovery === "reloading" ||
+    isReloading(session.recovery) ||
     session.recovery === "offline" ||
     session.recovery === "loadFailed"
   ) {
@@ -273,8 +301,18 @@ function toThrowRequest(op: Extract<PendingOp, { kind: "throw" }>): ThrowRequest
   return { playerId: op.playerId, ...op.throwData };
 }
 
-function confirmHead(session: GameSession, confirmed: GameThrowsResponse): GameSession {
-  return { ...session, confirmed, pending: session.pending.slice(1), isHeadSent: false };
+function confirmHead(
+  session: GameSession,
+  confirmed: GameThrowsResponse,
+  stateVersion: string,
+): GameSession {
+  return {
+    ...session,
+    confirmed,
+    stateVersion,
+    pending: session.pending.slice(1),
+    isHeadSent: false,
+  };
 }
 
 /**
@@ -307,7 +345,7 @@ function applyThrowAck(session: GameSession, ack: ThrowAckResponse): GameSession
     return null;
   }
 
-  return confirmHead(session, acknowledged);
+  return confirmHead(session, acknowledged, ack.stateVersion);
 }
 
 /**
@@ -340,12 +378,12 @@ function applyUndoResponse(session: GameSession, ack: UndoAckResponse): GameSess
     return null;
   }
 
-  return confirmHead(session, acknowledged);
+  return confirmHead(session, acknowledged, ack.stateVersion);
 }
 
 /** Drops every pending op after a rejected request; the caller reloads the game next. */
-function failSession(session: GameSession): GameSession {
-  return { ...session, pending: [], isHeadSent: false, recovery: "reloading" };
+function failSession(session: GameSession, recovery: ReloadRecovery): GameSession {
+  return { ...session, pending: [], isHeadSent: false, recovery };
 }
 
 /**
@@ -360,10 +398,23 @@ function retrySession(session: GameSession): GameSession {
   return session.recovery === "loadFailed" ? { ...session, recovery: "none" } : session;
 }
 
-function applyReloadedGame(session: GameSession, game: GameThrowsResponse): GameSession {
+/** The recovery after a reload: only a reload that may have lost taps ends in the notice. */
+function recoveryAfterReload(recovery: Recovery, game: GameThrowsResponse): Recovery {
+  if (recovery === "none" || recovery === "resyncing") {
+    return "none";
+  }
+
+  if (recovery === "checkingFinish" && game.status === "finished") {
+    return "none";
+  }
+
+  return "failed";
+}
+
+function applyReloadedGame(session: GameSession, loaded: VersionedGame): GameSession {
   return {
-    ...createState(game),
-    recovery: session.recovery === "none" ? "none" : "failed",
+    ...createState(loaded.game, loaded.stateVersion),
+    recovery: recoveryAfterReload(session.recovery, loaded.game),
   };
 }
 
@@ -376,6 +427,10 @@ function markFirstLoadFailed(session: GameSession): GameSession {
   return { ...session, recovery: "loadFailed" };
 }
 
+/**
+ * The server saved new settings. The out rule is part of the game's state version, and the
+ * answer does not carry the new one.
+ */
 function applySessionSettings(session: GameSession, settings: GameSettings): GameSession {
   if (session.confirmed === null) {
     return session;
@@ -391,13 +446,18 @@ function applySessionSettings(session: GameSession, settings: GameSettings): Gam
         tripleOut: settings.tripleOut,
       },
     },
+    stateVersion: null,
   };
 }
 
 export interface GameSessionTransport {
-  loadGame: (id: number, signal: AbortSignal) => Promise<GameThrowsResponse>;
-  recordThrow: (id: number, request: ThrowRequest) => Promise<ThrowAckResponse>;
-  undoLastThrow: (id: number) => Promise<UndoAckResponse>;
+  loadGame: (id: number, signal: AbortSignal) => Promise<VersionedGame>;
+  recordThrow: (
+    id: number,
+    request: ThrowRequest,
+    stateVersion: string | null,
+  ) => Promise<ThrowAckResponse>;
+  undoLastThrow: (id: number, stateVersion: string | null) => Promise<UndoAckResponse>;
   finishGame: (id: number, signal: AbortSignal) => Promise<GameSummaryResponse>;
 }
 
@@ -417,6 +477,8 @@ interface Options {
 
 export interface GameSessionView extends QueueView {
   game: GameThrowsResponse | null;
+  /** The last state version the server reported, for the summary's undo. */
+  stateVersion: string | null;
   isLoading: boolean;
   error: Error | null;
   isInteractionDisabled: boolean;
@@ -450,6 +512,10 @@ export function createGameSession(options: Options): GameSessionController {
   let finishPending = false;
   let finishError: string | null = null;
   let disposed = false;
+  /** Counts saved settings, so a load that started before a save keeps no version. */
+  let settingsSaves = 0;
+  /** The 409 `GAME_THROW_NOT_ALLOWED` a `checkingFinish` reload decides about. */
+  let refusedThrowError: ClientLogDetails["error"] = null;
 
   // Read through a function: an await can run dispose(), and TypeScript would keep
   // the narrowing of `disposed` from a check before the await.
@@ -491,6 +557,7 @@ export function createGameSession(options: Options): GameSessionController {
     return {
       ...view,
       game,
+      stateVersion: state.stateVersion,
       isLoading: loading,
       error,
       isInteractionDisabled: loading || !!error || !game || !view.canThrow,
@@ -510,18 +577,31 @@ export function createGameSession(options: Options): GameSessionController {
       notify();
     }
 
+    const settingsSavesAtStart = settingsSaves;
+
     try {
-      const game = await transport.loadGame(gameId, controller.signal);
+      const loaded = await transport.loadGame(gameId, controller.signal);
 
       if (disposed) {
         return;
       }
 
-      if (game.id !== gameId) {
+      if (loaded.game.id !== gameId) {
         throw new Error("Game response does not match the requested game");
       }
 
-      commit(applyReloadedGame(state, game));
+      const wasCheckingFinish = state.recovery === "checkingFinish";
+      const reloaded = applyReloadedGame(state, loaded);
+
+      // The server read the version before the save changed the out rule.
+      const next =
+        settingsSaves === settingsSavesAtStart ? reloaded : { ...reloaded, stateVersion: null };
+
+      commit(next);
+
+      if (wasCheckingFinish && next.recovery === "failed") {
+        reportRefusedThrow();
+      }
     } catch (reloadError) {
       if (disposed) {
         return;
@@ -539,6 +619,10 @@ export function createGameSession(options: Options): GameSessionController {
           error = fetchError;
         }
       } else {
+        if (state.recovery === "checkingFinish") {
+          reportRefusedThrow();
+        }
+
         log.error("game.sync.reload.failed", { context: { gameId }, error: reloadError });
         commit(markSessionOffline(state));
       }
@@ -551,8 +635,23 @@ export function createGameSession(options: Options): GameSessionController {
   }
 
   function recover(): void {
-    commit(failSession(state));
+    commit(failSession(state, "reloading"));
     playSound("error");
+    void load(false);
+  }
+
+  /** A refused throw of a game that is not finished takes the error path of any rejection. */
+  function reportRefusedThrow(): void {
+    log.error("game.sync.failed", {
+      context: { gameId, op: "throw" },
+      error: refusedThrowError,
+    });
+    playSound("error");
+  }
+
+  /** Reloads the game after a 409 that may need no notice; the reload decides. */
+  function resync(recovery: "resyncing" | "checkingFinish"): void {
+    commit(failSession(state, recovery));
     void load(false);
   }
 
@@ -564,7 +663,11 @@ export function createGameSession(options: Options): GameSessionController {
         let applied: GameSession | null;
 
         if (next.op.kind === "throw") {
-          const ack = await transport.recordThrow(gameId, toThrowRequest(next.op));
+          const ack = await transport.recordThrow(
+            gameId,
+            toThrowRequest(next.op),
+            state.stateVersion,
+          );
 
           if (disposed) {
             return;
@@ -572,7 +675,7 @@ export function createGameSession(options: Options): GameSessionController {
 
           applied = applyThrowAck(state, ack);
         } else {
-          const ack = await transport.undoLastThrow(gameId);
+          const ack = await transport.undoLastThrow(gameId, state.stateVersion);
 
           if (disposed) {
             return;
@@ -594,7 +697,28 @@ export function createGameSession(options: Options): GameSessionController {
           return;
         }
 
-        log.error("game.sync.failed", { context: { gameId, op: next.op.kind }, error: syncError });
+        const context = { gameId, op: next.op.kind };
+
+        // The game moved on since the last version this page saw, for example because this
+        // request was sent twice or another device threw in between (#580).
+        if (isApiErrorCode(syncError, "GAME_STATE_VERSION_MISMATCH")) {
+          log.warn("game.sync.version-mismatch", { context });
+          resync("resyncing");
+
+          return;
+        }
+
+        // The server checks the status before the version, so a repeated checkout dart of a
+        // game it already finished gets this code.
+        if (next.op.kind === "throw" && isApiErrorCode(syncError, "GAME_THROW_NOT_ALLOWED")) {
+          log.warn("game.sync.throw-not-allowed", { context });
+          refusedThrowError = syncError;
+          resync("checkingFinish");
+
+          return;
+        }
+
+        log.error("game.sync.failed", { context, error: syncError });
         recover();
 
         return;
@@ -710,6 +834,7 @@ export function createGameSession(options: Options): GameSessionController {
       return;
     }
 
+    settingsSaves += 1;
     commit(applySessionSettings(state, settings));
   }
 
