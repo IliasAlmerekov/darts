@@ -7,17 +7,20 @@ interface UseAuthenticatedUserResult {
   user: AuthenticatedUser | null;
   loading: boolean;
   error: string | null;
+  /** Runs the session check again, for example after it timed out. */
+  retry: () => void;
 }
 
 /**
  * Reads the authenticated user from the query cache and exposes loading/error state.
  */
 export const useAuthenticatedUser = (): UseAuthenticatedUserResult => {
-  const { data, isPending, error } = useQuery(authQueries.me());
+  const { data, isPending, error, refetch } = useQuery(authQueries.me());
 
   return {
     user: data ?? null,
     loading: isPending,
     error: error === null ? null : mapAuthErrorMessage({ flow: "login", error }),
+    retry: () => void refetch(),
   };
 };

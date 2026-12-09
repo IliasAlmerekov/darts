@@ -112,8 +112,8 @@ The router itself is in `architecture.md`. The components under `src/app/`:
 
 - **`ProtectedRoutes`** wraps routes in `App.tsx` with a typed `allowedRoles?: Array<Role>` prop
   (default `["ROLE_ADMIN"]`). While auth is checking, it returns the page's skeleton
-  from `@/shared/ui/skeletons`, not a spinner. After the check it renders `<Outlet />` or
-  `<Navigate />`.
+  from `@/shared/ui/skeletons`, not a spinner. A failed check shows an error with Retry, not
+  the login page. After the check it renders `<Outlet />` or `<Navigate />`.
 - **`ScrollToTop`** is a side-effect-only component that returns `null`: it reads
   `location.pathname` via `useLocation()`, scrolls on change, and logs fallback failures
   through `clientLogger`. A new side-effect mounter copies this shape.

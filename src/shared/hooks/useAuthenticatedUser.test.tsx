@@ -11,6 +11,7 @@ import type { AuthenticatedUser } from "@/shared/api/auth";
 import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { queryClient } from "@/shared/query/queryClient";
+import { authQueries } from "@/shared/query/auth.queries";
 
 let getAuthenticatedUserMock: ReturnType<typeof vi.spyOn>;
 let setCurrentGameIdMock: ReturnType<typeof vi.spyOn>;
@@ -94,6 +95,7 @@ describe("useAuthenticatedUser", () => {
 
     expect(getAuthenticatedUserMock).toHaveBeenCalledTimes(1);
     expect(result.current.user).toBeNull();
+    expect(result.current.error).not.toBeNull();
   });
 
   it("should pass a live signal and timeoutMs 5000 when starting auth check", async () => {
@@ -146,7 +148,7 @@ describe("useAuthenticatedUser", () => {
     expect(setCurrentGameIdMock).not.toHaveBeenCalled();
   });
 
-  it("should treat as unauthenticated when the auth bootstrap times out", async () => {
+  it("should fail the session check instead of caching no session when it times out", async () => {
     vi.useFakeTimers();
     fetchStub.respond(
       "GET",
@@ -175,8 +177,11 @@ describe("useAuthenticatedUser", () => {
     });
 
     expect(result.current.user).toBeNull();
-    expect(result.current.loading).toBe(false);
-    expect(result.current.error).toBeNull();
+    expect(result.current.error).toBe("Network error. Please check your connection and try again.");
+    const state = queryClient.getQueryState(authQueries.me().queryKey);
+    expect(state?.status).toBe("error");
+    expect(state?.data).toBeUndefined();
+    expect(clientLogger.error).not.toHaveBeenCalled();
   });
 
   it("should store the joined game of a remembered player as the current game", async () => {
@@ -248,6 +253,10 @@ describe("useAuthenticatedUser", () => {
 
     expect(result.current.user).toBeNull();
     expect(result.current.error).toBeNull();
+    expect(queryClient.getQueryState(authQueries.me().queryKey)).toMatchObject({
+      status: "success",
+      data: null,
+    });
   });
 
   it("should expose the generic login failure when the auth check answers an unexpected shape", async () => {
@@ -276,6 +285,10 @@ describe("useAuthenticatedUser", () => {
 
     expect(result.current.user).toBeNull();
     expect(result.current.error).toBe("Network error. Please check your connection and try again.");
+    expect(clientLogger.error).toHaveBeenCalledWith(
+      "auth.bootstrap.failed",
+      expect.objectContaining({ context: { timeoutMs: 5000 } }),
+    );
     queryClient.clear();
     fetchStub.respond("GET", "/api/login/success", { status: 422 });
     const second = renderHook(() => useAuthenticatedUser(), { wrapper });

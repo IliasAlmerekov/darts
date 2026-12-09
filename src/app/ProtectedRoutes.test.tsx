@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthenticatedUser } from "@/shared/api/auth";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/shared/query/queryClient";
 import { createFetchStub } from "@/test/fetchStub";
+import { settleQueries } from "@/test/settleQueries";
+import { clientLogger } from "@/shared/services/browser/clientLogger";
 import { StartPageSkeleton, LoginSuccessSkeleton, UniversalSkeleton } from "@/shared/ui/skeletons";
 import ProtectedRoutes from "./ProtectedRoutes";
 
@@ -44,6 +46,10 @@ describe("ProtectedRoutes", () => {
     vi.stubGlobal("fetch", fetchStub.fetch);
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("should render StartPageSkeleton when loading on a /start route", () => {
     const actual = renderProtectedRoutes("/start");
 
@@ -72,6 +78,44 @@ describe("ProtectedRoutes", () => {
 
     expect(await screen.findByText("Login page")).toBeDefined();
     expect(screen.queryByTestId("outlet-content")).toBeNull();
+  });
+
+  it("should offer Retry instead of the login page when the session check times out", async () => {
+    vi.spyOn(clientLogger, "error").mockImplementation(() => {});
+    vi.useFakeTimers();
+    fetchStub.respond(
+      "GET",
+      "/api/login/success",
+      () =>
+        new Promise((_resolve, reject) => {
+          const signal = fetchStub.requests.at(-1)?.init?.signal;
+          signal?.addEventListener("abort", () =>
+            reject(new DOMException("Aborted", "AbortError")),
+          );
+        }),
+    );
+
+    renderProtectedRoutes("/game/42");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    vi.useRealTimers();
+
+    expect(screen.getByRole("alert")).toBeDefined();
+    expect(screen.queryByText("Login page")).toBeNull();
+    expect(screen.queryByTestId("outlet-content")).toBeNull();
+
+    fetchStub.respond("GET", "/api/login/success", {
+      body: buildAuthenticatedUser({ roles: ["ROLE_ADMIN"] }),
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await act(async () => {
+      await settleQueries(queryClient);
+    });
+
+    expect(screen.getByTestId("outlet-content")).toBeDefined();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("should redirect player users to the Player profile when they lack admin permissions", async () => {
