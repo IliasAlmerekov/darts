@@ -546,3 +546,84 @@ it("does not show a cached game belonging to another session", () => {
   expect(session.getView().game).toBeNull();
   expect(session.getView().canThrow).toBe(false);
 });
+
+it("calls the listeners twice for one throw tap through to its ack", async () => {
+  const context = setup();
+  const ack = deferred<GameThrowsResponse>();
+  context.transport.loads.push(game());
+  context.transport.throws.push(ack.promise);
+  const session = context.start();
+  await flush();
+  const listener = vi.fn();
+  session.subscribe(listener);
+  listener.mockClear();
+  session.throwDart(1);
+  expect(listener).toHaveBeenCalledTimes(1);
+  ack.resolve(game(300));
+  await flush();
+  expect(session.getView().status).toBe("idle");
+  expect(listener).toHaveBeenCalledTimes(2);
+  session.dispose();
+});
+
+it("returns the same active players while the session state does not change", async () => {
+  const context = setup();
+  const ack = deferred<GameThrowsResponse>();
+  context.transport.loads.push(game());
+  context.transport.throws.push(ack.promise);
+  const session = context.start();
+  await flush();
+  session.throwDart(1);
+  expect(session.getView().activePlayers).toBe(session.getView().activePlayers);
+  session.dispose();
+});
+
+it("replays the pending queue once for a throw tap", async () => {
+  const context = setup();
+  const ack = deferred<GameThrowsResponse>();
+  context.transport.loads.push(game());
+  context.transport.throws.push(ack.promise);
+  const session = context.start();
+  await flush();
+  const shownInListener: Array<GameThrowsResponse | null> = [];
+
+  session.subscribe(() => {
+    shownInListener.push(session.getView().game);
+  });
+
+  shownInListener.length = 0;
+  context.onGameChange.mockClear();
+  session.throwDart(1);
+
+  // A second replay of the queue would build another game object.
+  const shown = session.getView().game;
+  expect(shown?.players[0]?.score).toBe(300);
+  expect(context.onGameChange).toHaveBeenCalledTimes(1);
+  expect(context.onGameChange.mock.calls[0]?.[0]).toBe(shown);
+  expect(shownInListener).toHaveLength(1);
+  expect(shownInListener[0]).toBe(shown);
+  expect(session.getView().game).toBe(shown);
+  session.dispose();
+});
+
+it("keeps the same active players when the tapped throw is sent", async () => {
+  const context = setup();
+  const ack = deferred<GameThrowsResponse>();
+  context.transport.loads.push(game());
+  context.transport.throws.push(ack.promise);
+  const session = context.start();
+  await flush();
+  const activeInListener: Array<unknown> = [];
+
+  session.subscribe(() => {
+    activeInListener.push(session.getView().activePlayers);
+  });
+
+  activeInListener.length = 0;
+  session.throwDart(1);
+
+  expect(context.transport.requests.filter((request) => request.kind === "throw")).toHaveLength(1);
+  expect(activeInListener).toHaveLength(1);
+  expect(session.getView().activePlayers).toBe(activeInListener[0]);
+  session.dispose();
+});

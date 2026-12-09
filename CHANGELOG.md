@@ -16,6 +16,7 @@ and this project does **not** yet follow [Semantic Versioning](https://semver.or
 
 ### Changed
 
+- Game: each session state replays the pending throws and builds its view once, so `getView()` keeps the same `activePlayers` array until the state changes. Sending the head of the queue no longer notifies the listeners, because nothing on screen depends on it: one throw tap renders the scoreboard twice, for the tap and for the ack, instead of three times (#516)
 - Lint: four local rules keep components a view layer. A page component runs no effect (`LoginForm` and `GamePlayerItemList` move theirs into `useLiveRegionText` and `useScrollToActivePlayer`). No component nests ternaries or takes a visibility prop. Only `src/shared/ui/` imports `@fujiui/react`. `docs/convention/react.md` describes them under View layer (#573)
 - Tests: `npm run mutate` runs StrykerJS mutation testing with the Vitest runner on demand. `docs/convention/testing.md` asks to run it on the source files whose tests change and to cover surviving mutants that change visible behaviour. It is not part of CI or `validate:push`, because a full run over `src/` takes over an hour (#568)
 - Lint: `npm run depcruise` fails on a circular import in `src/`, in `validate:push` and as a CI step. It uses `dependency-cruiser` and skips cycles that run only through `import type`, which the build erases. `src/` has no runtime cycle today (#560)

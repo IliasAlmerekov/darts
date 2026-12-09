@@ -87,6 +87,12 @@ interface GameSession {
 }
 
 /**
+ * The fields the screen is built from. Without `isHeadSent`: a state that differs only in it
+ * takes over the shown game and the view of the state before (`reuseShownState`).
+ */
+type VisibleSession = Omit<GameSession, "isHeadSent">;
+
+/**
  * `failed` and `offline` follow a rejected request, so throws were lost. `loadFailed` follows a
  * failed first load over a cached game, which lost no tap. `offline` and `loadFailed` wait for
  * Retry.
@@ -132,20 +138,44 @@ function applyOp(game: GameThrowsResponse, op: PendingOp): GameThrowsResponse {
   return applyOptimisticUndo(game) ?? game;
 }
 
+/** Each state object's shown game, replayed once: one replay clones every player's rounds. */
+const shownGameCache = new WeakMap<VisibleSession, GameThrowsResponse | null>();
+
 /** The scoreboard on screen: the pending throws and undos replayed over the confirmed game. */
-function getShownGame(session: GameSession): GameThrowsResponse | null {
-  if (session.confirmed === null) {
-    return null;
+function getShownGame(session: VisibleSession): GameThrowsResponse | null {
+  if (shownGameCache.has(session)) {
+    return shownGameCache.get(session) ?? null;
   }
 
-  return session.pending.reduce(applyOp, session.confirmed);
+  const shown =
+    session.confirmed === null ? null : session.pending.reduce(applyOp, session.confirmed);
+
+  shownGameCache.set(session, shown);
+
+  return shown;
 }
 
-function countUnconfirmedThrows(session: GameSession): number {
+function countUnconfirmedThrows(session: VisibleSession): number {
   return session.pending.filter((op) => op.kind === "throw").length;
 }
 
-function getGameSessionView(session: GameSession): QueueView {
+/** Each state object's view, built once: a stable `activePlayers` lets the scoreboard skip renders. */
+const viewCache = new WeakMap<VisibleSession, QueueView>();
+
+function getGameSessionView(session: VisibleSession): QueueView {
+  const cached = viewCache.get(session);
+
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  const view = buildGameSessionView(session);
+  viewCache.set(session, view);
+
+  return view;
+}
+
+function buildGameSessionView(session: VisibleSession): QueueView {
   const isWaitingForRetry = session.recovery === "offline" || session.recovery === "loadFailed";
   const isBlocked = isWaitingForRetry || isReloading(session.recovery);
   const isQueueFull = countUnconfirmedThrows(session) >= MAX_UNCONFIRMED_THROWS;
@@ -295,6 +325,28 @@ function takeNextOp(session: GameSession): { session: GameSession; op: PendingOp
   }
 
   return { session: { ...session, isHeadSent: true }, op: head };
+}
+
+/**
+ * True when `next` differs from `previous` only in `isHeadSent`. Nothing on screen depends on
+ * `isHeadSent`, so such a state shows the same game and the same view. Every other field is
+ * compared, so a field added to `GameSession` later is compared as well.
+ */
+function isHeadSentOnlyChange(previous: GameSession, next: GameSession): boolean {
+  if (next.isHeadSent === previous.isHeadSent) {
+    return false;
+  }
+
+  const before = new Map(Object.entries({ ...previous, isHeadSent: next.isHeadSent }));
+  const after = Object.entries(next);
+
+  return after.length === before.size && after.every(([key, value]) => before.get(key) === value);
+}
+
+/** Hands the shown game and the view of `previous` to `next`, which shows the same. */
+function reuseShownState(previous: GameSession, next: GameSession): void {
+  shownGameCache.set(next, getShownGame(previous));
+  viewCache.set(next, getGameSessionView(previous));
 }
 
 function toThrowRequest(op: Extract<PendingOp, { kind: "throw" }>): ThrowRequest {
@@ -534,6 +586,13 @@ export function createGameSession(options: Options): GameSessionController {
   function commit(next: GameSession): void {
     const previous = state;
     state = next;
+
+    // Sending the head changes nothing on screen, so the listeners need not render again.
+    if (isHeadSentOnlyChange(previous, next)) {
+      reuseShownState(previous, next);
+
+      return;
+    }
 
     if (next.confirmed !== previous.confirmed || next.pending !== previous.pending) {
       onGameChange(getShownGame(next));
