@@ -15,6 +15,9 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       VitePWA({
+        strategies: "injectManifest",
+        srcDir: "src/app",
+        filename: "sw.ts",
         registerType: "autoUpdate",
         injectRegister: false,
         includeManifestIcons: false,
@@ -51,13 +54,8 @@ export default defineConfig(({ mode }) => {
             },
           ],
         },
-        workbox: {
+        injectManifest: {
           globPatterns: ["**/*.{js,css,html,ico,png,svg,webp,woff,woff2,mp3}"],
-          navigateFallback: "/index.html",
-          navigateFallbackDenylist: [/^\/api(?:\/|$)/],
-          cleanupOutdatedCaches: true,
-          clientsClaim: true,
-          skipWaiting: true,
         },
       }),
     ],

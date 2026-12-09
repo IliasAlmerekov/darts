@@ -21,6 +21,7 @@ registerPreloadErrorRecovery(window, {
     window.location.reload();
   },
   getStorage: () => window.sessionStorage,
+  logger: clientLogger,
 });
 
 if (import.meta.env.PROD) {
