@@ -184,6 +184,37 @@ describe("useAuthenticatedUser", () => {
     expect(clientLogger.error).not.toHaveBeenCalled();
   });
 
+  it("should not run a failed session check again when another reader mounts", async () => {
+    vi.useFakeTimers();
+    fetchStub.respond(
+      "GET",
+      "/api/login/success",
+      () =>
+        new Promise((_resolve, reject) => {
+          const signal = fetchStub.requests.at(-1)?.init?.signal;
+          signal?.addEventListener("abort", () =>
+            reject(new DOMException("Aborted", "AbortError")),
+          );
+        }),
+    );
+
+    const first = renderHook(() => useAuthenticatedUser(), { wrapper });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    vi.useRealTimers();
+    await waitFor(() => {
+      expect(first.result.current.loading).toBe(false);
+    });
+
+    const second = renderHook(() => useAuthenticatedUser(), { wrapper });
+
+    expect(second.result.current.loading).toBe(false);
+    expect(second.result.current.error).not.toBeNull();
+    expect(getAuthenticatedUserMock).toHaveBeenCalledTimes(1);
+  });
+
   it("should store the joined game of a remembered player as the current game", async () => {
     fetchStub.respond("GET", "/api/login/success", {
       body: {

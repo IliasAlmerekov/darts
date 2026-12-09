@@ -79,7 +79,7 @@ describe("ProtectedRoutes", () => {
     expect(screen.queryByTestId("outlet-content")).toBeNull();
   });
 
-  it("should offer Retry instead of the login page when the session check times out", async () => {
+  async function renderWithTimedOutSessionCheck(): Promise<void> {
     vi.useFakeTimers();
     fetchStub.respond(
       "GET",
@@ -99,8 +99,12 @@ describe("ProtectedRoutes", () => {
       await vi.advanceTimersByTimeAsync(10);
     });
     vi.useRealTimers();
+  }
 
-    expect(screen.getByRole("alert")).toBeDefined();
+  it("should offer Retry instead of the login page when the session check times out", async () => {
+    await renderWithTimedOutSessionCheck();
+
+    expect(screen.getByRole("heading", { name: "Could not check your login" })).toBeDefined();
     expect(screen.queryByText("Login page")).toBeNull();
     expect(screen.queryByTestId("outlet-content")).toBeNull();
 
@@ -114,6 +118,17 @@ describe("ProtectedRoutes", () => {
 
     expect(screen.getByTestId("outlet-content")).toBeDefined();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("should redirect to the login page when Retry finds no session", async () => {
+    await renderWithTimedOutSessionCheck();
+
+    fetchStub.respond("GET", "/api/login/success", { status: 401 });
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByText("Login page")).toBeDefined();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByTestId("outlet-content")).toBeNull();
   });
 
   it("should redirect player users to the Player profile when they lack admin permissions", async () => {

@@ -15,7 +15,11 @@ interface UseAuthenticatedUserResult {
  * Reads the authenticated user from the query cache and exposes loading/error state.
  */
 export const useAuthenticatedUser = (): UseAuthenticatedUserResult => {
-  const { data, isPending, error, refetch } = useQuery(authQueries.me());
+  const { data, isPending, error, refetch } = useQuery({
+    ...authQueries.me(),
+    // After a failed check only Retry checks again, as the issue rules out automatic retries.
+    retryOnMount: false,
+  });
 
   return {
     user: data ?? null,
