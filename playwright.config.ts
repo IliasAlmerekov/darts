@@ -19,24 +19,103 @@ if (existsSync(".env.local")) {
 // never reuses a running server: a busy port fails the run instead of testing another branch.
 const isLinkedWorktree = existsSync(".git") && statSync(".git").isFile();
 
-const isPreviewProject = process.argv.some(
-  (arg, index, args) =>
-    arg === "--project=preview" || (arg === "--project" && args[index + 1] === "preview"),
-);
-
 const defaultDevPort = isLinkedWorktree ? 5174 : 5173;
 const defaultPreviewPort = isLinkedWorktree ? 4174 : 4173;
 const devBaseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${defaultDevPort}`;
 const previewBaseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${defaultPreviewPort}`;
-const webServerURL = isPreviewProject ? previewBaseURL : devBaseURL;
 
-const webServerUrlParts = new URL(webServerURL);
-const serverHost = webServerUrlParts.hostname;
+function getSelectedProjects(argv: ReadonlyArray<string>): Array<string> {
+  const projects: Array<string> = [];
 
-const serverPort =
-  webServerUrlParts.port || (webServerUrlParts.protocol === "https:" ? "443" : "80");
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
 
-const serverScript = isPreviewProject ? "preview" : "dev";
+    if (arg === undefined) {
+      continue;
+    }
+
+    if (arg.startsWith("--project=")) {
+      projects.push(arg.slice("--project=".length));
+    } else if (arg === "--project") {
+      const next = argv[index + 1];
+
+      if (next !== undefined) {
+        projects.push(next);
+        index += 1;
+      }
+    }
+  }
+
+  return projects;
+}
+
+function getTestPathArgs(argv: ReadonlyArray<string>): Array<string> {
+  return argv.filter(
+    (arg) =>
+      !arg.startsWith("-") &&
+      (arg.startsWith("tests/") ||
+        arg.startsWith("./tests/") ||
+        arg.startsWith("preview/") ||
+        arg.endsWith(".spec.ts")),
+  );
+}
+
+interface WebServerConfig {
+  command: string;
+  url: string;
+  reuseExistingServer: boolean;
+  timeout: number;
+  stdout: "ignore";
+  stderr: "pipe";
+}
+
+function buildWebServer(script: "dev" | "preview", url: string): WebServerConfig {
+  const parts = new URL(url);
+  const host = parts.hostname;
+  const port = parts.port || (parts.protocol === "https:" ? "443" : "80");
+
+  return {
+    command: `npm run ${script} -- --host ${host} --port ${port} --strictPort`,
+    url,
+    reuseExistingServer: !process.env.CI && !isLinkedWorktree,
+    timeout: 120_000,
+    stdout: "ignore",
+    stderr: "pipe",
+  };
+}
+
+const devServer = buildWebServer("dev", devBaseURL);
+const previewServer = buildWebServer("preview", previewBaseURL);
+
+function selectWebServer(argv: ReadonlyArray<string>): WebServerConfig | Array<WebServerConfig> {
+  const projects = getSelectedProjects(argv);
+  let needsDev = true;
+  let needsPreview = true;
+
+  if (projects.length > 0) {
+    needsPreview = projects.includes("preview");
+    needsDev = projects.some((project) => project !== "preview");
+  } else {
+    const pathArgs = getTestPathArgs(argv);
+
+    if (pathArgs.length > 0) {
+      const isPreviewPath = (path: string): boolean => /(?:^|\/)preview(?:\/|$)/.test(path);
+      needsPreview = pathArgs.some(isPreviewPath);
+      needsDev = pathArgs.some((path) => !isPreviewPath(path));
+    }
+  }
+
+  if (needsDev && needsPreview) {
+    return [devServer, previewServer];
+  }
+
+  if (needsPreview) {
+    return previewServer;
+  }
+
+  return devServer;
+}
+
 const ciWorkersRaw = process.env.PLAYWRIGHT_WORKERS;
 const ciWorkers = ciWorkersRaw === undefined ? 2 : Number.parseInt(ciWorkersRaw, 10);
 
@@ -70,8 +149,6 @@ const config = defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
     {
-      // Production-build suite: serves dist/ via vite preview with service workers blocked
-      // so route mocks intercept lazy chunk requests instead of Workbox precache.
       name: "preview",
       testMatch: "preview/**/*.spec.ts",
       use: {
@@ -96,14 +173,7 @@ const config = defineConfig({
     },
   ],
 
-  webServer: {
-    command: `npm run ${serverScript} -- --host ${serverHost} --port ${serverPort} --strictPort`,
-    url: webServerURL,
-    reuseExistingServer: !process.env.CI && !isLinkedWorktree,
-    timeout: 120_000,
-    stdout: "ignore",
-    stderr: "pipe",
-  },
+  webServer: selectWebServer(process.argv.slice(2)),
 });
 
 if (workers !== undefined) {

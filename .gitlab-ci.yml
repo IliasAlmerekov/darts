@@ -88,6 +88,8 @@ e2e_tests:
     PLAYWRIGHT_WORKERS: 2
   script:
     - npm run test:e2e
+    - npm run build
+    - npm run test:e2e:preview
   artifacts:
     when: always
     paths:

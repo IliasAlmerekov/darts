@@ -4,7 +4,8 @@ import {
   mockAdminSession,
   mockRememberedPlayerSession,
 } from "../shared/auth-route-mocks";
-import { fulfillJson } from "../shared/json-response";
+import { lobbyCurrentGame, mockCurrentGame } from "../shared/current-game-mocks";
+import { mockGameState } from "../shared/game-route-mocks";
 import { mockTabletGame, startedTabletGame } from "../shared/tablet-game-mocks";
 
 const GAME_ID = 42;
@@ -15,6 +16,44 @@ function isGamePageChunk(url: URL): boolean {
 
 function isStartPageChunk(url: URL): boolean {
   return /^\/assets\/StartPage-[^/]+\.js$/.test(url.pathname);
+}
+
+function trackMainDocumentNavigations(page: Page): () => number {
+  let navigations = 0;
+
+  page.on("request", (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+      navigations += 1;
+    }
+  });
+
+  return () => navigations;
+}
+
+async function failGamePageChunkWith404(page: Page): Promise<() => number> {
+  let failedRequests = 0;
+
+  await page.route(isGamePageChunk, async (route) => {
+    failedRequests += 1;
+    await route.fulfill({
+      status: 404,
+      contentType: "text/plain",
+      body: "Not Found",
+    });
+  });
+
+  return () => failedRequests;
+}
+
+async function waitForBrowserIdleTurn(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        window.requestIdleCallback(() => {
+          window.setTimeout(resolve, 0);
+        });
+      }),
+  );
 }
 
 async function mockClientLogs(page: Page): Promise<void> {
@@ -28,51 +67,45 @@ async function mockClientLogs(page: Page): Promise<void> {
 
 async function mockActiveGame(page: Page, gameId: number): Promise<void> {
   await mockTabletGame(page, startedTabletGame(gameId));
-
-  await page.route(
-    (url) => url.pathname === `/api/game/${gameId}`,
-    async (route) => {
-      await fulfillJson(route, {
-        id: gameId,
-        status: "started",
-        currentRound: 1,
-        activePlayerId: 1001,
-        currentThrowCount: 0,
-        players: [
-          {
-            id: 1001,
-            name: "Alice",
-            score: 301,
-            isActive: true,
-            isBust: false,
-            isGuest: true,
-            position: 1,
-            throwsInCurrentRound: 0,
-            currentRoundThrows: [],
-            roundHistory: [],
-          },
-          {
-            id: 1002,
-            name: "Bob",
-            score: 301,
-            isActive: false,
-            isBust: false,
-            isGuest: true,
-            position: 2,
-            throwsInCurrentRound: 0,
-            currentRoundThrows: [],
-            roundHistory: [],
-          },
-        ],
-        winnerId: null,
-        settings: {
-          startScore: 301,
-          doubleOut: false,
-          tripleOut: false,
-        },
-      });
+  await mockGameState(page, gameId, {
+    id: gameId,
+    status: "started",
+    currentRound: 1,
+    activePlayerId: 1001,
+    currentThrowCount: 0,
+    players: [
+      {
+        id: 1001,
+        name: "Alice",
+        score: 301,
+        isActive: true,
+        isBust: false,
+        isGuest: true,
+        position: 1,
+        throwsInCurrentRound: 0,
+        currentRoundThrows: [],
+        roundHistory: [],
+      },
+      {
+        id: 1002,
+        name: "Bob",
+        score: 301,
+        isActive: false,
+        isBust: false,
+        isGuest: true,
+        position: 2,
+        throwsInCurrentRound: 0,
+        currentRoundThrows: [],
+        roundHistory: [],
+      },
+    ],
+    winnerId: null,
+    settings: {
+      startScore: 301,
+      doubleOut: false,
+      tripleOut: false,
     },
-  );
+  });
 }
 
 test.describe("Stale chunk reload and GamePage warm-up", () => {
@@ -85,17 +118,16 @@ test.describe("Stale chunk reload and GamePage warm-up", () => {
   }) => {
     await mockAdminSession(page);
 
-    const gamePageChunkRequest = page.waitForRequest((request) =>
-      isGamePageChunk(new URL(request.url())),
+    const gamePageChunkResponse = page.waitForResponse((response) =>
+      isGamePageChunk(new URL(response.url())),
     );
 
     await page.goto("/start");
     await expect(page.getByRole("button", { name: "Create Game" })).toBeVisible();
 
-    const request = await gamePageChunkRequest;
-    const response = await request.response();
+    const response = await gamePageChunkResponse;
 
-    expect(response?.status()).toBe(200);
+    expect(response.status()).toBe(200);
     await expect(page).toHaveURL(/\/start$/);
   });
 
@@ -104,30 +136,20 @@ test.describe("Stale chunk reload and GamePage warm-up", () => {
   }) => {
     await mockAdminSession(page);
 
-    let mainDocumentNavigations = 0;
+    const getMainDocumentNavigations = trackMainDocumentNavigations(page);
+    const getFailedWarmUpRequests = await failGamePageChunkWith404(page);
 
-    page.on("request", (request) => {
-      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
-        mainDocumentNavigations += 1;
-      }
-    });
-
-    let failedWarmUpRequests = 0;
-
-    await page.route(isGamePageChunk, async (route) => {
-      failedWarmUpRequests += 1;
-      await route.fulfill({
-        status: 404,
-        contentType: "text/plain",
-        body: "Not Found",
-      });
-    });
+    const failedWarmUpResponse = page.waitForResponse(
+      (response) => isGamePageChunk(new URL(response.url())) && response.status() === 404,
+    );
 
     await page.goto("/start");
     await expect(page.getByRole("button", { name: "Create Game" })).toBeVisible();
-    await expect.poll(() => failedWarmUpRequests).toBeGreaterThanOrEqual(1);
+    await failedWarmUpResponse;
+    await waitForBrowserIdleTurn(page);
 
-    expect(mainDocumentNavigations).toBe(1);
+    expect(getFailedWarmUpRequests()).toBeGreaterThanOrEqual(1);
+    expect(getMainDocumentNavigations()).toBe(1);
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(page.getByText("Something went wrong")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Create Game" })).toBeVisible();
@@ -139,44 +161,21 @@ test.describe("Stale chunk reload and GamePage warm-up", () => {
     await mockAdminSession(page);
     await mockActiveGame(page, GAME_ID);
 
-    let mainDocumentNavigations = 0;
-
-    page.on("request", (request) => {
-      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
-        mainDocumentNavigations += 1;
-      }
-    });
-
-    let failedChunkRequests = 0;
-
-    await page.route(isGamePageChunk, async (route) => {
-      failedChunkRequests += 1;
-      await route.fulfill({
-        status: 404,
-        contentType: "text/plain",
-        body: "Not Found",
-      });
-    });
+    const getMainDocumentNavigations = trackMainDocumentNavigations(page);
+    const getFailedChunkRequests = await failGamePageChunkWith404(page);
 
     await page.goto(`/game/${GAME_ID}`);
 
-    // AC3: the first 404 chunk failure triggers one page reload; AC4: the second failure
-    // within the 15-second suppression window shows the error boundary instead of reloading.
     await expect(page.getByRole("alert")).toBeVisible();
     await expect(page.getByText("Something went wrong")).toBeVisible();
 
-    expect(mainDocumentNavigations).toBe(2);
-    expect(failedChunkRequests).toBeGreaterThanOrEqual(2);
+    expect(getMainDocumentNavigations()).toBe(2);
+    expect(getFailedChunkRequests()).toBeGreaterThanOrEqual(2);
   });
 
   test("AC6: player session never requests the GamePage chunk", async ({ page }) => {
     await mockRememberedPlayerSession(page, REMEMBERED_PLAYER_RESPONSE);
-    await page.route(
-      (url) => url.pathname === "/api/player/current-game",
-      async (route) => {
-        await route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
-      },
-    );
+    await mockCurrentGame(page, lobbyCurrentGame(GAME_ID));
 
     const gamePageChunkRequests: Array<string> = [];
 
@@ -188,13 +187,15 @@ test.describe("Stale chunk reload and GamePage warm-up", () => {
       }
     });
 
-    // Wait for the app-wide selective warm-up (which includes StartPage) to prove idle warm-up ran.
-    const startPageWarmUpRequest = page.waitForRequest((request) =>
-      isStartPageChunk(new URL(request.url())),
+    const startPageWarmUpResponse = page.waitForResponse((response) =>
+      isStartPageChunk(new URL(response.url())),
     );
 
     await page.goto("/joined");
-    await startPageWarmUpRequest;
+    await expect(page.getByRole("heading", { name: "Joined game" })).toBeVisible();
+    await startPageWarmUpResponse;
+    await page.waitForLoadState("networkidle");
+    await waitForBrowserIdleTurn(page);
 
     expect(gamePageChunkRequests).toEqual([]);
   });
