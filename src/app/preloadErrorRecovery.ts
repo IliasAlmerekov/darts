@@ -29,11 +29,13 @@ export interface PreloadErrorRecoveryOptions {
 
 type PreloadErrorTarget = Pick<Window, "addEventListener">;
 
-let reloadInProgress = false;
-
-function isReloadInProgress(): boolean {
-  return reloadInProgress;
+interface ActiveRecoveryState {
+  options: PreloadErrorRecoveryOptions;
+  reloadInProgress: boolean;
 }
+
+let activeRecovery: ActiveRecoveryState | null = null;
+const preloadErrors = new WeakSet<Error>();
 
 function isSecurityError(cause: unknown): boolean {
   return cause instanceof DOMException && cause.name === "SecurityError";
@@ -92,77 +94,79 @@ function writeReloadAt(
   }
 }
 
+function attemptPreloadReload(recovery: ActiveRecoveryState): boolean {
+  if (recovery.reloadInProgress) {
+    return true;
+  }
+
+  const storage = resolveStorage(recovery.options.getStorage, recovery.options.logger);
+
+  if (storage === null) {
+    return false;
+  }
+
+  const lastReload = readLastReloadAt(storage, recovery.options.logger);
+
+  if (!lastReload.ok) {
+    return false;
+  }
+
+  const now = recovery.options.now ?? (() => Date.now());
+  const currentTime = now();
+
+  if (
+    lastReload.value !== null &&
+    currentTime >= lastReload.value &&
+    currentTime - lastReload.value < PRELOAD_ERROR_SUPPRESSION_WINDOW_MS
+  ) {
+    return false;
+  }
+
+  if (!writeReloadAt(storage, currentTime, recovery.options.logger)) {
+    return false;
+  }
+
+  recovery.reloadInProgress = true;
+  recovery.options.reload();
+
+  return true;
+}
+
 /**
- * Reloads the page once when Vite reports a stale lazy-chunk preload error,
- * guarding against reload loops with a sessionStorage timestamp window.
+ * Records Vite stale-chunk preload errors so rendered `lazyRoute` imports can reload once
+ * (guarded by a 15-second sessionStorage window) while background route warm-up failures
+ * stay silent.
  */
 export function registerPreloadErrorRecovery(
   target: PreloadErrorTarget,
   options: PreloadErrorRecoveryOptions,
 ): void {
-  reloadInProgress = false;
-  let localReloadInProgress = false;
-  const now = options.now ?? (() => Date.now());
+  activeRecovery = { options, reloadInProgress: false };
 
   target.addEventListener("vite:preloadError", (event) => {
-    if (localReloadInProgress) {
-      event.preventDefault();
-
-      return;
+    if (event.payload instanceof Error) {
+      preloadErrors.add(event.payload);
     }
-
-    const storage = resolveStorage(options.getStorage, options.logger);
-
-    if (storage === null) {
-      return;
-    }
-
-    const lastReload = readLastReloadAt(storage, options.logger);
-
-    if (!lastReload.ok) {
-      return;
-    }
-
-    const currentTime = now();
-
-    if (
-      lastReload.value !== null &&
-      currentTime >= lastReload.value &&
-      currentTime - lastReload.value < PRELOAD_ERROR_SUPPRESSION_WINDOW_MS
-    ) {
-      return;
-    }
-
-    if (!writeReloadAt(storage, currentTime, options.logger)) {
-      return;
-    }
-
-    localReloadInProgress = true;
-    reloadInProgress = true;
-    event.preventDefault();
-    options.reload();
   });
 }
 
 /**
- * Wraps `React.lazy` for route modules so that when `vite:preloadError` triggers an
- * in-flight reload (causing Vite's preload helper to resolve the import to `undefined`),
- * Suspense stays on its fallback until the reload completes instead of throwing into ErrorBoundary.
+ * Wraps `React.lazy` for route modules so a recorded `vite:preloadError` triggers one
+ * guarded page reload while keeping `<Suspense>` on its fallback until the reload completes.
  */
 export function lazyRoute<T extends React.ComponentType>(
-  importer: () => Promise<{ default: T } | undefined>,
+  importer: () => Promise<{ default: T }>,
 ): React.LazyExoticComponent<T> {
   return lazy(async () => {
     try {
-      const loadedModule = await importer();
-
-      if (loadedModule === undefined) {
-        throw new Error("Lazy route module resolved to undefined");
-      }
-
-      return loadedModule;
+      return await importer();
     } catch (cause) {
-      if (isReloadInProgress()) {
+      if (
+        activeRecovery !== null &&
+        cause instanceof Error &&
+        preloadErrors.has(cause) &&
+        attemptPreloadReload(activeRecovery)
+      ) {
         return await new Promise<{ default: T }>(() => {});
       }
 

@@ -4,6 +4,7 @@ import { Component, Suspense } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createClientLogger } from "@/shared/services/browser/clientLogger";
+import { warmUpSelectiveRoutes } from "./routeWarmup";
 import {
   PRELOAD_ERROR_RELOAD_STORAGE_KEY,
   lazyRoute,
@@ -22,8 +23,12 @@ function createMemoryStorage(initial?: Record<string, string>): PreloadErrorStor
   };
 }
 
-function createPreloadErrorEvent(): Event {
-  return new Event("vite:preloadError", { cancelable: true });
+function dispatchPreloadError(target: EventTarget, payload: Error): Event {
+  const event = Object.assign(new Event("vite:preloadError", { cancelable: true }), { payload });
+
+  target.dispatchEvent(event);
+
+  return event;
 }
 
 interface TestErrorBoundaryProps {
@@ -55,276 +60,23 @@ class TestErrorBoundary extends Component<TestErrorBoundaryProps, TestErrorBound
   }
 }
 
-describe("registerPreloadErrorRecovery", () => {
+function createFailingLazyRoute(
+  target: EventTarget,
+  payload: Error,
+): React.LazyExoticComponent<React.ComponentType> {
+  return lazyRoute(async () => {
+    dispatchPreloadError(target, payload);
+
+    throw payload;
+  });
+}
+
+describe("preloadErrorRecovery", () => {
   afterEach(() => {
     cleanup();
   });
 
-  it("AC6/AC7: reloads once, prevents default, and records the timestamp on first vite:preloadError", () => {
-    const target = new EventTarget();
-    const reload = vi.fn();
-    const logger = createClientLogger({ warn: vi.fn(), error: vi.fn() });
-    const storage = createMemoryStorage();
-    const event = createPreloadErrorEvent();
-
-    registerPreloadErrorRecovery(target, {
-      reload,
-      getStorage: () => storage,
-      logger,
-      now: () => 1_700_000_000_000,
-    });
-
-    target.dispatchEvent(event);
-
-    expect(reload).toHaveBeenCalledTimes(1);
-    expect(event.defaultPrevented).toBe(true);
-    expect(storage.getItem(PRELOAD_ERROR_RELOAD_STORAGE_KEY)).toBe("1700000000000");
-  });
-
-  it("H3: prevents default without reloading a second time for a concurrent vite:preloadError in the same document", () => {
-    const target = new EventTarget();
-    const reload = vi.fn();
-    const logger = createClientLogger({ warn: vi.fn(), error: vi.fn() });
-    const storage = createMemoryStorage();
-
-    registerPreloadErrorRecovery(target, {
-      reload,
-      getStorage: () => storage,
-      logger,
-      now: () => 1_700_000_000_000,
-    });
-
-    const firstEvent = createPreloadErrorEvent();
-    const secondEvent = createPreloadErrorEvent();
-
-    target.dispatchEvent(firstEvent);
-    target.dispatchEvent(secondEvent);
-
-    expect(reload).toHaveBeenCalledTimes(1);
-    expect(firstEvent.defaultPrevented).toBe(true);
-    expect(secondEvent.defaultPrevented).toBe(true);
-  });
-
-  it("AC6/AC7: suppresses reload and lets the error propagate in a new document within the 15-second window", () => {
-    const firstDocument = new EventTarget();
-    const secondDocument = new EventTarget();
-    const reload = vi.fn();
-    const logger = createClientLogger({ warn: vi.fn(), error: vi.fn() });
-    let currentTime = 1_700_000_000_000;
-    const storage = createMemoryStorage();
-
-    registerPreloadErrorRecovery(firstDocument, {
-      reload,
-      getStorage: () => storage,
-      logger,
-      now: () => currentTime,
-    });
-
-    firstDocument.dispatchEvent(createPreloadErrorEvent());
-
-    registerPreloadErrorRecovery(secondDocument, {
-      reload,
-      getStorage: () => storage,
-      logger,
-      now: () => currentTime,
-    });
-
-    currentTime += 14_999;
-    const secondEvent = createPreloadErrorEvent();
-
-    secondDocument.dispatchEvent(secondEvent);
-
-    expect(reload).toHaveBeenCalledTimes(1);
-    expect(secondEvent.defaultPrevented).toBe(false);
-    expect(storage.getItem(PRELOAD_ERROR_RELOAD_STORAGE_KEY)).toBe("1700000000000");
-  });
-
-  it("AC6/AC7: triggers a fresh reload after the 15-second window expires", () => {
-    const firstDocument = new EventTarget();
-    const secondDocument = new EventTarget();
-    const reload = vi.fn();
-    const logger = createClientLogger({ warn: vi.fn(), error: vi.fn() });
-    let currentTime = 1_700_000_000_000;
-    const storage = createMemoryStorage();
-
-    registerPreloadErrorRecovery(firstDocument, {
-      reload,
-      getStorage: () => storage,
-      logger,
-      now: () => currentTime,
-    });
-
-    firstDocument.dispatchEvent(createPreloadErrorEvent());
-
-    registerPreloadErrorRecovery(secondDocument, {
-      reload,
-      getStorage: () => storage,
-      logger,
-      now: () => currentTime,
-    });
-
-    currentTime += 15_000;
-    const laterEvent = createPreloadErrorEvent();
-
-    secondDocument.dispatchEvent(laterEvent);
-
-    expect(reload).toHaveBeenCalledTimes(2);
-    expect(laterEvent.defaultPrevented).toBe(true);
-    expect(storage.getItem(PRELOAD_ERROR_RELOAD_STORAGE_KEY)).toBe("1700000015000");
-  });
-
-  it("AC7: treats a corrupt stored timestamp as missing and reloads", () => {
-    const target = new EventTarget();
-    const reload = vi.fn();
-    const logger = createClientLogger({ warn: vi.fn(), error: vi.fn() });
-
-    const storage = createMemoryStorage({
-      [PRELOAD_ERROR_RELOAD_STORAGE_KEY]: "not-a-timestamp",
-    });
-
-    const event = createPreloadErrorEvent();
-
-    registerPreloadErrorRecovery(target, {
-      reload,
-      getStorage: () => storage,
-      logger,
-      now: () => 1_700_000_000_000,
-    });
-
-    target.dispatchEvent(event);
-
-    expect(reload).toHaveBeenCalledTimes(1);
-    expect(event.defaultPrevented).toBe(true);
-    expect(storage.getItem(PRELOAD_ERROR_RELOAD_STORAGE_KEY)).toBe("1700000000000");
-  });
-
-  it("AC7: falls through without crashing or logging when sessionStorage is unavailable", () => {
-    const target = new EventTarget();
-    const reload = vi.fn();
-    const logger = createClientLogger({ warn: vi.fn(), error: vi.fn() });
-    const logError = vi.spyOn(logger, "error");
-    const event = createPreloadErrorEvent();
-
-    registerPreloadErrorRecovery(target, {
-      reload,
-      getStorage: () => null,
-      logger,
-    });
-
-    expect(() => target.dispatchEvent(event)).not.toThrow();
-    expect(reload).not.toHaveBeenCalled();
-    expect(event.defaultPrevented).toBe(false);
-    expect(logError).not.toHaveBeenCalled();
-  });
-
-  it("AC7: ignores SecurityError silently when accessing sessionStorage throws", () => {
-    const target = new EventTarget();
-    const reload = vi.fn();
-    const logger = createClientLogger({ warn: vi.fn(), error: vi.fn() });
-    const logError = vi.spyOn(logger, "error");
-    const event = createPreloadErrorEvent();
-
-    registerPreloadErrorRecovery(target, {
-      reload,
-      getStorage: () => {
-        throw new DOMException("Storage disabled", "SecurityError");
-      },
-      logger,
-    });
-
-    expect(() => target.dispatchEvent(event)).not.toThrow();
-    expect(reload).not.toHaveBeenCalled();
-    expect(event.defaultPrevented).toBe(false);
-    expect(logError).not.toHaveBeenCalled();
-  });
-
-  it("AC7: logs unexpected errors when accessing sessionStorage throws a non-SecurityError", () => {
-    const target = new EventTarget();
-    const reload = vi.fn();
-    const logger = createClientLogger({ warn: vi.fn(), error: vi.fn() });
-    const logError = vi.spyOn(logger, "error");
-    const failure = new Error("Unexpected storage getter failure");
-    const event = createPreloadErrorEvent();
-
-    registerPreloadErrorRecovery(target, {
-      reload,
-      getStorage: () => {
-        throw failure;
-      },
-      logger,
-    });
-
-    expect(() => target.dispatchEvent(event)).not.toThrow();
-    expect(reload).not.toHaveBeenCalled();
-    expect(event.defaultPrevented).toBe(false);
-    expect(logError).toHaveBeenCalledWith("preload.storage-check.failed", {
-      error: failure,
-    });
-  });
-
-  it("AC7: logs and falls through when sessionStorage.getItem throws", () => {
-    const target = new EventTarget();
-    const reload = vi.fn();
-    const logger = createClientLogger({ warn: vi.fn(), error: vi.fn() });
-    const logError = vi.spyOn(logger, "error");
-    const failure = new DOMException("Blocked", "SecurityError");
-    const event = createPreloadErrorEvent();
-
-    registerPreloadErrorRecovery(target, {
-      reload,
-      getStorage: () => ({
-        getItem: () => {
-          throw failure;
-        },
-        setItem: vi.fn(),
-      }),
-      logger,
-    });
-
-    expect(() => target.dispatchEvent(event)).not.toThrow();
-    expect(reload).not.toHaveBeenCalled();
-    expect(event.defaultPrevented).toBe(false);
-    expect(logError).toHaveBeenCalledWith("preload.storage-read.failed", {
-      context: { storageKey: PRELOAD_ERROR_RELOAD_STORAGE_KEY },
-      error: failure,
-    });
-  });
-
-  it("AC7: logs and falls through without reloading when sessionStorage.setItem throws", () => {
-    const target = new EventTarget();
-    const reload = vi.fn();
-    const logger = createClientLogger({ warn: vi.fn(), error: vi.fn() });
-    const logError = vi.spyOn(logger, "error");
-    const failure = new DOMException("Quota exceeded", "QuotaExceededError");
-    const event = createPreloadErrorEvent();
-
-    registerPreloadErrorRecovery(target, {
-      reload,
-      getStorage: () => ({
-        getItem: () => null,
-        setItem: () => {
-          throw failure;
-        },
-      }),
-      logger,
-    });
-
-    expect(() => target.dispatchEvent(event)).not.toThrow();
-    expect(reload).not.toHaveBeenCalled();
-    expect(event.defaultPrevented).toBe(false);
-    expect(logError).toHaveBeenCalledWith("preload.storage-write.failed", {
-      context: { storageKey: PRELOAD_ERROR_RELOAD_STORAGE_KEY },
-      error: failure,
-    });
-  });
-});
-
-describe("lazyRoute", () => {
-  afterEach(() => {
-    cleanup();
-  });
-
-  it("H4: keeps Suspense fallback mounted when importer resolves to undefined during an in-flight reload", async () => {
+  it("AC6/AC7: reloads once, keeps Suspense mounted, and records the timestamp on first rendered route preload error", async () => {
     const target = new EventTarget();
     const reload = vi.fn();
     const onError = vi.fn();
@@ -338,11 +90,7 @@ describe("lazyRoute", () => {
       now: () => 1_700_000_000_000,
     });
 
-    const StaleRoute = lazyRoute(async () => {
-      target.dispatchEvent(createPreloadErrorEvent());
-
-      return undefined;
-    });
+    const StaleRoute = createFailingLazyRoute(target, new Error("Stale chunk"));
 
     render(
       <TestErrorBoundary onError={onError}>
@@ -359,9 +107,10 @@ describe("lazyRoute", () => {
     expect(reload).toHaveBeenCalledTimes(1);
     expect(onError).not.toHaveBeenCalled();
     expect(screen.getByText("Loading route...")).toBeTruthy();
+    expect(storage.getItem(PRELOAD_ERROR_RELOAD_STORAGE_KEY)).toBe("1700000000000");
   });
 
-  it("H4: keeps Suspense fallback mounted when importer rejects during an in-flight reload", async () => {
+  it("H3: reloads only once when two rendered routes fail with preload errors in the same document", async () => {
     const target = new EventTarget();
     const reload = vi.fn();
     const onError = vi.fn();
@@ -375,16 +124,14 @@ describe("lazyRoute", () => {
       now: () => 1_700_000_000_000,
     });
 
-    const FailingRoute = lazyRoute(async () => {
-      target.dispatchEvent(createPreloadErrorEvent());
-
-      throw new Error("Chunk fetch failed");
-    });
+    const FirstRoute = createFailingLazyRoute(target, new Error("First stale chunk"));
+    const SecondRoute = createFailingLazyRoute(target, new Error("Second stale chunk"));
 
     render(
       <TestErrorBoundary onError={onError}>
-        <Suspense fallback={<div>Loading route...</div>}>
-          <FailingRoute />
+        <Suspense fallback={<div>Loading routes...</div>}>
+          <FirstRoute />
+          <SecondRoute />
         </Suspense>
       </TestErrorBoundary>,
     );
@@ -395,7 +142,411 @@ describe("lazyRoute", () => {
 
     expect(reload).toHaveBeenCalledTimes(1);
     expect(onError).not.toHaveBeenCalled();
-    expect(screen.getByText("Loading route...")).toBeTruthy();
+    expect(screen.getByText("Loading routes...")).toBeTruthy();
+  });
+
+  it("AC6/AC7: suppresses reload and surfaces to ErrorBoundary in a new document within the 15-second window", async () => {
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const firstDocument = new EventTarget();
+    const secondDocument = new EventTarget();
+    const reload = vi.fn();
+    const logger = createClientLogger({ warn: vi.fn(), error: vi.fn() });
+    let currentTime = 1_700_000_000_000;
+    const storage = createMemoryStorage();
+
+    registerPreloadErrorRecovery(firstDocument, {
+      reload,
+      getStorage: () => storage,
+      logger,
+      now: () => currentTime,
+    });
+
+    const FirstRoute = createFailingLazyRoute(firstDocument, new Error("First stale chunk"));
+
+    render(
+      <TestErrorBoundary>
+        <Suspense fallback={<div>Loading first...</div>}>
+          <FirstRoute />
+        </Suspense>
+      </TestErrorBoundary>,
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    cleanup();
+
+    registerPreloadErrorRecovery(secondDocument, {
+      reload,
+      getStorage: () => storage,
+      logger,
+      now: () => currentTime,
+    });
+
+    currentTime += 14_999;
+
+    const SecondRoute = createFailingLazyRoute(secondDocument, new Error("Still stale chunk"));
+
+    render(
+      <TestErrorBoundary>
+        <Suspense fallback={<div>Loading second...</div>}>
+          <SecondRoute />
+        </Suspense>
+      </TestErrorBoundary>,
+    );
+
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Still stale chunk");
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(storage.getItem(PRELOAD_ERROR_RELOAD_STORAGE_KEY)).toBe("1700000000000");
+    consoleErrorSpy.mockRestore();
+  });
+
+  it("AC6/AC7: triggers a fresh reload after the 15-second window expires", async () => {
+    const firstDocument = new EventTarget();
+    const secondDocument = new EventTarget();
+    const reload = vi.fn();
+    const logger = createClientLogger({ warn: vi.fn(), error: vi.fn() });
+    let currentTime = 1_700_000_000_000;
+    const storage = createMemoryStorage();
+
+    registerPreloadErrorRecovery(firstDocument, {
+      reload,
+      getStorage: () => storage,
+      logger,
+      now: () => currentTime,
+    });
+
+    const FirstRoute = createFailingLazyRoute(firstDocument, new Error("First stale chunk"));
+
+    render(
+      <TestErrorBoundary>
+        <Suspense fallback={<div>Loading first...</div>}>
+          <FirstRoute />
+        </Suspense>
+      </TestErrorBoundary>,
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    cleanup();
+
+    registerPreloadErrorRecovery(secondDocument, {
+      reload,
+      getStorage: () => storage,
+      logger,
+      now: () => currentTime,
+    });
+
+    currentTime += 15_000;
+
+    const LaterRoute = createFailingLazyRoute(secondDocument, new Error("Later stale chunk"));
+
+    render(
+      <TestErrorBoundary>
+        <Suspense fallback={<div>Loading later...</div>}>
+          <LaterRoute />
+        </Suspense>
+      </TestErrorBoundary>,
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(reload).toHaveBeenCalledTimes(2);
+    expect(storage.getItem(PRELOAD_ERROR_RELOAD_STORAGE_KEY)).toBe("1700000015000");
+  });
+
+  it("ignores speculative warmUpSelectiveRoutes preload failures without reloading, then still reloads a rendered lazyRoute", async () => {
+    const target = new EventTarget();
+    const reload = vi.fn();
+    const logger = createClientLogger({ warn: vi.fn(), error: vi.fn() });
+    const storage = createMemoryStorage();
+
+    registerPreloadErrorRecovery(target, {
+      reload,
+      getStorage: () => storage,
+      logger,
+      now: () => 1_700_000_000_000,
+    });
+
+    warmUpSelectiveRoutes([
+      {
+        id: "start",
+        load: async () => {
+          const warmupError = new Error("Background warmup chunk failed");
+
+          dispatchPreloadError(target, warmupError);
+
+          throw warmupError;
+        },
+      },
+    ]);
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(reload).not.toHaveBeenCalled();
+    expect(storage.getItem(PRELOAD_ERROR_RELOAD_STORAGE_KEY)).toBeNull();
+
+    const RenderedRoute = createFailingLazyRoute(target, new Error("Navigated route chunk failed"));
+
+    render(
+      <TestErrorBoundary>
+        <Suspense fallback={<div>Loading route...</div>}>
+          <RenderedRoute />
+        </Suspense>
+      </TestErrorBoundary>,
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(storage.getItem(PRELOAD_ERROR_RELOAD_STORAGE_KEY)).toBe("1700000000000");
+  });
+
+  it("does not reload for a non-preload error in lazyRoute and surfaces it to ErrorBoundary", async () => {
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const target = new EventTarget();
+    const reload = vi.fn();
+    const logger = createClientLogger({ warn: vi.fn(), error: vi.fn() });
+    const storage = createMemoryStorage();
+
+    registerPreloadErrorRecovery(target, {
+      reload,
+      getStorage: () => storage,
+      logger,
+    });
+
+    const BrokenRoute = lazyRoute(async () => {
+      throw new Error("Module evaluation error");
+    });
+
+    render(
+      <TestErrorBoundary>
+        <Suspense fallback={<div>Loading route...</div>}>
+          <BrokenRoute />
+        </Suspense>
+      </TestErrorBoundary>,
+    );
+
+    expect(await screen.findByRole("alert")).toHaveProperty(
+      "textContent",
+      "Module evaluation error",
+    );
+    expect(reload).not.toHaveBeenCalled();
+    expect(storage.getItem(PRELOAD_ERROR_RELOAD_STORAGE_KEY)).toBeNull();
+    consoleErrorSpy.mockRestore();
+  });
+
+  it("AC7: treats a corrupt stored timestamp as missing and reloads", async () => {
+    const target = new EventTarget();
+    const reload = vi.fn();
+    const logger = createClientLogger({ warn: vi.fn(), error: vi.fn() });
+
+    const storage = createMemoryStorage({
+      [PRELOAD_ERROR_RELOAD_STORAGE_KEY]: "not-a-timestamp",
+    });
+
+    registerPreloadErrorRecovery(target, {
+      reload,
+      getStorage: () => storage,
+      logger,
+      now: () => 1_700_000_000_000,
+    });
+
+    const StaleRoute = createFailingLazyRoute(target, new Error("Stale chunk"));
+
+    render(
+      <TestErrorBoundary>
+        <Suspense fallback={<div>Loading route...</div>}>
+          <StaleRoute />
+        </Suspense>
+      </TestErrorBoundary>,
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(storage.getItem(PRELOAD_ERROR_RELOAD_STORAGE_KEY)).toBe("1700000000000");
+  });
+
+  it("AC7: falls through without crashing or logging when sessionStorage is unavailable", async () => {
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const target = new EventTarget();
+    const reload = vi.fn();
+    const logger = createClientLogger({ warn: vi.fn(), error: vi.fn() });
+    const logError = vi.spyOn(logger, "error");
+
+    registerPreloadErrorRecovery(target, {
+      reload,
+      getStorage: () => null,
+      logger,
+    });
+
+    const StaleRoute = createFailingLazyRoute(target, new Error("Stale chunk"));
+
+    render(
+      <TestErrorBoundary>
+        <Suspense fallback={<div>Loading route...</div>}>
+          <StaleRoute />
+        </Suspense>
+      </TestErrorBoundary>,
+    );
+
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Stale chunk");
+    expect(reload).not.toHaveBeenCalled();
+    expect(logError).not.toHaveBeenCalled();
+    consoleErrorSpy.mockRestore();
+  });
+
+  it("AC7: ignores SecurityError silently when accessing sessionStorage throws", async () => {
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const target = new EventTarget();
+    const reload = vi.fn();
+    const logger = createClientLogger({ warn: vi.fn(), error: vi.fn() });
+    const logError = vi.spyOn(logger, "error");
+
+    registerPreloadErrorRecovery(target, {
+      reload,
+      getStorage: () => {
+        throw new DOMException("Storage disabled", "SecurityError");
+      },
+      logger,
+    });
+
+    const StaleRoute = createFailingLazyRoute(target, new Error("Stale chunk"));
+
+    render(
+      <TestErrorBoundary>
+        <Suspense fallback={<div>Loading route...</div>}>
+          <StaleRoute />
+        </Suspense>
+      </TestErrorBoundary>,
+    );
+
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Stale chunk");
+    expect(reload).not.toHaveBeenCalled();
+    expect(logError).not.toHaveBeenCalled();
+    consoleErrorSpy.mockRestore();
+  });
+
+  it("AC7: logs unexpected errors when accessing sessionStorage throws a non-SecurityError", async () => {
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const target = new EventTarget();
+    const reload = vi.fn();
+    const logger = createClientLogger({ warn: vi.fn(), error: vi.fn() });
+    const logError = vi.spyOn(logger, "error");
+    const failure = new Error("Unexpected storage getter failure");
+
+    registerPreloadErrorRecovery(target, {
+      reload,
+      getStorage: () => {
+        throw failure;
+      },
+      logger,
+    });
+
+    const StaleRoute = createFailingLazyRoute(target, new Error("Stale chunk"));
+
+    render(
+      <TestErrorBoundary>
+        <Suspense fallback={<div>Loading route...</div>}>
+          <StaleRoute />
+        </Suspense>
+      </TestErrorBoundary>,
+    );
+
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Stale chunk");
+    expect(reload).not.toHaveBeenCalled();
+    expect(logError).toHaveBeenCalledWith("preload.storage-check.failed", {
+      error: failure,
+    });
+    consoleErrorSpy.mockRestore();
+  });
+
+  it("AC7: logs and falls through when sessionStorage.getItem throws", async () => {
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const target = new EventTarget();
+    const reload = vi.fn();
+    const logger = createClientLogger({ warn: vi.fn(), error: vi.fn() });
+    const logError = vi.spyOn(logger, "error");
+    const failure = new DOMException("Blocked", "SecurityError");
+
+    registerPreloadErrorRecovery(target, {
+      reload,
+      getStorage: () => ({
+        getItem: () => {
+          throw failure;
+        },
+        setItem: vi.fn(),
+      }),
+      logger,
+    });
+
+    const StaleRoute = createFailingLazyRoute(target, new Error("Stale chunk"));
+
+    render(
+      <TestErrorBoundary>
+        <Suspense fallback={<div>Loading route...</div>}>
+          <StaleRoute />
+        </Suspense>
+      </TestErrorBoundary>,
+    );
+
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Stale chunk");
+    expect(reload).not.toHaveBeenCalled();
+    expect(logError).toHaveBeenCalledWith("preload.storage-read.failed", {
+      context: { storageKey: PRELOAD_ERROR_RELOAD_STORAGE_KEY },
+      error: failure,
+    });
+    consoleErrorSpy.mockRestore();
+  });
+
+  it("AC7: logs and falls through without reloading when sessionStorage.setItem throws", async () => {
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const target = new EventTarget();
+    const reload = vi.fn();
+    const logger = createClientLogger({ warn: vi.fn(), error: vi.fn() });
+    const logError = vi.spyOn(logger, "error");
+    const failure = new DOMException("Quota exceeded", "QuotaExceededError");
+
+    registerPreloadErrorRecovery(target, {
+      reload,
+      getStorage: () => ({
+        getItem: () => null,
+        setItem: () => {
+          throw failure;
+        },
+      }),
+      logger,
+    });
+
+    const StaleRoute = createFailingLazyRoute(target, new Error("Stale chunk"));
+
+    render(
+      <TestErrorBoundary>
+        <Suspense fallback={<div>Loading route...</div>}>
+          <StaleRoute />
+        </Suspense>
+      </TestErrorBoundary>,
+    );
+
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Stale chunk");
+    expect(reload).not.toHaveBeenCalled();
+    expect(logError).toHaveBeenCalledWith("preload.storage-write.failed", {
+      context: { storageKey: PRELOAD_ERROR_RELOAD_STORAGE_KEY },
+      error: failure,
+    });
+    consoleErrorSpy.mockRestore();
   });
 
   it("renders normally when the lazy module resolves", async () => {
@@ -414,32 +565,5 @@ describe("lazyRoute", () => {
     );
 
     expect(await screen.findByText("Loaded page")).toBeTruthy();
-  });
-
-  it("surfaces errors to the error boundary when no reload is in progress", async () => {
-    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const target = new EventTarget();
-    const logger = createClientLogger({ warn: vi.fn(), error: vi.fn() });
-
-    registerPreloadErrorRecovery(target, {
-      reload: vi.fn(),
-      getStorage: () => null,
-      logger,
-    });
-
-    const BrokenRoute = lazyRoute(async () => {
-      throw new Error("Missing chunk");
-    });
-
-    render(
-      <TestErrorBoundary>
-        <Suspense fallback={<div>Loading route...</div>}>
-          <BrokenRoute />
-        </Suspense>
-      </TestErrorBoundary>,
-    );
-
-    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Missing chunk");
-    consoleErrorSpy.mockRestore();
   });
 });
