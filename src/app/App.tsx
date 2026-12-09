@@ -18,7 +18,7 @@ import ProtectedRoutes from "@/app/ProtectedRoutes";
 import TabletGameGate from "@/app/routes/TabletGameGate";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { lazyRoute } from "@/app/preloadErrorRecovery";
-import { scheduleSelectiveRouteWarmUp } from "@/app/routeWarmup";
+import { scheduleGamePageWarmUp, scheduleSelectiveRouteWarmUp } from "@/app/routeWarmup";
 import { useStatisticsPrefetch } from "@/app/useStatisticsPrefetch";
 import { gameDetailLoader } from "@/pages/GameDetailPage/gameDetailLoader";
 import { startPageLoader } from "@/pages/StartPage/startPageLoader";
@@ -66,6 +66,18 @@ function AppShell(): React.JSX.Element {
 
 function StatisticsPrefetch(): null {
   useStatisticsPrefetch();
+
+  return null;
+}
+
+function GamePageWarmUp(): null {
+  useEffect(() => {
+    const stopGamePageWarmUp = scheduleGamePageWarmUp();
+
+    return () => {
+      stopGamePageWarmUp();
+    };
+  }, []);
 
   return null;
 }
@@ -126,7 +138,12 @@ export function createAppRouter(statisticsElement: React.ReactNode = <Statistics
           <Route element={<AdminLayoutRoute />} errorElement={<ErrorBoundary />}>
             <Route
               path={`${ROUTES.start()}/:id?`}
-              element={withTabletGame(<StartPage />)}
+              element={
+                <>
+                  <GamePageWarmUp />
+                  {withTabletGame(<StartPage />)}
+                </>
+              }
               loader={startPageLoader}
               hydrateFallbackElement={<UniversalSkeleton />}
               errorElement={<ErrorBoundary />}

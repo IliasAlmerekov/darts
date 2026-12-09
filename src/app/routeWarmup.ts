@@ -73,3 +73,20 @@ export function scheduleStatisticsPrefetch(
     void prefetch();
   });
 }
+
+function loadGamePage(): Promise<{ default: ComponentType }> {
+  return import("@/pages/GamePage");
+}
+
+export function warmUpGamePage(
+  load: () => Promise<{ default: ComponentType }> = loadGamePage,
+): void {
+  void load().catch(() => undefined);
+}
+
+export function scheduleGamePageWarmUp(
+  scheduler: WarmUpScheduler = window,
+  warmUp: () => void = warmUpGamePage,
+): () => void {
+  return scheduleIdleTask(scheduler, warmUp);
+}

@@ -2,9 +2,11 @@
 
 import { describe, expect, it, vi } from "vitest";
 import {
+  scheduleGamePageWarmUp,
   scheduleStatisticsPrefetch,
   scheduleSelectiveRouteWarmUp,
   selectiveRouteWarmUpTargets,
+  warmUpGamePage,
   warmUpSelectiveRoutes,
   type RouteWarmUpTarget,
 } from "./routeWarmup";
@@ -145,5 +147,45 @@ describe("routeWarmup", () => {
     cleanup();
 
     expect(clearTimeout).toHaveBeenCalledWith(17);
+  });
+
+  it("AC1: schedules GamePage warm-up with the idle scheduler and cancels on cleanup", () => {
+    const warmUp = vi.fn();
+    const clearTimeout = vi.fn();
+    let scheduledCallback: (() => void) | undefined;
+
+    const setTimeout = vi.fn((callback: () => void, delay?: number) => {
+      expect(delay).toBe(EXPECTED_IDLE_FALLBACK_DELAY_MS);
+      scheduledCallback = callback;
+
+      return 23;
+    });
+
+    const cleanup = scheduleGamePageWarmUp(
+      {
+        setTimeout,
+        clearTimeout,
+      },
+      warmUp,
+    );
+
+    expect(warmUp).not.toHaveBeenCalled();
+
+    scheduledCallback?.();
+
+    expect(warmUp).toHaveBeenCalledTimes(1);
+
+    cleanup();
+
+    expect(clearTimeout).toHaveBeenCalledWith(23);
+  });
+
+  it("AC2: swallows rejected GamePage warm-up imports without unhandled rejections", async () => {
+    const load = vi.fn().mockRejectedValue(new Error("GamePage chunk preload failed"));
+
+    warmUpGamePage(load);
+    await Promise.resolve();
+
+    expect(load).toHaveBeenCalledTimes(1);
   });
 });
