@@ -175,9 +175,10 @@ game id, room store, game store) stays in Nanostores (`state.md`).
   `useQuery({ ...gameQueries.finished(id), enabled })`), never from an inline array.
 - `queryFn` passes its `signal` to the domain function. On an unexpected failure it logs
   through `clientLogger.error` unless `signal.aborted`, then rethrows. A factory may treat
-  failures it expects as quiet branches: `authQueries.me` returns `null` on a timeout or
-  abort, and `playerQueries.currentGame` rethrows network, timeout, and 401 errors without
-  logging, because it polls.
+  failures it expects as quiet branches: `authQueries.me` returns `null` only for a 401 and
+  rethrows a timeout without logging, so a slow check is never cached as "no session", and
+  `playerQueries.currentGame` rethrows network, timeout, and 401 errors without logging,
+  because it polls.
 - When the UI needs another shape, `queryFn` runs the mapper, so the cache holds the mapped
   value (`toRoster` in `gameQueries.roster`).
 - `queryClient.ts` keeps the old fetch behaviour: no retry, no refetch on focus or

@@ -11,7 +11,7 @@ function isAbortError(cause: unknown): boolean {
 }
 
 export const authQueries = {
-  /** The authenticated user, or null when there is no session. */
+  /** The authenticated user, or null when there is no session. A timeout fails the query. */
   me: () =>
     queryOptions({
       queryKey: ["auth", "me"] as const,
@@ -39,8 +39,10 @@ export const authQueries = {
             throw error;
           }
 
+          // A timeout says nothing about the session, so it must not be cached as "no
+          // session": the query fails and the route guard offers Retry instead.
           if (error instanceof TimeoutError || isAbortError(error)) {
-            return null;
+            throw error;
           }
 
           clientLogger.error("auth.bootstrap.failed", {

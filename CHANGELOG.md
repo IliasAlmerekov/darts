@@ -40,6 +40,7 @@ and this project does **not** yet follow [Semantic Versioning](https://semver.or
 
 ### Fixed
 
+- Auth: a session check that times out no longer counts as "logged out". The protected routes show an error with Retry instead of the login page, and only Retry checks the session again; only a 401 still leads to the login page (#513)
 - Game: throw and undo requests time out after 8 s instead of the 30 s client default, so a stalled Wi-Fi blocks the keypad for 8 s before the game reloads and shows that the last throws were not saved (#511)
 - Lint: knip reads its config again. It never loaded `knip.config.json`, a name knip does not look for, so CI and `validate:push` ran it on defaults. The file also held four `rules` keys knip does not know and a `project` pattern that matched no file. `knip.json` replaces it and keeps only the `$schema`, pinned to knip 6; the Vite, Vitest and Playwright plugins find the entry and test files, and every issue type stays an error (#566)
 - Routing: the `/start`, `/game` and `/settings` loaders read the tablet game again even when the wall clock stepped back. TanStack Query compares `Date.now()` with the read's time, so after a backward step an older read looked fresh and a loader could redirect by it, for example to `/start` while game 7 had started. WSL2 steps its clock back by about 1.9 s under heavy CPU load, which made a tablet game gate test fail (#553)

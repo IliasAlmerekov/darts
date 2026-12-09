@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { StartPageSkeleton, LoginSuccessSkeleton, UniversalSkeleton } from "@/shared/ui/skeletons";
 import { useAuthenticatedUser } from "@/shared/hooks/useAuthenticatedUser";
+import { ErrorState } from "@/shared/ui/error-state";
 import { ROUTES } from "@/lib/router/routes";
 import type { Role } from "@/shared/api/auth";
 
@@ -27,7 +28,7 @@ function getFallbackRouteForAuthenticatedUser(roles: Array<Role> | undefined): s
 function ProtectedRoutes({
   allowedRoles = DEFAULT_ALLOWED_ROLES,
 }: ProtectedRoutesProps): React.JSX.Element {
-  const { user: loggedInUser, loading: checking } = useAuthenticatedUser();
+  const { user: loggedInUser, loading: checking, error, retry } = useAuthenticatedUser();
   const { pathname } = useLocation();
 
   if (checking) {
@@ -40,6 +41,19 @@ function ProtectedRoutes({
     }
 
     return <UniversalSkeleton />;
+  }
+
+  // A failed check (a timeout, say) does not prove there is no session, so the guard
+  // offers Retry instead of sending a remembered login to the login page.
+  if (error !== null) {
+    return (
+      <ErrorState
+        variant="page"
+        title="Could not check your login"
+        message={error}
+        primaryAction={{ label: "Retry", onClick: retry }}
+      />
+    );
   }
 
   if (!loggedInUser) {
