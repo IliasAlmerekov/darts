@@ -33,6 +33,18 @@ describe("routeWarmup", () => {
     expect(joinedTarget.load).toHaveBeenCalledTimes(1);
   });
 
+  it("swallows rejected warm-up imports without unhandled rejections", async () => {
+    const failingTarget: RouteWarmUpTarget = {
+      id: "start",
+      load: vi.fn().mockRejectedValue(new Error("Chunk preload failed")),
+    };
+
+    warmUpSelectiveRoutes([failingTarget]);
+    await Promise.resolve();
+
+    expect(failingTarget.load).toHaveBeenCalledTimes(1);
+  });
+
   it("should use requestIdleCallback and cancel it on cleanup when the browser API is available", () => {
     const warmUp = vi.fn();
     const setTimeout = vi.fn();

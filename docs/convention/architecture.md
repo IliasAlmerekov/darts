@@ -88,12 +88,12 @@ Rules:
   in `components/` and `lib/`. A small page with no separate parts has only these two.
 - A test sits next to the file it tests, in every folder.
 - The page entry is either `<PageName>.tsx` or `index.tsx`. Both forms coexist in
-  `App.tsx` on purpose: the `lazy(() => import(...))` target follows the file actually
+  `App.tsx` on purpose: the `lazyRoute(() => import(...))` target follows the file actually
   present.
 
   ```ts
-  const StartPage = lazy(() => import("@/pages/StartPage/StartPage")); // direct file
-  const GamePage = lazy(() => import("@/pages/GamePage")); // resolves to index.tsx
+  const StartPage = lazyRoute(() => import("@/pages/StartPage/StartPage")); // direct file
+  const GamePage = lazyRoute(() => import("@/pages/GamePage")); // resolves to index.tsx
   ```
 
   Use one of these two forms only: no nested entry files, no re-export shims.
@@ -183,8 +183,10 @@ The router is built once in `createAppRouter` using `createBrowserRouter` +
 
 Rules:
 
-- All page components are `lazy(() => import(...))` and wrapped via the local
-  `withSuspense(...)` helper. There is no single top-level `<Suspense>` for all routes.
+- All page components are `lazyRoute(() => import(...))` (the `React.lazy` wrapper in
+  `src/app/preloadErrorRecovery.ts` that keeps `<Suspense>` mounted during stale-chunk reloads)
+  and wrapped via the local `withSuspense(...)` helper. There is no single top-level `<Suspense>`
+  for all routes.
 - Every `<Route>` carries an explicit `errorElement={<ErrorBoundary />}`. There is no
   single global error boundary outside the router.
 - React Router 7 loaders fetch route data (`startPageLoader`, `tabletGameLoader`,

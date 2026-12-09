@@ -1,5 +1,5 @@
 import type React from "react";
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import {
   Outlet,
   Route,
@@ -17,6 +17,7 @@ import NotFoundPage from "@/app/routes/NotFoundPage";
 import ProtectedRoutes from "@/app/ProtectedRoutes";
 import TabletGameGate from "@/app/routes/TabletGameGate";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { lazyRoute } from "@/app/preloadErrorRecovery";
 import { scheduleSelectiveRouteWarmUp } from "@/app/routeWarmup";
 import { useStatisticsPrefetch } from "@/app/useStatisticsPrefetch";
 import { gameDetailLoader } from "@/pages/GameDetailPage/gameDetailLoader";
@@ -31,18 +32,18 @@ import { queryClient } from "@/shared/query/queryClient";
 import { tabletGameLoader } from "@/shared/query/tabletGameLoader";
 import { UniversalSkeleton } from "@/shared/ui/skeletons";
 
-const LoginPage = lazy(() => import("@/pages/LoginPage"));
-const RegisterPage = lazy(() => import("@/pages/RegisterPage"));
-const StartPage = lazy(() => import("@/pages/StartPage/StartPage"));
-const GamePage = lazy(() => import("@/pages/GamePage"));
-const GameSummaryPage = lazy(() => import("@/pages/GameSummaryPage"));
-const GameDetailPage = lazy(() => import("@/pages/GameDetailPage/GameDetailPage"));
-const GamesOverview = lazy(() => import("@/pages/GamesOverviewPage/GamesOverviewPage"));
-const SettingsPage = lazy(() => import("@/pages/SettingsPage"));
-const Statistics = lazy(() => import("@/pages/StatisticsPage/StatisticsPage"));
-const JoinedGamePage = lazy(() => import("@/pages/JoinedGamePage"));
-const PlayerProfile = lazy(() => import("@/pages/PlayerProfilePage"));
-const PublicProfile = lazy(() => import("@/pages/PublicProfilePage"));
+const LoginPage = lazyRoute(() => import("@/pages/LoginPage"));
+const RegisterPage = lazyRoute(() => import("@/pages/RegisterPage"));
+const StartPage = lazyRoute(() => import("@/pages/StartPage/StartPage"));
+const GamePage = lazyRoute(() => import("@/pages/GamePage"));
+const GameSummaryPage = lazyRoute(() => import("@/pages/GameSummaryPage"));
+const GameDetailPage = lazyRoute(() => import("@/pages/GameDetailPage/GameDetailPage"));
+const GamesOverview = lazyRoute(() => import("@/pages/GamesOverviewPage/GamesOverviewPage"));
+const SettingsPage = lazyRoute(() => import("@/pages/SettingsPage"));
+const Statistics = lazyRoute(() => import("@/pages/StatisticsPage/StatisticsPage"));
+const JoinedGamePage = lazyRoute(() => import("@/pages/JoinedGamePage"));
+const PlayerProfile = lazyRoute(() => import("@/pages/PlayerProfilePage"));
+const PublicProfile = lazyRoute(() => import("@/pages/PublicProfilePage"));
 
 function withSuspense(element: React.ReactNode): React.JSX.Element {
   return <Suspense fallback={<UniversalSkeleton />}>{element}</Suspense>;

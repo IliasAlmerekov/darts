@@ -30,7 +30,7 @@ export function warmUpSelectiveRoutes(
   targets: ReadonlyArray<RouteWarmUpTarget> = selectiveRouteWarmUpTargets,
 ): void {
   targets.forEach((target) => {
-    void target.load();
+    void target.load().catch(() => undefined);
   });
 }
 
