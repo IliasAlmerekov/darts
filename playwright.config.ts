@@ -19,12 +19,24 @@ if (existsSync(".env.local")) {
 // never reuses a running server: a busy port fails the run instead of testing another branch.
 const isLinkedWorktree = existsSync(".git") && statSync(".git").isFile();
 
-const baseURL =
-  process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${isLinkedWorktree ? 5174 : 5173}`;
+const isPreviewProject = process.argv.some(
+  (arg, index, args) =>
+    arg === "--project=preview" || (arg === "--project" && args[index + 1] === "preview"),
+);
 
-const baseUrlParts = new URL(baseURL);
-const devServerHost = baseUrlParts.hostname;
-const devServerPort = baseUrlParts.port || (baseUrlParts.protocol === "https:" ? "443" : "80");
+const defaultDevPort = isLinkedWorktree ? 5174 : 5173;
+const defaultPreviewPort = isLinkedWorktree ? 4174 : 4173;
+const devBaseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${defaultDevPort}`;
+const previewBaseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${defaultPreviewPort}`;
+const webServerURL = isPreviewProject ? previewBaseURL : devBaseURL;
+
+const webServerUrlParts = new URL(webServerURL);
+const serverHost = webServerUrlParts.hostname;
+
+const serverPort =
+  webServerUrlParts.port || (webServerUrlParts.protocol === "https:" ? "443" : "80");
+
+const serverScript = isPreviewProject ? "preview" : "dev";
 const ciWorkersRaw = process.env.PLAYWRIGHT_WORKERS;
 const ciWorkers = ciWorkersRaw === undefined ? 2 : Number.parseInt(ciWorkersRaw, 10);
 
@@ -44,7 +56,7 @@ const config = defineConfig({
   failOnFlakyTests: !!process.env.CI,
   reporter: "html",
   use: {
-    baseURL,
+    baseURL: devBaseURL,
     storageState: EMPTY_STORAGE_STATE,
     trace: "on-first-retry",
   },
@@ -54,8 +66,19 @@ const config = defineConfig({
       // Deterministic suite: no secrets, every /api request answered by a route mock.
       name: "mocked",
       testMatch: "**/*.spec.ts",
-      testIgnore: ["**/shared/**", "live/**"],
+      testIgnore: ["**/shared/**", "live/**", "preview/**"],
       use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      // Production-build suite: serves dist/ via vite preview with service workers blocked
+      // so route mocks intercept lazy chunk requests instead of Workbox precache.
+      name: "preview",
+      testMatch: "preview/**/*.spec.ts",
+      use: {
+        ...devices["Desktop Chrome"],
+        baseURL: previewBaseURL,
+        serviceWorkers: "block",
+      },
     },
     {
       name: "live-preflight",
@@ -74,8 +97,8 @@ const config = defineConfig({
   ],
 
   webServer: {
-    command: `npm run dev -- --host ${devServerHost} --port ${devServerPort} --strictPort`,
-    url: baseURL,
+    command: `npm run ${serverScript} -- --host ${serverHost} --port ${serverPort} --strictPort`,
+    url: webServerURL,
     reuseExistingServer: !process.env.CI && !isLinkedWorktree,
     timeout: 120_000,
     stdout: "ignore",

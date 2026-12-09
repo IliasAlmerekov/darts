@@ -18,6 +18,7 @@ src/test/playwright/                # Playwright helper logic that needs unit te
 src/shared/types/*.test-support.ts  # shared builders for API DTOs and client types
 src/shared/api/test-utils.ts        # shared API test helpers (createMockResponse)
 tests/<domain>/*.spec.ts            # mocked Playwright specs (auth, start, game, joined-game, player-profile, ...)
+tests/preview/                      # production-build Playwright specs served via vite preview
 tests/shared/                       # reusable Playwright fixtures, route mocks, seed spec
 tests/harness/                      # self-tests for the tests/shared fixtures
 tests/live/                         # specs against a real backend, plus preflight.setup.ts
@@ -35,9 +36,10 @@ Rules:
 
 Rationale:
 
-The Playwright `mocked` project runs `tests/**/*.spec.ts` and ignores `tests/shared/**`
-and `tests/live/**`. The `live` project runs `tests/live/**/*.spec.ts` after
-`tests/live/preflight.setup.ts`.
+The Playwright `mocked` project runs `tests/**/*.spec.ts` and ignores `tests/shared/**`,
+`tests/live/**`, and `tests/preview/**`. The `preview` project runs `tests/preview/**/*.spec.ts`
+against the production build (`npm run build && npm run test:e2e:preview`) with service workers
+blocked. The `live` project runs `tests/live/**/*.spec.ts` after `tests/live/preflight.setup.ts`.
 
 ## Vitest files
 
@@ -132,6 +134,9 @@ Rules:
   `tests/live/`; its fixture fails the test on any `/api` request without a route mock.
 - Mock every API request a mocked spec makes with the helpers in `tests/shared/`. Do not
   skip a spec for missing credentials or backend.
+- Put scenarios that need a production build (such as Vite preload recovery) under
+  `tests/preview/`; they run with `npm run build && npm run test:e2e:preview` against
+  `vite preview` with service workers blocked and mocked `/api` routes.
 - Put scenarios that need a real backend under `tests/live/`; they run with
   `npm run test:e2e:live`, behind a preflight that fails when credentials or the backend
   are missing.

@@ -32,6 +32,7 @@
     "coverage": "vitest run --coverage",
     "test:red-on-base": "node ./scripts/red-on-base.mjs",
     "test:e2e": "playwright test --project=mocked",
+    "test:e2e:preview": "playwright test --project=preview",
     "test:e2e:live": "playwright test --project=live",
     "secrets:check": "node ./scripts/check-secrets.mjs",
     "validate:push": "npm run build && npm run eslint && npm run stylelint && npm run prettier:check && npm run typecheck && npm run knip && npm run depcruise && npm run secrets:check && npm run coverage && npm run test:scripts",
