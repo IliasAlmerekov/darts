@@ -7,7 +7,6 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/shared/query/queryClient";
 import { createFetchStub } from "@/test/fetchStub";
 import { settleQueries } from "@/test/settleQueries";
-import { clientLogger } from "@/shared/services/browser/clientLogger";
 import { StartPageSkeleton, LoginSuccessSkeleton, UniversalSkeleton } from "@/shared/ui/skeletons";
 import ProtectedRoutes from "./ProtectedRoutes";
 
@@ -81,7 +80,6 @@ describe("ProtectedRoutes", () => {
   });
 
   it("should offer Retry instead of the login page when the session check times out", async () => {
-    vi.spyOn(clientLogger, "error").mockImplementation(() => {});
     vi.useFakeTimers();
     fetchStub.respond(
       "GET",
