@@ -181,11 +181,26 @@ describe("routeWarmup", () => {
   });
 
   it("AC2: swallows rejected GamePage warm-up imports without unhandled rejections", async () => {
-    const load = vi.fn().mockRejectedValue(new Error("GamePage chunk preload failed"));
+    let unhandledRejectionCount = 0;
 
-    warmUpGamePage(load);
-    await Promise.resolve();
+    const onUnhandledRejection = (): void => {
+      unhandledRejectionCount += 1;
+    };
 
-    expect(load).toHaveBeenCalledTimes(1);
+    process.on("unhandledRejection", onUnhandledRejection);
+
+    try {
+      const load = vi.fn().mockRejectedValue(new Error("GamePage chunk preload failed"));
+
+      warmUpGamePage(load);
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(unhandledRejectionCount).toBe(0);
+    } finally {
+      process.off("unhandledRejection", onUnhandledRejection);
+    }
   });
 });

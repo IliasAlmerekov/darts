@@ -1,5 +1,5 @@
 import { existsSync, statSync } from "node:fs";
-import { defineConfig, devices } from "@playwright/test";
+import { defineConfig, devices, type PlaywrightTestConfig } from "@playwright/test";
 
 const EMPTY_STORAGE_STATE = {
   cookies: [],
@@ -22,7 +22,9 @@ const isLinkedWorktree = existsSync(".git") && statSync(".git").isFile();
 const defaultDevPort = isLinkedWorktree ? 5174 : 5173;
 const defaultPreviewPort = isLinkedWorktree ? 4174 : 4173;
 const devBaseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${defaultDevPort}`;
-const previewBaseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${defaultPreviewPort}`;
+
+const previewBaseURL =
+  process.env.PLAYWRIGHT_PREVIEW_BASE_URL ?? `http://localhost:${defaultPreviewPort}`;
 
 function getSelectedProjects(argv: ReadonlyArray<string>): Array<string> {
   const projects: Array<string> = [];
@@ -60,16 +62,12 @@ function getTestPathArgs(argv: ReadonlyArray<string>): Array<string> {
   );
 }
 
-interface WebServerConfig {
-  command: string;
-  url: string;
-  reuseExistingServer: boolean;
-  timeout: number;
-  stdout: "ignore";
-  stderr: "pipe";
-}
+type SingleWebServerConfig = Exclude<
+  NonNullable<PlaywrightTestConfig["webServer"]>,
+  ReadonlyArray<unknown>
+>;
 
-function buildWebServer(script: "dev" | "preview", url: string): WebServerConfig {
+function buildWebServer(script: "dev" | "preview", url: string): SingleWebServerConfig {
   const parts = new URL(url);
   const host = parts.hostname;
   const port = parts.port || (parts.protocol === "https:" ? "443" : "80");
@@ -87,10 +85,12 @@ function buildWebServer(script: "dev" | "preview", url: string): WebServerConfig
 const devServer = buildWebServer("dev", devBaseURL);
 const previewServer = buildWebServer("preview", previewBaseURL);
 
-function selectWebServer(argv: ReadonlyArray<string>): WebServerConfig | Array<WebServerConfig> {
+function selectWebServer(
+  argv: ReadonlyArray<string>,
+): NonNullable<PlaywrightTestConfig["webServer"]> {
   const projects = getSelectedProjects(argv);
   let needsDev = true;
-  let needsPreview = true;
+  let needsPreview = false;
 
   if (projects.length > 0) {
     needsPreview = projects.includes("preview");
@@ -106,6 +106,12 @@ function selectWebServer(argv: ReadonlyArray<string>): WebServerConfig | Array<W
   }
 
   if (needsDev && needsPreview) {
+    if (devBaseURL === previewBaseURL) {
+      throw new Error(
+        `PLAYWRIGHT_BASE_URL and PLAYWRIGHT_PREVIEW_BASE_URL must differ when running dev and preview servers together (both resolved to "${devBaseURL}").`,
+      );
+    }
+
     return [devServer, previewServer];
   }
 

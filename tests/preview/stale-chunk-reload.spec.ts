@@ -10,13 +10,14 @@ import { mockTabletGame, startedTabletGame } from "../shared/tablet-game-mocks";
 
 const GAME_ID = 42;
 
-function isGamePageChunk(url: URL): boolean {
-  return /^\/assets\/GamePage-[^/]+\.js$/.test(url.pathname);
+function isRouteChunk(chunkName: string): (url: URL) => boolean {
+  const pattern = new RegExp(String.raw`^/assets/${chunkName}-[^/]+\.js$`);
+
+  return (url) => pattern.test(url.pathname);
 }
 
-function isStartPageChunk(url: URL): boolean {
-  return /^\/assets\/StartPage-[^/]+\.js$/.test(url.pathname);
-}
+const isGamePageChunk = isRouteChunk("GamePage");
+const isStartPageChunk = isRouteChunk("StartPage");
 
 function trackMainDocumentNavigations(page: Page): () => number {
   let navigations = 0;
@@ -194,7 +195,6 @@ test.describe("Stale chunk reload and GamePage warm-up", () => {
     await page.goto("/joined");
     await expect(page.getByRole("heading", { name: "Joined game" })).toBeVisible();
     await startPageWarmUpResponse;
-    await page.waitForLoadState("networkidle");
     await waitForBrowserIdleTurn(page);
 
     expect(gamePageChunkRequests).toEqual([]);

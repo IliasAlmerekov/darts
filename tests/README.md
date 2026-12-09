@@ -34,8 +34,9 @@ backend. A preflight checks them and `GET /api/health` first, and fails the run 
 naming what is missing. CI runs it only on demand: the `E2E live` GitHub workflow and the
 GitLab `e2e_live` job in "Run pipeline" pipelines.
 
-`PLAYWRIGHT_BASE_URL` sets the app URL for both suites, and Playwright starts the dev server on
-its host and port. Navigate with relative paths only.
+`PLAYWRIGHT_BASE_URL` sets the app URL for `mocked` and `live`, and `PLAYWRIGHT_PREVIEW_BASE_URL`
+sets the app URL for `preview`; Playwright starts the matching server on its host and port.
+Navigate with relative paths only.
 
 The docker compose stack already serves the app on port 5173, and a local run reuses whatever
 answers there. Run `PLAYWRIGHT_BASE_URL=http://127.0.0.1:5174 npm run test:e2e` so Playwright
