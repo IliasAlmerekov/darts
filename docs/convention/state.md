@@ -43,18 +43,18 @@ Rules:
 - Mutable atoms (the bare `xAtom` form) are never exported.
 - All writes go through action functions exported from the same file. `<name>Atom.set(...)`
   appears only inside the store file that declares the atom.
-- Persist side effects (sessionStorage, listeners) belong in the action, not the caller.
-  See `setCurrentGameId` in `game-session.ts`.
+- Persist side effects (sessionStorage, listeners) live inside the store file, not in callers:
+  persisted atoms still keep the `<name>Atom` / `$<name>` / action-function layering, with
+  `createPersistedAtom` handling storage reads and writes in `game-session.ts`.
 
 ## Naming
 
-| Concept            | Form                                     | Example                                          |
-| ------------------ | ---------------------------------------- | ------------------------------------------------ |
-| Internal mutable   | `<name>Atom` (camelCase, no prefix)      | `currentGameIdAtom`, `gameDataAtom`, `errorAtom` |
-| Public readable    | `$<name>` (`$` prefix)                   | `$currentGameId`, `$gameData`, `$invitation`     |
-| Computed atom      | `$<name>` (`$` prefix, same as readable) | `$someDerivedValue`                              |
-| Action function    | verb-first, imperative, named by intent  | `acceptGame`, `resetRoomStore`, `resetGameStore` |
-| Pure read function | verb-first, returns plain value          | `getActiveGameId()`                              |
+| Concept          | Form                                     | Example                                          |
+| ---------------- | ---------------------------------------- | ------------------------------------------------ |
+| Internal mutable | `<name>Atom` (camelCase, no prefix)      | `currentGameIdAtom`, `gameDataAtom`, `errorAtom` |
+| Public readable  | `$<name>` (`$` prefix)                   | `$currentGameId`, `$gameData`, `$invitation`     |
+| Computed atom    | `$<name>` (`$` prefix, same as readable) | `$someDerivedValue`                              |
+| Action function  | verb-first, imperative, named by intent  | `acceptGame`, `resetRoomStore`, `resetGameStore` |
 
 ## Reading
 
