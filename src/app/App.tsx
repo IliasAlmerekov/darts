@@ -94,94 +94,65 @@ export function createAppRouter(statisticsElement: React.ReactNode = <Statistics
   return createBrowserRouter(
     createRoutesFromElements(
       <Route element={<AppShell />} errorElement={<ErrorBoundary />}>
-        <Route
-          path={ROUTES.login}
-          element={withSuspense(<LoginPage />)}
-          errorElement={<ErrorBoundary />}
-        />
-        <Route
-          path={ROUTES.register}
-          element={withSuspense(<RegisterPage />)}
-          errorElement={<ErrorBoundary />}
-        />
+        <Route errorElement={<ErrorBoundary />}>
+          <Route path={ROUTES.login} element={withSuspense(<LoginPage />)} />
+          <Route path={ROUTES.register} element={withSuspense(<RegisterPage />)} />
 
-        <Route
-          element={<ProtectedRoutes allowedRoles={["ROLE_ADMIN"]} />}
-          errorElement={<ErrorBoundary />}
-        >
-          <Route
-            path={ROUTES.gamePattern}
-            element={withTabletGame(<GamePage />)}
-            loader={tabletGameLoader("game")}
-            hydrateFallbackElement={<UniversalSkeleton />}
-            errorElement={<ErrorBoundary />}
-          />
-          <Route
-            path={ROUTES.summaryPattern}
-            element={withTabletGame(<GameSummaryPage />)}
-            loader={gameSummaryLoader}
-            hydrateFallbackElement={<UniversalSkeleton />}
-            errorElement={<ErrorBoundary />}
-          />
-          <Route element={<AdminLayoutRoute />} errorElement={<ErrorBoundary />}>
+          <Route element={<ProtectedRoutes allowedRoles={["ROLE_ADMIN"]} />}>
             <Route
-              path={`${ROUTES.start()}/:id?`}
-              element={withTabletGame(<StartPage />)}
-              loader={startPageLoader}
+              path={ROUTES.gamePattern}
+              element={withTabletGame(<GamePage />)}
+              loader={tabletGameLoader("game")}
               hydrateFallbackElement={<UniversalSkeleton />}
-              errorElement={<ErrorBoundary />}
             />
             <Route
-              path={ROUTES.detailsPattern}
-              element={withSuspense(<GameDetailPage />)}
-              loader={gameDetailLoader}
-              errorElement={<ErrorBoundary />}
-            />
-            <Route
-              path={ROUTES.gamesOverview}
-              element={withSuspense(<GamesOverview />)}
-              loader={gamesOverviewLoader}
-              errorElement={<ErrorBoundary />}
-            />
-            <Route
-              path={`${ROUTES.settings()}/:id?`}
-              element={withTabletGame(<SettingsPage />)}
-              loader={tabletGameLoader("settings")}
+              path={ROUTES.summaryPattern}
+              element={withTabletGame(<GameSummaryPage />)}
+              loader={gameSummaryLoader}
               hydrateFallbackElement={<UniversalSkeleton />}
-              errorElement={<ErrorBoundary />}
             />
+            <Route element={<AdminLayoutRoute />}>
+              <Route errorElement={<ErrorBoundary />}>
+                <Route
+                  path={`${ROUTES.start()}/:id?`}
+                  element={withTabletGame(<StartPage />)}
+                  loader={startPageLoader}
+                  hydrateFallbackElement={<UniversalSkeleton />}
+                />
+                <Route
+                  path={ROUTES.detailsPattern}
+                  element={withSuspense(<GameDetailPage />)}
+                  loader={gameDetailLoader}
+                />
+                <Route
+                  path={ROUTES.gamesOverview}
+                  element={withSuspense(<GamesOverview />)}
+                  loader={gamesOverviewLoader}
+                />
+                <Route
+                  path={`${ROUTES.settings()}/:id?`}
+                  element={withTabletGame(<SettingsPage />)}
+                  loader={tabletGameLoader("settings")}
+                  hydrateFallbackElement={<UniversalSkeleton />}
+                />
+                <Route path={ROUTES.statistics} element={withSuspense(statisticsElement)} />
+              </Route>
+            </Route>
+          </Route>
+
+          <Route element={<ProtectedRoutes allowedRoles={["ROLE_PLAYER"]} />}>
+            <Route path={ROUTES.joined} element={withSuspense(<JoinedGamePage />)} />
+            <Route path={ROUTES.playerProfile} element={withSuspense(<PlayerProfile />)} />
             <Route
-              path={ROUTES.statistics}
-              element={withSuspense(statisticsElement)}
-              errorElement={<ErrorBoundary />}
+              path={ROUTES.publicProfilePattern}
+              element={withSuspense(<PublicProfile />)}
+              loader={publicProfileLoader}
+              hydrateFallbackElement={<UniversalSkeleton />}
             />
           </Route>
-        </Route>
 
-        <Route
-          element={<ProtectedRoutes allowedRoles={["ROLE_PLAYER"]} />}
-          errorElement={<ErrorBoundary />}
-        >
-          <Route
-            path={ROUTES.joined}
-            element={withSuspense(<JoinedGamePage />)}
-            errorElement={<ErrorBoundary />}
-          />
-          <Route
-            path={ROUTES.playerProfile}
-            element={withSuspense(<PlayerProfile />)}
-            errorElement={<ErrorBoundary />}
-          />
-          <Route
-            path={ROUTES.publicProfilePattern}
-            element={withSuspense(<PublicProfile />)}
-            loader={publicProfileLoader}
-            hydrateFallbackElement={<UniversalSkeleton />}
-            errorElement={<ErrorBoundary />}
-          />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
-
-        <Route path="*" element={<NotFoundPage />} errorElement={<ErrorBoundary />} />
       </Route>,
     ),
   );

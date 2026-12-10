@@ -140,6 +140,33 @@ describe("App routing", () => {
     await renderApp();
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
   });
+  it("AC2: keeps admin navigation when the start loader returns 404", async () => {
+    window.history.pushState({}, "", "/start/abc");
+    await renderApp();
+    expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Statistics" })).toBeTruthy();
+  });
+  it("AC3: keeps unauthorized navigation when the game loader returns 404", async () => {
+    window.history.pushState({}, "", "/game/abc");
+    await renderApp();
+    expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
+    fetchStub.respond("GET", "/api/login/success", { status: 401 });
+    await triggerUnauthorizedHandler();
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+    expect(window.history.state?.usr).toEqual({ from: "/game/abc" });
+  });
+  it("AC2: keeps admin navigation when Statistics throws", async () => {
+    function Throws(): never {
+      throw new Error("Crash");
+    }
+
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    window.history.pushState({}, "", "/statistics");
+    await renderApp(<Throws />);
+    expect(await screen.findByRole("link", { name: "Statistics" })).toBeTruthy();
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(consoleError).toHaveBeenCalled();
+  });
   it("should render the Public profile page when the current route is /playerprofile/:id", async () => {
     window.history.pushState({}, "", "/playerprofile/7");
     await renderApp();
