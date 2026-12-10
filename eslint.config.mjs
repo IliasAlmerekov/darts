@@ -634,6 +634,13 @@ export default [
     rules: { "conventions/no-global-css-import": "error" },
   },
   {
+    // Fuji UI styles load with the profile-statistics chunk so other pages do not download them.
+    files: ["src/shared/ui/profile-statistics/**/*.{ts,tsx}"],
+    rules: {
+      "conventions/no-global-css-import": ["error", { allow: "^@fujiui/react/styles\\.css$" }],
+    },
+  },
+  {
     // A static placeholder list never reorders, so its index is a stable key (react.md, Lists).
     files: ["src/**/*.tsx"],
     ignores: ["src/shared/ui/skeletons/**"],

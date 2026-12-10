@@ -106,7 +106,7 @@ describe("soundPlayer", () => {
     expect(audioInstances[0]?.currentTime).toBe(0);
   });
 
-  it("plays configured throw audio after metadata loads", async () => {
+  it("AC7: plays configured throw audio from the start without waiting for metadata", async () => {
     vi.stubGlobal("Audio", createAudioMock());
     const { playSound } = await loadSoundPlayerModule();
 
@@ -117,25 +117,8 @@ describe("soundPlayer", () => {
     expect(audioInstances[1]?.src).toBe("/sounds/throw-sound.mp3");
     expect(audioInstances[1]?.volume).toBe(0.4);
     expect(audioInstances[1]?.currentTime).toBe(0);
-    expect(audioInstances[1]?.addEventListener).toHaveBeenCalledTimes(1);
-    const addEventListenerCall = audioInstances[1]?.addEventListener.mock.calls[0];
-    expect(addEventListenerCall?.[0]).toBe("loadedmetadata");
-
-    const listener = addEventListenerCall?.[1];
-    listener?.();
-
-    expect(audioInstances[1]?.currentTime).toBe(2.3);
-    expect(audioInstances[1]?.play).toHaveBeenCalledTimes(1);
-  });
-
-  it("applies start time immediately when metadata is already available", async () => {
-    vi.stubGlobal("Audio", createAudioMock({ readyState: 1 }));
-    const { playSound } = await loadSoundPlayerModule();
-
-    playSound("throw");
-
     expect(audioInstances[1]?.addEventListener).not.toHaveBeenCalled();
-    expect(audioInstances[1]?.currentTime).toBe(2.3);
+    expect(audioInstances[1]?.play).toHaveBeenCalledTimes(1);
   });
 
   it("logs playback rejections instead of swallowing them silently", async () => {
@@ -155,7 +138,6 @@ describe("soundPlayer", () => {
       context: {
         soundType: "throw",
         path: "/sounds/throw-sound.mp3",
-        startTime: 2.3,
       },
       error: expect.any(Error),
     });
@@ -163,20 +145,18 @@ describe("soundPlayer", () => {
       context: {
         soundType: "error",
         path: "/sounds/error-sound.mp3",
-        startTime: undefined,
       },
       error: expect.any(Error),
     });
   });
 
-  it("logs currentTime assignment failures after metadata loads", async () => {
+  it("AC7: logs currentTime assignment failures when rewinding a ready audio element", async () => {
     vi.stubGlobal(
       "Audio",
       createAudioMock({
-        currentTimeSetter: (value) => {
-          if (value === 0.2) {
-            throw new Error("seek failed");
-          }
+        readyState: 1,
+        currentTimeSetter: () => {
+          throw new Error("seek failed");
         },
       }),
     );
@@ -184,15 +164,10 @@ describe("soundPlayer", () => {
 
     playSound("undo");
 
-    const addEventListenerCall = audioInstances[1]?.addEventListener.mock.calls[0];
-    const listener = addEventListenerCall?.[1];
-    listener?.();
-
     expect(clientLogger.warn).toHaveBeenCalledWith("sound-player.start-time.apply-failed", {
       context: {
         soundType: "undo",
         path: "/sounds/undo-sound.mp3",
-        startTime: 0.2,
       },
       error: expect.any(Error),
     });
@@ -340,7 +315,7 @@ describe("soundPlayer", () => {
     expect(throwAudios).toHaveLength(3);
     const plays = throwAudios.reduce((sum, audio) => sum + audio.play.mock.calls.length, 0);
     expect(plays).toBe(10);
-    expect(throwAudios.every((audio) => audio.currentTime === 2.3)).toBe(true);
+    expect(throwAudios.every((audio) => audio.currentTime === 0)).toBe(true);
   });
 
   it("reloads a pooled audio element whose file failed to load, so it plays again", async () => {
@@ -373,46 +348,7 @@ describe("soundPlayer", () => {
     );
   });
 
-  it("waits for metadata once per element, however often a sound that has not loaded is replayed", async () => {
-    vi.stubGlobal("Audio", createAudioMock());
-    const { playSound } = await loadSoundPlayerModule();
-
-    const metadataWaits = (audio: AudioInstance | undefined) =>
-      audio?.addEventListener.mock.calls.filter(([type]) => type === "loadedmetadata") ?? [];
-
-    // Seven throws play the first pooled element three times while its file never loads.
-    for (let i = 0; i < 7; i += 1) {
-      playSound("throw");
-    }
-
-    const first = audioInstances[1];
-    expect(metadataWaits(first)).toHaveLength(1);
-
-    // Metadata arrives and the start time is applied.
-    if (first === undefined) {
-      throw new Error("throw audio missing");
-    }
-
-    const onMetadata = metadataWaits(first)[0]?.[1];
-
-    if (onMetadata === undefined) {
-      throw new Error("metadata listener missing");
-    }
-
-    first.readyState = 1;
-    onMetadata();
-    expect(first.currentTime).toBe(2.3);
-
-    // The file later fails; three throws later the reuse reloads it and waits for metadata again.
-    first.error = { code: 4 };
-    playSound("throw");
-    playSound("throw");
-    playSound("throw");
-    expect(first.readyState).toBe(0);
-    expect(metadataWaits(first)).toHaveLength(2);
-  });
-
-  it("rewinds a reused audio element that has no configured start time", async () => {
+  it("rewinds a reused audio element to the start", async () => {
     vi.stubGlobal("Audio", createAudioMock({ readyState: 1 }));
     const { playSound } = await loadSoundPlayerModule();
 

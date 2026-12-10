@@ -1,11 +1,48 @@
 /// <reference types="vitest/config" />
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type HtmlTagDescriptor, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const configDir = path.dirname(fileURLToPath(import.meta.url));
+const REGULAR_FONT_PATTERN = /(^|\/)CircularXXWeb-Regular-[^/]+\.woff2$/;
+
+function preloadRegularFontPlugin(): Plugin {
+  return {
+    name: "preload-regular-font",
+    transformIndexHtml: {
+      order: "post",
+      handler(_html, ctx): Array<HtmlTagDescriptor> {
+        if (ctx.bundle === undefined) {
+          return [];
+        }
+
+        const fontAsset = Object.values(ctx.bundle).find(
+          (entry) => entry.type === "asset" && REGULAR_FONT_PATTERN.test(entry.fileName),
+        );
+
+        if (fontAsset === undefined) {
+          return [];
+        }
+
+        return [
+          {
+            tag: "link",
+            attrs: {
+              rel: "preload",
+              href: `/${fontAsset.fileName}`,
+              as: "font",
+              type: "font/woff2",
+              crossorigin: true,
+            },
+            injectTo: "head",
+          },
+        ];
+      },
+    },
+  };
+}
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
@@ -14,6 +51,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       react(),
+      preloadRegularFontPlugin(),
       VitePWA({
         strategies: "injectManifest",
         srcDir: "src/app",

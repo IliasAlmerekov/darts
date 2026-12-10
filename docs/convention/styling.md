@@ -16,7 +16,9 @@ Rules:
 - Use CSS Modules for component and page styles, co-located with the component, page, or
   UI folder that owns them.
 - Add non-module CSS only to `src/app/styles/index.css`. It is imported by the bootstrap
-  files `src/index.tsx` and `src/app/App.tsx` only.
+  files `src/index.tsx` and `src/app/App.tsx` only. The one third-party exception is
+  `@fujiui/react/styles.css`, imported next to the `src/shared/ui/profile-statistics/`
+  wrappers that render Fuji components so other pages do not download it.
 - Import a CSS Module only from its own folder. In pages and shared UI that is
   `./<Name>.module.css`; a `../` or `@/` import crosses an ownership boundary. Page
   sections are the one exception, below.
