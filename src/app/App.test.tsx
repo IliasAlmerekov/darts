@@ -140,6 +140,51 @@ describe("App routing", () => {
     await renderApp();
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
   });
+  it("AC2: keeps admin navigation when the start loader returns 404", async () => {
+    window.history.pushState({}, "", "/start/abc");
+    await renderApp();
+    expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Statistics" })).toBeTruthy();
+  });
+  it("AC3: keeps unauthorized navigation when the game loader returns 404", async () => {
+    window.history.pushState({}, "", "/game/abc");
+    await renderApp();
+    expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
+    expect(setHandler).toHaveBeenCalledTimes(1);
+    expect(clearHandler).not.toHaveBeenCalled();
+    fetchStub.respond("GET", "/api/login/success", { status: 401 });
+    await triggerUnauthorizedHandler();
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+    expect(window.history.state?.usr).toEqual({ from: "/game/abc" });
+  });
+  it.each(["/game/abc", "/playerprofile/abc"])(
+    "redirects an unauthenticated user from %s when its loader rejects the id",
+    async (path) => {
+      window.history.pushState({}, "", path);
+      fetchStub.respond("GET", "/api/login/success", { status: 401 });
+      await renderApp();
+      expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+      expect(window.history.state?.usr).toEqual({ from: path });
+    },
+  );
+  it("redirects a player from an invalid admin game route to their profile", async () => {
+    window.history.pushState({}, "", "/game/abc");
+    fetchStub.respond("GET", "/api/login/success", {
+      body: buildAuthenticatedPlayer({ roles: ["ROLE_PLAYER"] }),
+    });
+    fetchStub.respond("GET", "/api/player/profile", () => new Promise(() => {}));
+    await renderApp();
+    expect(window.location.pathname).toBe("/playerprofile");
+  });
+  it("redirects an admin from an invalid public profile route to start", async () => {
+    window.history.pushState({}, "", "/playerprofile/abc");
+    fetchStub.respond("GET", "/api/login/success", {
+      body: buildAuthenticatedPlayer({ roles: ["ROLE_ADMIN"] }),
+    });
+    await renderApp();
+    expect(await screen.findAllByRole("button", { name: "Create Game" })).not.toHaveLength(0);
+    expect(window.location.pathname).toBe("/start");
+  });
   it("should render the Public profile page when the current route is /playerprofile/:id", async () => {
     window.history.pushState({}, "", "/playerprofile/7");
     await renderApp();

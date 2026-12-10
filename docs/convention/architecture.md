@@ -187,8 +187,9 @@ Rules:
   `src/app/preloadErrorRecovery.ts` that keeps `<Suspense>` mounted during stale-chunk reloads)
   and wrapped via the local `withSuspense(...)` helper. There is no single top-level `<Suspense>`
   for all routes.
-- Every `<Route>` carries an explicit `errorElement={<ErrorBoundary />}`. There is no
-  single global error boundary outside the router.
+- Place `ErrorBoundary` on `AppShell` and on pathless children under it, each
+  `ProtectedRoutes`, and `AdminLayoutRoute`. Descendant routes inherit their nearest
+  boundary. Boundaries under the guards keep authentication checks active on loader errors.
 - React Router 7 loaders fetch route data (`startPageLoader`, `tabletGameLoader`,
   `gameDetailLoader`, `gameSummaryLoader`, `gamesOverviewLoader`, `publicProfileLoader`). New
   page-level data fetches go through a loader, not `useEffect` after mount. The loader fills the query cache with

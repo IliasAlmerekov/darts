@@ -118,8 +118,8 @@ The router itself is in `architecture.md`. The components under `src/app/`:
   `location.pathname` via `useLocation()`, scrolls on change, and logs fallback failures
   through `clientLogger`. A new side-effect mounter copies this shape.
 - **`ErrorBoundary`** in `src/app/ErrorBoundary.tsx` is the React Router `errorElement`, a
-  function component on `useRouteError()` and `isRouteErrorResponse`. Every `<Route>`
-  references it. A class-based boundary needs the user's approval first.
+  function component on `useRouteError()` and `isRouteErrorResponse`. Route boundaries
+  follow the placement in `architecture.md`. A class-based boundary needs the user's approval first.
 - **`TabletGameGate`** in `src/app/routes/` wraps the pages of `/start`, `/game`,
   `/settings` and `/summary`. It renders the page once the loader has read the tablet game and shows an
   error with Retry when that read failed.

@@ -18,6 +18,8 @@ and this project does **not** yet follow [Semantic Versioning](https://semver.or
 
 ### Changed
 
+- Routing: consolidate route error boundaries while preserving layouts (#588).
+
 - Store: collapsed the repeated `sessionStorage` read/write handling for `$currentGameId`, `$invitation`, and `$preCreateGameSettings` in `src/shared/store/game-session.ts` into a single `createPersistedAtom` helper with shared `game_session_storage_read_failed` and `game_session_storage_persist_failed` log events; all three atoms remain persisted per ADR 0004 (#522)
 - Assets: moved `@fujiui/react/styles.css` out of the global stylesheet into `src/shared/ui/profile-statistics/` so only Player profile and Public profile load it (shrinking the entry CSS from 125.7 KB to 17.4 KB raw), converted the CircularXX fonts to `.woff2` with `font-display: swap` and preloaded the regular weight in the built `index.html`, deleted the four unused sound files and re-encoded the five active sounds as trimmed mono 64 kbps MP3s (removing `startTime` from `soundPlayer`), and downscaled the embedded PNG in `madeByDeepblue.svg` from 62.3 KB to 8.1 KB (#517)
 - Deploy: Caddy compresses HTML, CSS, JavaScript, JSON and SVG with zstd or gzip, as the client's `Accept-Encoding` allows. An explicit content-type list replaces Caddy's default matcher, so the `text/event-stream` room stream stays uncompressed and each event still reaches the browser at once. The changed `Caddyfile` reaches the server only by copying it there, running `init-server.sh` again and recreating the proxy container, as `deploy/README.md` describes (#508)
