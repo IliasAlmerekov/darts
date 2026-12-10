@@ -88,6 +88,12 @@ describe("game-session store", () => {
       JSON.stringify({ startScore: 401, doubleOut: false, tripleOut: true }),
     );
   });
+
+  it("AC3: should not export getActiveGameId when the public store API is loaded", async () => {
+    const roomStore = await import("./game-session");
+
+    expect("getActiveGameId" in roomStore).toBe(false);
+  });
 });
 
 // ─── Finished game summary lives in the query cache, not the store ───────────
@@ -106,12 +112,6 @@ describe("game-session store: finished game summary", () => {
       expect(name in roomStore).toBe(false);
     },
   );
-
-  it("AC3: should not export getActiveGameId when the public store API is loaded", async () => {
-    const roomStore = await import("./game-session");
-
-    expect("getActiveGameId" in roomStore).toBe(false);
-  });
 });
 
 // ─── Ticket 4 — store-as-cache contract ──────────────────────────────────────
@@ -359,8 +359,6 @@ describe("game-session store — resetPreCreateGameSettings", () => {
     );
   });
 });
-
-// ─── AC4: shared storage failure logging ──────────────────────────────────────
 
 describe("game-session store — shared storage failure logging", () => {
   beforeEach(() => {
