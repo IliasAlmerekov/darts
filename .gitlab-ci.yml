@@ -87,7 +87,9 @@ e2e_tests:
   variables:
     PLAYWRIGHT_WORKERS: 2
   script:
-    - npm run test:e2e
+    - PLAYWRIGHT_HTML_REPORT=playwright-report/mocked npm run test:e2e
+    - npm run build
+    - PLAYWRIGHT_HTML_REPORT=playwright-report/preview npm run test:e2e:preview
   artifacts:
     when: always
     paths:

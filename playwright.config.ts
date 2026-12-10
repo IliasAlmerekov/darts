@@ -54,7 +54,7 @@ const config = defineConfig({
       // Deterministic suite: no secrets, every /api request answered by a route mock.
       name: "mocked",
       testMatch: "**/*.spec.ts",
-      testIgnore: ["**/shared/**", "live/**"],
+      testIgnore: ["**/shared/**", "live/**", "preview/**"],
       use: { ...devices["Desktop Chrome"] },
     },
     {

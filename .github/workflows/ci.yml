@@ -105,7 +105,17 @@ jobs:
         run: npx playwright install chromium
 
       - name: E2E tests (mocked)
+        env:
+          PLAYWRIGHT_HTML_REPORT: playwright-report/mocked
         run: npm run test:e2e
+
+      - name: Build
+        run: npm run build
+
+      - name: E2E tests (preview)
+        env:
+          PLAYWRIGHT_HTML_REPORT: playwright-report/preview
+        run: npm run test:e2e:preview
 
       - name: Upload Playwright report
         if: always()
