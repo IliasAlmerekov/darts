@@ -178,7 +178,7 @@ function rewindAudioToStart(
   try {
     audio.currentTime = 0;
   } catch (error) {
-    logSoundWarning("sound-player.start-time.apply-failed", soundType, config, error);
+    logSoundWarning("sound-player.rewind.failed", soundType, config, error);
   }
 }
 

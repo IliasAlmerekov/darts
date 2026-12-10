@@ -164,7 +164,7 @@ describe("soundPlayer", () => {
 
     playSound("undo");
 
-    expect(clientLogger.warn).toHaveBeenCalledWith("sound-player.start-time.apply-failed", {
+    expect(clientLogger.warn).toHaveBeenCalledWith("sound-player.rewind.failed", {
       context: {
         soundType: "undo",
         path: "/sounds/undo-sound.mp3",
