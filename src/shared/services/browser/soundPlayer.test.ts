@@ -106,7 +106,7 @@ describe("soundPlayer", () => {
     expect(audioInstances[0]?.currentTime).toBe(0);
   });
 
-  it("AC7: plays configured throw audio from the start without waiting for metadata", async () => {
+  it("plays configured throw audio from the start without waiting for metadata", async () => {
     vi.stubGlobal("Audio", createAudioMock());
     const { playSound } = await loadSoundPlayerModule();
 
@@ -150,7 +150,7 @@ describe("soundPlayer", () => {
     });
   });
 
-  it("AC7: logs currentTime assignment failures when rewinding a ready audio element", async () => {
+  it("logs currentTime assignment failures when rewinding a ready audio element", async () => {
     vi.stubGlobal(
       "Audio",
       createAudioMock({

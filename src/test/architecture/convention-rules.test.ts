@@ -275,7 +275,7 @@ describe("convention lint rules", () => {
     expect(ids).not.toContain("conventions/no-ui-kit-outside-shared-ui");
   });
 
-  it("AC2: lets profile-statistics import the Fuji stylesheet, and no other global CSS", async () => {
+  it("lets profile-statistics import the Fuji stylesheet, and no other global CSS", async () => {
     const fujiIds = await ruleIds(
       'import "@fujiui/react/styles.css";',
       "src/shared/ui/profile-statistics/RangeSelect.tsx",

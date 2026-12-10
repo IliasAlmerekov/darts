@@ -26,16 +26,20 @@ function collectPlugins(options: ReadonlyArray<PluginOption> | undefined): Array
   return collected;
 }
 
+async function loadProductionViteConfig() {
+  return loadConfigFromFile(
+    { command: "build", mode: "production" },
+    undefined,
+    process.cwd(),
+    "error",
+    undefined,
+    "native",
+  );
+}
+
 describe("Vite config", () => {
   it("loads with the native config loader", async () => {
-    const result = await loadConfigFromFile(
-      { command: "build", mode: "production" },
-      undefined,
-      process.cwd(),
-      "error",
-      undefined,
-      "native",
-    );
+    const result = await loadProductionViteConfig();
 
     expect(result?.path).toBe(path.join(process.cwd(), "vite.config.mts"));
     expect(result?.config.resolve?.alias).toMatchObject({
@@ -43,15 +47,8 @@ describe("Vite config", () => {
     });
   });
 
-  it("AC4: preloads only the hashed regular CircularXX woff2 font in built HTML", async () => {
-    const result = await loadConfigFromFile(
-      { command: "build", mode: "production" },
-      undefined,
-      process.cwd(),
-      "error",
-      undefined,
-      "native",
-    );
+  it("preloads only the hashed regular CircularXX woff2 font in built HTML", async () => {
+    const result = await loadProductionViteConfig();
 
     const plugin = collectPlugins(result?.config.plugins).find(
       (entry) => entry.name === "preload-regular-font",

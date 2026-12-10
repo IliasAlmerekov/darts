@@ -166,10 +166,6 @@ function logSoundWarning(
   });
 }
 
-/**
- * Rewinds a ready audio element to 0. A pooled element may still be playing from its last
- * use, and `play()` alone would leave it running instead of starting over.
- */
 function rewindAudioToStart(
   audio: HTMLAudioElement,
   soundType: SoundType,
