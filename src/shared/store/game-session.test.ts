@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
+import type * as GameSessionModule from "./game-session";
 import {
   GAME_ID_STORAGE_KEY,
   INVITATION_STORAGE_KEY,
   PRE_CREATE_SETTINGS_STORAGE_KEY,
   type Invitation,
 } from "./game-session";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 function buildInvitation(overrides: Partial<Invitation> = {}): Invitation {
   return {
@@ -87,6 +88,12 @@ describe("game-session store", () => {
       JSON.stringify({ startScore: 401, doubleOut: false, tripleOut: true }),
     );
   });
+
+  it("should not export getActiveGameId when the public store API is loaded", async () => {
+    const roomStore = await import("./game-session");
+
+    expect("getActiveGameId" in roomStore).toBe(false);
+  });
 });
 
 // ─── Finished game summary lives in the query cache, not the store ───────────
@@ -158,17 +165,6 @@ describe("game-session store — Ticket 4: store is cache, not authority", () =>
 
     expect(window.sessionStorage.getItem(GAME_ID_STORAGE_KEY)).toBeNull();
     expect(roomStore.$currentGameId.get()).toBeNull();
-  });
-
-  it("should return null from getActiveGameId when no game is stored", async () => {
-    const roomStore = await import("./game-session");
-    expect(roomStore.getActiveGameId()).toBeNull();
-  });
-
-  it("should return the stored gameId from getActiveGameId when a game is cached", async () => {
-    const roomStore = await import("./game-session");
-    roomStore.setCurrentGameId(7);
-    expect(roomStore.getActiveGameId()).toBe(7);
   });
 
   it("should gracefully fall back to null when sessionStorage contains corrupt game id", async () => {
@@ -362,4 +358,83 @@ describe("game-session store — resetPreCreateGameSettings", () => {
       JSON.stringify({ startScore: 301, doubleOut: false, tripleOut: false }),
     );
   });
+});
+
+describe("game-session store — shared storage failure logging", () => {
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([GAME_ID_STORAGE_KEY, INVITATION_STORAGE_KEY, PRE_CREATE_SETTINGS_STORAGE_KEY])(
+    "should log game_session_storage_read_failed with storageKey %s when reading fails",
+    async (storageKey) => {
+      const readError = new Error("read failure");
+      const { clientLogger } = await import("@/shared/services/browser/clientLogger");
+      const errorSpy = vi.spyOn(clientLogger, "error").mockImplementation(() => undefined);
+
+      vi.spyOn(Storage.prototype, "getItem").mockImplementation((key) => {
+        if (key === storageKey) {
+          throw readError;
+        }
+
+        return null;
+      });
+
+      await import("./game-session");
+
+      expect(errorSpy).toHaveBeenCalledWith("game_session_storage_read_failed", {
+        context: { storageKey },
+        error: readError,
+      });
+    },
+  );
+
+  it.each([
+    {
+      storageKey: GAME_ID_STORAGE_KEY,
+      triggerPersist: (store: typeof GameSessionModule) => {
+        store.setCurrentGameId(42);
+      },
+    },
+    {
+      storageKey: INVITATION_STORAGE_KEY,
+      triggerPersist: (store: typeof GameSessionModule) => {
+        store.setInvitation(buildInvitation());
+      },
+    },
+    {
+      storageKey: PRE_CREATE_SETTINGS_STORAGE_KEY,
+      triggerPersist: (store: typeof GameSessionModule) => {
+        store.setPreCreateGameSettings({
+          startScore: 501,
+          doubleOut: true,
+          tripleOut: false,
+        });
+      },
+    },
+  ])(
+    "should log game_session_storage_persist_failed with storageKey $storageKey when persisting fails",
+    async ({ storageKey, triggerPersist }) => {
+      const persistError = new Error("persist failure");
+      const { clientLogger } = await import("@/shared/services/browser/clientLogger");
+      const errorSpy = vi.spyOn(clientLogger, "error").mockImplementation(() => undefined);
+      const roomStore = await import("./game-session");
+
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw persistError;
+      });
+
+      triggerPersist(roomStore);
+
+      expect(errorSpy).toHaveBeenCalledWith("game_session_storage_persist_failed", {
+        context: { storageKey },
+        error: persistError,
+      });
+    },
+  );
 });

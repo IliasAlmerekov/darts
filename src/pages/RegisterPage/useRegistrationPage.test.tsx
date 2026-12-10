@@ -13,7 +13,7 @@ import type { AuthenticatedUser } from "@/shared/api/auth";
 import { authQueries } from "@/shared/query/auth.queries";
 import { queryClient } from "@/shared/query/queryClient";
 import { clientLogger } from "@/shared/services/browser/clientLogger";
-import { getActiveGameId, setCurrentGameId } from "@/shared/store";
+import { $currentGameId, setCurrentGameId } from "@/shared/store";
 
 let router: ReturnType<typeof createMemoryRouter>;
 let fetchStub: ReturnType<typeof createFetchStub>;
@@ -202,7 +202,7 @@ describe("useRegistrationPage", () => {
 
     await register();
 
-    expect(getActiveGameId()).toBe(42);
+    expect($currentGameId.get()).toBe(42);
     expect(queryClient.getQueryData(AUTH_KEY)).toEqual(joinedPlayer);
   });
 
