@@ -20,6 +20,25 @@ const DEFAULT_PRE_CREATE_GAME_SETTINGS: CreateGameSettingsPayload = {
   tripleOut: false,
 };
 
+const storedGameIdSchema = v.pipe(v.number(), v.finite());
+
+const storedInvitationSchema = v.object({
+  gameId: v.pipe(v.number(), v.finite()),
+  invitationLink: v.pipe(v.string(), v.nonEmpty()),
+});
+
+const storedPreCreateGameSettingsSchema = v.object({
+  startScore: v.pipe(v.number(), v.finite()),
+  doubleOut: v.boolean(),
+  tripleOut: v.boolean(),
+});
+
+interface PersistedAtom<T> {
+  readonly atom: ReadableAtom<T>;
+  get: () => T;
+  set: (value: T) => void;
+}
+
 function isSessionStorageSecurityError(cause: unknown): boolean {
   return cause instanceof DOMException && cause.name === "SecurityError";
 }
@@ -45,163 +64,93 @@ function canUseSessionStorage(): boolean {
   }
 }
 
-const storedInvitationSchema = v.object({
-  gameId: v.pipe(v.number(), v.finite()),
-  invitationLink: v.pipe(v.string(), v.nonEmpty()),
-});
+function createPersistedAtom<TSchema extends v.GenericSchema, TFallback = v.InferOutput<TSchema>>(
+  storageKey: string,
+  schema: TSchema,
+  fallback: TFallback,
+): PersistedAtom<v.InferOutput<TSchema> | TFallback> {
+  type Value = v.InferOutput<TSchema> | TFallback;
 
-function getStoredGameId(): number | null {
-  if (!canUseSessionStorage()) {
-    return null;
-  }
-
-  try {
-    const stored = window.sessionStorage.getItem(GAME_ID_STORAGE_KEY);
-
-    if (stored) {
-      const parsed = Number(stored);
-
-      return Number.isFinite(parsed) ? parsed : null;
-    }
-  } catch (error) {
-    clientLogger.error("game_session_read_game_id_failed", {
-      context: { storageKey: GAME_ID_STORAGE_KEY },
-      error,
-    });
-  }
-
-  return null;
-}
-
-function setStoredGameId(gameId: number | null): void {
-  if (!canUseSessionStorage()) {
-    return;
-  }
-
-  try {
-    if (gameId !== null) {
-      window.sessionStorage.setItem(GAME_ID_STORAGE_KEY, String(gameId));
-    } else {
-      window.sessionStorage.removeItem(GAME_ID_STORAGE_KEY);
-    }
-  } catch (error) {
-    clientLogger.error("game_session_persist_game_id_failed", {
-      context: { gameId, storageKey: GAME_ID_STORAGE_KEY },
-      error,
-    });
-  }
-}
-
-function getStoredInvitation(): Invitation | null {
-  if (!canUseSessionStorage()) {
-    return null;
-  }
-
-  try {
-    const stored = window.sessionStorage.getItem(INVITATION_STORAGE_KEY);
-
-    if (!stored) {
-      return null;
+  function read(): Value {
+    if (!canUseSessionStorage()) {
+      return fallback;
     }
 
-    const result = v.safeParse(storedInvitationSchema, JSON.parse(stored));
+    try {
+      const stored = window.sessionStorage.getItem(storageKey);
 
-    return result.success ? result.output : null;
-  } catch (error) {
-    clientLogger.error("game_session_read_invitation_failed", {
-      context: { storageKey: INVITATION_STORAGE_KEY },
-      error,
-    });
+      if (!stored) {
+        return fallback;
+      }
 
-    return null;
-  }
-}
+      const result = v.safeParse(schema, JSON.parse(stored));
 
-function setStoredInvitation(invitation: Invitation | null): void {
-  if (!canUseSessionStorage()) {
-    return;
-  }
+      return result.success ? result.output : fallback;
+    } catch (error) {
+      clientLogger.error("game_session_storage_read_failed", {
+        context: { storageKey },
+        error,
+      });
 
-  try {
-    if (invitation) {
-      window.sessionStorage.setItem(INVITATION_STORAGE_KEY, JSON.stringify(invitation));
-    } else {
-      window.sessionStorage.removeItem(INVITATION_STORAGE_KEY);
+      return fallback;
     }
-  } catch (error) {
-    clientLogger.error("game_session_persist_invitation_failed", {
-      context: { storageKey: INVITATION_STORAGE_KEY, invitation },
-      error,
-    });
-  }
-}
-
-const storedPreCreateGameSettingsSchema = v.object({
-  startScore: v.pipe(v.number(), v.finite()),
-  doubleOut: v.boolean(),
-  tripleOut: v.boolean(),
-});
-
-function getStoredPreCreateGameSettings(): CreateGameSettingsPayload {
-  if (!canUseSessionStorage()) {
-    return DEFAULT_PRE_CREATE_GAME_SETTINGS;
   }
 
-  try {
-    const stored = window.sessionStorage.getItem(PRE_CREATE_SETTINGS_STORAGE_KEY);
-
-    if (!stored) {
-      return DEFAULT_PRE_CREATE_GAME_SETTINGS;
+  function persist(value: Value): void {
+    if (!canUseSessionStorage()) {
+      return;
     }
 
-    const result = v.safeParse(storedPreCreateGameSettingsSchema, JSON.parse(stored));
-
-    return result.success ? result.output : DEFAULT_PRE_CREATE_GAME_SETTINGS;
-  } catch (error) {
-    clientLogger.error("game_session_read_pre_create_settings_failed", {
-      context: { storageKey: PRE_CREATE_SETTINGS_STORAGE_KEY },
-      error,
-    });
-
-    return DEFAULT_PRE_CREATE_GAME_SETTINGS;
+    try {
+      if (value !== null) {
+        window.sessionStorage.setItem(storageKey, JSON.stringify(value));
+      } else {
+        window.sessionStorage.removeItem(storageKey);
+      }
+    } catch (error) {
+      clientLogger.error("game_session_storage_persist_failed", {
+        context: { storageKey },
+        error,
+      });
+    }
   }
+
+  const storeAtom = atom<Value>(read());
+
+  return {
+    atom: storeAtom,
+    get: () => storeAtom.get(),
+    set: (value: Value) => {
+      storeAtom.set(value);
+      persist(value);
+    },
+  };
 }
 
-function setStoredPreCreateGameSettings(settings: CreateGameSettingsPayload): void {
-  if (!canUseSessionStorage()) {
-    return;
-  }
+const currentGameIdStore = createPersistedAtom(GAME_ID_STORAGE_KEY, storedGameIdSchema, null);
+const invitationStore = createPersistedAtom(INVITATION_STORAGE_KEY, storedInvitationSchema, null);
 
-  try {
-    window.sessionStorage.setItem(PRE_CREATE_SETTINGS_STORAGE_KEY, JSON.stringify(settings));
-  } catch (error) {
-    clientLogger.error("game_session_persist_pre_create_settings_failed", {
-      context: { storageKey: PRE_CREATE_SETTINGS_STORAGE_KEY, settings },
-      error,
-    });
-  }
-}
+const preCreateGameSettingsStore = createPersistedAtom(
+  PRE_CREATE_SETTINGS_STORAGE_KEY,
+  storedPreCreateGameSettingsSchema,
+  DEFAULT_PRE_CREATE_GAME_SETTINGS,
+);
 
-const currentGameIdAtom = atom<number | null>(getStoredGameId());
-const invitationAtom = atom<Invitation | null>(getStoredInvitation());
-const preCreateGameSettingsAtom = atom<CreateGameSettingsPayload>(getStoredPreCreateGameSettings());
-
-export const $currentGameId: ReadableAtom<number | null> = currentGameIdAtom;
-export const $invitation: ReadableAtom<Invitation | null> = invitationAtom;
+export const $currentGameId: ReadableAtom<number | null> = currentGameIdStore.atom;
+export const $invitation: ReadableAtom<Invitation | null> = invitationStore.atom;
 
 export const $preCreateGameSettings: ReadableAtom<CreateGameSettingsPayload> =
-  preCreateGameSettingsAtom;
+  preCreateGameSettingsStore.atom;
 
 /**
  * Sets the current game id and persists it in session storage.
  */
 export function setCurrentGameId(gameId: number | null): void {
-  if (currentGameIdAtom.get() === gameId) {
+  if (currentGameIdStore.get() === gameId) {
     return;
   }
 
-  currentGameIdAtom.set(gameId);
-  setStoredGameId(gameId);
+  currentGameIdStore.set(gameId);
 }
 
 /**
@@ -209,7 +158,7 @@ export function setCurrentGameId(gameId: number | null): void {
  * and the start page would show its room instead of following the current game.
  */
 export function setServerCurrentGameId(gameId: number | null): void {
-  const invitation = invitationAtom.get();
+  const invitation = invitationStore.get();
 
   if (invitation !== null && invitation.gameId !== gameId) {
     setInvitation(null);
@@ -222,7 +171,7 @@ export function setServerCurrentGameId(gameId: number | null): void {
  * Stores the current invitation and updates the game id if provided.
  */
 export function setInvitation(invitation: Invitation | null): void {
-  const current = invitationAtom.get();
+  const current = invitationStore.get();
 
   const invitationUnchanged =
     current?.gameId === invitation?.gameId &&
@@ -231,8 +180,7 @@ export function setInvitation(invitation: Invitation | null): void {
   const invitationGameId = invitation?.gameId;
 
   if (!invitationUnchanged) {
-    invitationAtom.set(invitation);
-    setStoredInvitation(invitation);
+    invitationStore.set(invitation);
   }
 
   if (invitationGameId !== undefined) {
@@ -244,8 +192,7 @@ export function setInvitation(invitation: Invitation | null): void {
  * Stores the draft settings used before a room exists.
  */
 export function setPreCreateGameSettings(settings: CreateGameSettingsPayload): void {
-  preCreateGameSettingsAtom.set(settings);
-  setStoredPreCreateGameSettings(settings);
+  preCreateGameSettingsStore.set(settings);
 }
 
 /**
@@ -253,13 +200,6 @@ export function setPreCreateGameSettings(settings: CreateGameSettingsPayload): v
  */
 export function resetPreCreateGameSettings(): void {
   setPreCreateGameSettings(DEFAULT_PRE_CREATE_GAME_SETTINGS);
-}
-
-/**
- * Reads the currently active game id from the store.
- */
-export function getActiveGameId(): number | null {
-  return currentGameIdAtom.get();
 }
 
 /**
