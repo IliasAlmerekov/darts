@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Tests the Vite server that playwright.config.ts picks: a main checkout may reuse :5173/:4173,
-# a linked worktree starts its own on :5174/:4174 and never reuses one. Both cases run in a
-# temporary clone, so the test works from the main checkout and from a worktree.
+# Tests the Vite servers that playwright.config.ts and playwright.preview.config.ts pick:
+# a main checkout may reuse :5173 for dev, a linked worktree starts its own on :5174 and
+# never reuses one, and preview always starts fresh on :4173/:4174 without reusing a server.
 set -euo pipefail
 # A git hook (pre-push in a worktree) exports GIT_DIR and friends; unset them so every git
 # call below works on the temporary clone, never on the repository under test.
@@ -20,7 +20,7 @@ export PATH="$tmp/bin:$PATH"
 
 fail() { echo "test-playwright-port: $*" >&2; exit 1; }
 prepare() {
-  cp "$root/playwright.config.ts" "$1/"
+  cp "$root/playwright.config.ts" "$root/playwright.preview.config.ts" "$1/"
   ln -s "$root/node_modules" "$1/node_modules"
 }
 server() {
@@ -40,26 +40,26 @@ check_checkout() {
   local dir=$2
   local dev_port=$3
   local preview_port=$4
-  local reuse=$5
+  local dev_reuse=$5
   local got
 
   got=$(server "$dir" --project=mocked)
-  [ "$got" = "http://localhost:$dev_port $reuse" ] || fail "$label (--project=mocked) got '$got'"
+  [ "$got" = "http://localhost:$dev_port $dev_reuse" ] || fail "$label (--project=mocked) got '$got'"
 
   got=$(server "$dir" -g "login")
-  [ "$got" = "http://localhost:$dev_port $reuse" ] || fail "$label (-g login) got '$got'"
+  [ "$got" = "http://localhost:$dev_port $dev_reuse" ] || fail "$label (-g login) got '$got'"
 
-  got=$(server "$dir" --project=preview)
-  [ "$got" = "http://localhost:$preview_port $reuse" ] || fail "$label (--project=preview) got '$got'"
+  got=$(server "$dir" --config=playwright.preview.config.ts --project=preview)
+  [ "$got" = "http://localhost:$preview_port false" ] || fail "$label (preview --project=preview) got '$got'"
 
-  got=$(server "$dir" tests/preview/stale-chunk-reload.spec.ts)
-  [ "$got" = "http://localhost:$preview_port $reuse" ] || fail "$label (preview spec path) got '$got'"
+  got=$(server "$dir" --config=playwright.preview.config.ts -g "AC1")
+  [ "$got" = "http://localhost:$preview_port false" ] || fail "$label (preview -g AC1) got '$got'"
 
-  got=$(PLAYWRIGHT_BASE_URL="http://localhost:5174" server "$dir" --project=preview)
-  [ "$got" = "http://localhost:$preview_port $reuse" ] || fail "$label (PLAYWRIGHT_BASE_URL ignored by preview) got '$got'"
+  got=$(PLAYWRIGHT_BASE_URL="http://localhost:5174" server "$dir" --config=playwright.preview.config.ts --project=preview)
+  [ "$got" = "http://localhost:$preview_port false" ] || fail "$label (PLAYWRIGHT_BASE_URL ignored by preview) got '$got'"
 
-  got=$(PLAYWRIGHT_PREVIEW_BASE_URL="http://localhost:4199" server "$dir" --project=preview)
-  [ "$got" = "http://localhost:4199 $reuse" ] || fail "$label (PLAYWRIGHT_PREVIEW_BASE_URL) got '$got'"
+  got=$(PLAYWRIGHT_PREVIEW_BASE_URL="http://localhost:4199" server "$dir" --config=playwright.preview.config.ts --project=preview)
+  [ "$got" = "http://localhost:4199 false" ] || fail "$label (PLAYWRIGHT_PREVIEW_BASE_URL) got '$got'"
 }
 
 git clone -q --shared "$root" "$tmp/main"

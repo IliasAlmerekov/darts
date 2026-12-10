@@ -23,10 +23,11 @@ outside `live/` imports `{ test, expect }` from `tests/shared/test.ts`, whose fi
 any `/api` request that no route mock answers and fails the test with the request name.
 Mock the requests a scenario makes with the helpers in `shared/`.
 
-`npm run test:e2e:preview` runs `preview/` against the built app in `dist/` via `vite preview`
-(run `npm run build` first). Like `mocked`, it uses `tests/shared/test.ts` and needs no backend,
-but it exercises production-only build behaviour such as `vite:preloadError` chunk recovery with
-service workers blocked so Playwright can intercept chunk requests.
+`npm run test:e2e:preview` runs `preview/` against the built app in `dist/` via
+`playwright.preview.config.ts` and `vite preview` (run `npm run build` first). Like `mocked`, it
+uses `tests/shared/test.ts` and needs no backend, but it exercises production-only build behaviour
+such as `vite:preloadError` chunk recovery with service workers blocked so Playwright can intercept
+chunk requests.
 
 `npm run test:e2e:live` runs `live/` against a running backend. It needs
 `PLAYWRIGHT_TEST_EMAIL`, `PLAYWRIGHT_TEST_PASSWORD`, and `VITE_API_TARGET` pointing at the

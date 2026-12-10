@@ -1,5 +1,5 @@
 import { existsSync, statSync } from "node:fs";
-import { defineConfig, devices, type PlaywrightTestConfig } from "@playwright/test";
+import { defineConfig, devices } from "@playwright/test";
 
 const EMPTY_STORAGE_STATE = {
   cookies: [],
@@ -19,109 +19,12 @@ if (existsSync(".env.local")) {
 // never reuses a running server: a busy port fails the run instead of testing another branch.
 const isLinkedWorktree = existsSync(".git") && statSync(".git").isFile();
 
-const defaultDevPort = isLinkedWorktree ? 5174 : 5173;
-const defaultPreviewPort = isLinkedWorktree ? 4174 : 4173;
-const devBaseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${defaultDevPort}`;
+const baseURL =
+  process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${isLinkedWorktree ? 5174 : 5173}`;
 
-const previewBaseURL =
-  process.env.PLAYWRIGHT_PREVIEW_BASE_URL ?? `http://localhost:${defaultPreviewPort}`;
-
-function getSelectedProjects(argv: ReadonlyArray<string>): Array<string> {
-  const projects: Array<string> = [];
-
-  for (let index = 0; index < argv.length; index += 1) {
-    const arg = argv[index];
-
-    if (arg === undefined) {
-      continue;
-    }
-
-    if (arg.startsWith("--project=")) {
-      projects.push(arg.slice("--project=".length));
-    } else if (arg === "--project") {
-      const next = argv[index + 1];
-
-      if (next !== undefined) {
-        projects.push(next);
-        index += 1;
-      }
-    }
-  }
-
-  return projects;
-}
-
-function getTestPathArgs(argv: ReadonlyArray<string>): Array<string> {
-  return argv.filter(
-    (arg) =>
-      !arg.startsWith("-") &&
-      (arg.startsWith("tests/") ||
-        arg.startsWith("./tests/") ||
-        arg.startsWith("preview/") ||
-        arg.endsWith(".spec.ts")),
-  );
-}
-
-type SingleWebServerConfig = Exclude<
-  NonNullable<PlaywrightTestConfig["webServer"]>,
-  ReadonlyArray<unknown>
->;
-
-function buildWebServer(script: "dev" | "preview", url: string): SingleWebServerConfig {
-  const parts = new URL(url);
-  const host = parts.hostname;
-  const port = parts.port || (parts.protocol === "https:" ? "443" : "80");
-
-  return {
-    command: `npm run ${script} -- --host ${host} --port ${port} --strictPort`,
-    url,
-    reuseExistingServer: !process.env.CI && !isLinkedWorktree,
-    timeout: 120_000,
-    stdout: "ignore",
-    stderr: "pipe",
-  };
-}
-
-const devServer = buildWebServer("dev", devBaseURL);
-const previewServer = buildWebServer("preview", previewBaseURL);
-
-function selectWebServer(
-  argv: ReadonlyArray<string>,
-): NonNullable<PlaywrightTestConfig["webServer"]> {
-  const projects = getSelectedProjects(argv);
-  let needsDev = true;
-  let needsPreview = false;
-
-  if (projects.length > 0) {
-    needsPreview = projects.includes("preview");
-    needsDev = projects.some((project) => project !== "preview");
-  } else {
-    const pathArgs = getTestPathArgs(argv);
-
-    if (pathArgs.length > 0) {
-      const isPreviewPath = (path: string): boolean => /(?:^|\/)preview(?:\/|$)/.test(path);
-      needsPreview = pathArgs.some(isPreviewPath);
-      needsDev = pathArgs.some((path) => !isPreviewPath(path));
-    }
-  }
-
-  if (needsDev && needsPreview) {
-    if (devBaseURL === previewBaseURL) {
-      throw new Error(
-        `PLAYWRIGHT_BASE_URL and PLAYWRIGHT_PREVIEW_BASE_URL must differ when running dev and preview servers together (both resolved to "${devBaseURL}").`,
-      );
-    }
-
-    return [devServer, previewServer];
-  }
-
-  if (needsPreview) {
-    return previewServer;
-  }
-
-  return devServer;
-}
-
+const baseUrlParts = new URL(baseURL);
+const devServerHost = baseUrlParts.hostname;
+const devServerPort = baseUrlParts.port || (baseUrlParts.protocol === "https:" ? "443" : "80");
 const ciWorkersRaw = process.env.PLAYWRIGHT_WORKERS;
 const ciWorkers = ciWorkersRaw === undefined ? 2 : Number.parseInt(ciWorkersRaw, 10);
 
@@ -141,7 +44,7 @@ const config = defineConfig({
   failOnFlakyTests: !!process.env.CI,
   reporter: "html",
   use: {
-    baseURL: devBaseURL,
+    baseURL,
     storageState: EMPTY_STORAGE_STATE,
     trace: "on-first-retry",
   },
@@ -153,15 +56,6 @@ const config = defineConfig({
       testMatch: "**/*.spec.ts",
       testIgnore: ["**/shared/**", "live/**", "preview/**"],
       use: { ...devices["Desktop Chrome"] },
-    },
-    {
-      name: "preview",
-      testMatch: "preview/**/*.spec.ts",
-      use: {
-        ...devices["Desktop Chrome"],
-        baseURL: previewBaseURL,
-        serviceWorkers: "block",
-      },
     },
     {
       name: "live-preflight",
@@ -179,7 +73,14 @@ const config = defineConfig({
     },
   ],
 
-  webServer: selectWebServer(process.argv.slice(2)),
+  webServer: {
+    command: `npm run dev -- --host ${devServerHost} --port ${devServerPort} --strictPort`,
+    url: baseURL,
+    reuseExistingServer: !process.env.CI && !isLinkedWorktree,
+    timeout: 120_000,
+    stdout: "ignore",
+    stderr: "pipe",
+  },
 });
 
 if (workers !== undefined) {

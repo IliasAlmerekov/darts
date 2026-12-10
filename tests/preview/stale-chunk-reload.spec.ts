@@ -159,6 +159,9 @@ test.describe("Stale chunk reload and GamePage warm-up", () => {
   test("AC3 & AC4: reloads once on a 404 GamePage chunk and shows the error boundary on a second failure within 15 seconds", async ({
     page,
   }) => {
+    await page.addInitScript(() => {
+      Date.now = () => 1_700_000_000_000;
+    });
     await mockAdminSession(page);
     await mockActiveGame(page, GAME_ID);
 
