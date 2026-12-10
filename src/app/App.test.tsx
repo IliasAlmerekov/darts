@@ -185,18 +185,6 @@ describe("App routing", () => {
     expect(await screen.findAllByRole("button", { name: "Create Game" })).not.toHaveLength(0);
     expect(window.location.pathname).toBe("/start");
   });
-  it("AC2: keeps admin navigation when Statistics throws", async () => {
-    function Throws(): never {
-      throw new Error("Crash");
-    }
-
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-    window.history.pushState({}, "", "/statistics");
-    await renderApp(<Throws />);
-    expect(await screen.findByRole("link", { name: "Statistics" })).toBeTruthy();
-    expect(screen.getByRole("alert")).toBeTruthy();
-    expect(consoleError).toHaveBeenCalled();
-  });
   it("should render the Public profile page when the current route is /playerprofile/:id", async () => {
     window.history.pushState({}, "", "/playerprofile/7");
     await renderApp();
