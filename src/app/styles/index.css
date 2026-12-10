@@ -1,16 +1,15 @@
-/* Fuji UI: component styles in cascade layers, so the unlayered rules below win. */
-@import url("@fujiui/react/styles.css");
-
 @font-face {
   font-family: circularxx;
-  src: url("../../assets/fonts/circularXX/CircularXXWeb-Regular.woff") format("woff");
+  src: url("../../assets/fonts/circularXX/CircularXXWeb-Regular.woff2") format("woff2");
   font-weight: 400;
+  font-display: swap;
 }
 
 @font-face {
   font-family: circularxx;
-  src: url("../../assets/fonts/circularXX/CircularXXWeb-Bold.woff") format("woff");
+  src: url("../../assets/fonts/circularXX/CircularXXWeb-Bold.woff2") format("woff2");
   font-weight: 700;
+  font-display: swap;
 }
 
 :root {

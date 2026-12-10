@@ -275,6 +275,22 @@ describe("convention lint rules", () => {
     expect(ids).not.toContain("conventions/no-ui-kit-outside-shared-ui");
   });
 
+  it("lets profile-statistics import the Fuji stylesheet, and no other global CSS", async () => {
+    const fujiIds = await ruleIds(
+      'import "@fujiui/react/styles.css";',
+      "src/shared/ui/profile-statistics/RangeSelect.tsx",
+    );
+
+    expect(fujiIds).not.toContain("conventions/no-global-css-import");
+
+    const otherCssIds = await ruleIds(
+      'import "./extra.css";',
+      "src/shared/ui/profile-statistics/RangeSelect.tsx",
+    );
+
+    expect(otherCssIds).toContain("conventions/no-global-css-import");
+  });
+
   it("leaves test files free to deep-import test-support factories", async () => {
     const ids = await ruleIds(
       'import { buildPlayer } from "@/shared/types/player.test-support";',

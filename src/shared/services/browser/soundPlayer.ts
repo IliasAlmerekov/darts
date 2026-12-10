@@ -5,7 +5,6 @@ export type SoundType = "start" | "throw" | "undo" | "error" | "win";
 interface SoundConfig {
   path: string;
   volume?: number;
-  startTime?: number;
 }
 
 const SOUND_CONFIGS: Record<SoundType, SoundConfig> = {
@@ -16,12 +15,10 @@ const SOUND_CONFIGS: Record<SoundType, SoundConfig> = {
   throw: {
     path: "/sounds/throw-sound.mp3",
     volume: 0.4,
-    startTime: 2.3,
   },
   undo: {
     path: "/sounds/undo-sound.mp3",
     volume: 0.1,
-    startTime: 0.2,
   },
   error: {
     path: "/sounds/error-sound.mp3",
@@ -125,9 +122,6 @@ interface AudioPool {
 
 const audioPools = new Map<SoundType, AudioPool>();
 
-/** Pooled elements with a start time waiting for `loadedmetadata`. */
-const audiosAwaitingMetadata = new WeakSet<HTMLAudioElement>();
-
 function takePooledAudio(soundType: SoundType, config: SoundConfig): HTMLAudioElement {
   let pool = audioPools.get(soundType);
 
@@ -167,61 +161,25 @@ function logSoundWarning(
     context: {
       soundType,
       path: config.path,
-      startTime: config.startTime,
     },
     error: cause,
   });
 }
 
-function applyStartTime(
+function rewindAudioToStart(
   audio: HTMLAudioElement,
-  startTime: number,
   soundType: SoundType,
   config: SoundConfig,
 ): void {
+  if (audio.readyState < HAVE_METADATA_READY_STATE) {
+    return;
+  }
+
   try {
-    audio.currentTime = startTime;
+    audio.currentTime = 0;
   } catch (error) {
-    logSoundWarning("sound-player.start-time.apply-failed", soundType, config, error);
+    logSoundWarning("sound-player.rewind.failed", soundType, config, error);
   }
-}
-
-/**
- * Moves the audio to the configured start, or to 0. A pooled element may still be playing
- * from its last use, and `play()` alone would leave it running instead of starting over.
- */
-function configureAudioStartTime(
-  audio: HTMLAudioElement,
-  soundType: SoundType,
-  config: SoundConfig,
-): void {
-  const startTime = config.startTime ?? 0;
-
-  if (audio.readyState >= HAVE_METADATA_READY_STATE) {
-    applyStartTime(audio, startTime, soundType, config);
-
-    return;
-  }
-
-  // Not loaded yet, so it has never played: without a configured start it begins at 0.
-  if (config.startTime === undefined) {
-    return;
-  }
-
-  // A file that never loads would otherwise collect one listener per replay.
-  if (audiosAwaitingMetadata.has(audio)) {
-    return;
-  }
-
-  audiosAwaitingMetadata.add(audio);
-  audio.addEventListener(
-    "loadedmetadata",
-    () => {
-      audiosAwaitingMetadata.delete(audio);
-      applyStartTime(audio, startTime, soundType, config);
-    },
-    { once: true },
-  );
 }
 
 /**
@@ -275,7 +233,7 @@ export function playSound(soundType: SoundType): void {
     const audio = takePooledAudio(soundType, config);
     audio.volume = config.volume ?? 0.4;
 
-    configureAudioStartTime(audio, soundType, config);
+    rewindAudioToStart(audio, soundType, config);
 
     audio.play().catch((cause: unknown) => {
       logSoundWarning("sound-player.playback-failed", soundType, config, cause);

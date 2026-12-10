@@ -2,6 +2,7 @@ import type React from "react";
 import { Fragment, useId, useMemo, useRef } from "react";
 import clsx from "clsx";
 import { Popover } from "@fujiui/react";
+import "@fujiui/react/styles.css";
 import {
   BOARD_ORDER,
   BULL_RADIUS,

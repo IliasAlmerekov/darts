@@ -1,5 +1,6 @@
 import type React from "react";
 import { DropdownMenu } from "@fujiui/react";
+import "@fujiui/react/styles.css";
 import styles from "./RangeSelect.module.css";
 
 interface RangeSelectOption<Value extends string> {
