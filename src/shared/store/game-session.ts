@@ -35,7 +35,6 @@ const storedPreCreateGameSettingsSchema = v.object({
 
 interface PersistedAtom<T> {
   readonly atom: ReadableAtom<T>;
-  get: () => T;
   set: (value: T) => void;
 }
 
@@ -119,7 +118,6 @@ function createPersistedAtom<TSchema extends v.GenericSchema, TFallback = v.Infe
 
   return {
     atom: storeAtom,
-    get: () => storeAtom.get(),
     set: (value: Value) => {
       storeAtom.set(value);
       persist(value);
@@ -127,30 +125,30 @@ function createPersistedAtom<TSchema extends v.GenericSchema, TFallback = v.Infe
   };
 }
 
-const currentGameIdStore = createPersistedAtom(GAME_ID_STORAGE_KEY, storedGameIdSchema, null);
-const invitationStore = createPersistedAtom(INVITATION_STORAGE_KEY, storedInvitationSchema, null);
+const currentGameIdAtom = createPersistedAtom(GAME_ID_STORAGE_KEY, storedGameIdSchema, null);
+const invitationAtom = createPersistedAtom(INVITATION_STORAGE_KEY, storedInvitationSchema, null);
 
-const preCreateGameSettingsStore = createPersistedAtom(
+const preCreateGameSettingsAtom = createPersistedAtom(
   PRE_CREATE_SETTINGS_STORAGE_KEY,
   storedPreCreateGameSettingsSchema,
   DEFAULT_PRE_CREATE_GAME_SETTINGS,
 );
 
-export const $currentGameId: ReadableAtom<number | null> = currentGameIdStore.atom;
-export const $invitation: ReadableAtom<Invitation | null> = invitationStore.atom;
+export const $currentGameId: ReadableAtom<number | null> = currentGameIdAtom.atom;
+export const $invitation: ReadableAtom<Invitation | null> = invitationAtom.atom;
 
 export const $preCreateGameSettings: ReadableAtom<CreateGameSettingsPayload> =
-  preCreateGameSettingsStore.atom;
+  preCreateGameSettingsAtom.atom;
 
 /**
  * Sets the current game id and persists it in session storage.
  */
 export function setCurrentGameId(gameId: number | null): void {
-  if (currentGameIdStore.get() === gameId) {
+  if ($currentGameId.get() === gameId) {
     return;
   }
 
-  currentGameIdStore.set(gameId);
+  currentGameIdAtom.set(gameId);
 }
 
 /**
@@ -158,7 +156,7 @@ export function setCurrentGameId(gameId: number | null): void {
  * and the start page would show its room instead of following the current game.
  */
 export function setServerCurrentGameId(gameId: number | null): void {
-  const invitation = invitationStore.get();
+  const invitation = $invitation.get();
 
   if (invitation !== null && invitation.gameId !== gameId) {
     setInvitation(null);
@@ -171,7 +169,7 @@ export function setServerCurrentGameId(gameId: number | null): void {
  * Stores the current invitation and updates the game id if provided.
  */
 export function setInvitation(invitation: Invitation | null): void {
-  const current = invitationStore.get();
+  const current = $invitation.get();
 
   const invitationUnchanged =
     current?.gameId === invitation?.gameId &&
@@ -180,7 +178,7 @@ export function setInvitation(invitation: Invitation | null): void {
   const invitationGameId = invitation?.gameId;
 
   if (!invitationUnchanged) {
-    invitationStore.set(invitation);
+    invitationAtom.set(invitation);
   }
 
   if (invitationGameId !== undefined) {
@@ -192,7 +190,7 @@ export function setInvitation(invitation: Invitation | null): void {
  * Stores the draft settings used before a room exists.
  */
 export function setPreCreateGameSettings(settings: CreateGameSettingsPayload): void {
-  preCreateGameSettingsStore.set(settings);
+  preCreateGameSettingsAtom.set(settings);
 }
 
 /**
