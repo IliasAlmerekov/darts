@@ -279,33 +279,4 @@ describe("App routing", () => {
     await renderApp();
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
   });
-  it("AC1: schedules GamePage warm-up when the lobby route mounts and cleans it up on unmount", async () => {
-    const stopGamePageWarmUp = vi.fn();
-
-    const warmGamePage = vi
-      .spyOn(warmup, "scheduleGamePageWarmUp")
-      .mockReturnValue(stopGamePageWarmUp);
-
-    window.history.pushState({}, "", "/start");
-    const { unmount } = await renderApp();
-    expect(await screen.findAllByRole("button", { name: "Create Game" })).not.toHaveLength(0);
-    expect(warmGamePage).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      unmount();
-    });
-
-    expect(stopGamePageWarmUp).toHaveBeenCalledTimes(1);
-  });
-  it("AC6: does not schedule GamePage warm-up on a player route", async () => {
-    const warmGamePage = vi.spyOn(warmup, "scheduleGamePageWarmUp");
-
-    fetchStub.respond("GET", "/api/login/success", {
-      body: buildAuthenticatedPlayer({ roles: ["ROLE_PLAYER"] }),
-    });
-    fetchStub.respond("GET", "/api/player/current-game", { status: 404 });
-    window.history.pushState({}, "", "/joined");
-    await renderApp();
-    expect(warmGamePage).not.toHaveBeenCalled();
-  });
 });

@@ -52,8 +52,8 @@ check_checkout() {
   got=$(server "$dir" --config=playwright.preview.config.ts --project=preview)
   [ "$got" = "http://localhost:$preview_port false" ] || fail "$label (preview --project=preview) got '$got'"
 
-  got=$(server "$dir" --config=playwright.preview.config.ts -g "AC1")
-  [ "$got" = "http://localhost:$preview_port false" ] || fail "$label (preview -g AC1) got '$got'"
+  got=$(server "$dir" --config=playwright.preview.config.ts -g "reloads once")
+  [ "$got" = "http://localhost:$preview_port false" ] || fail "$label (preview -g reloads once) got '$got'"
 
   got=$(PLAYWRIGHT_BASE_URL="http://localhost:5174" server "$dir" --config=playwright.preview.config.ts --project=preview)
   [ "$got" = "http://localhost:$preview_port false" ] || fail "$label (PLAYWRIGHT_BASE_URL ignored by preview) got '$got'"
